@@ -44,7 +44,7 @@ Marc takes into the renewal.
 
 ## Phases
 
-0. **Scope** — `$ARGUMENTS`: a vendor id, or `all` within `--horizon` (default: renewals in the next 120 days).
+0. **Scope** — `$ARGUMENTS`: a vendor id, or `all` within `--horizon` (default 120 days). A vendor is in scope if its `renewal_date` **or** its `notice_deadline` falls inside the horizon — the notice deadline is when the decision is due, and a 2027 renewal can have a 2026 notice date (DataPipe, PagerAlert). Flag any notice deadline that falls on a weekend; the real last day is usually the Friday before.
 1. **Utilisation** — per vendor, plot licensed vs active over 6 months. Classify: growing / stable / declining, and the utilisation %.
 2. **Right-size** — for under-utilised vendors, the specific cut and the saving. For declining-usage vendors, ask whether it's needed at all in FY27.
 3. **Consolidate** — capability overlaps. Datawatch (40%, declining) vs built-in observability is the worked example: switching cost vs the $180k/year.
@@ -57,5 +57,6 @@ Marc takes into the renewal.
 
 - Utilisation trend beats a single snapshot — a stable 60% and a declining 60% are different decisions.
 - "Auto-renew + declining usage" is the worst combination — surface it first.
+- The opposite trap: a well-used vendor with `auto_renew: false` lapses if nobody acts. Say "actively renew" with the date.
 - Tie every build-vs-buy to its ADR; don't re-decide it here, frame it.
 - Every recommendation has a dollar figure and a date, or it's not a recommendation.

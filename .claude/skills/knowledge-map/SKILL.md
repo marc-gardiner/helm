@@ -26,7 +26,7 @@ list and a transfer plan.
 
 ## Definition of done
 
-- [ ] Table of critical/high systems: primary owners, secondary owners, raw bus factor, **effective** bus factor (adjusted for lead status and flight risk), criticality.
+- [ ] Table of critical/high systems **plus any system at raw bus factor 1, whatever its criticality** (data-warehouse-and-pipelines is "medium" but has one owner and no secondary): primary owners, secondary owners, raw bus factor, **effective** bus factor (adjusted for lead status and flight risk), criticality.
 - [ ] Ranked risk list: systems at hard bus-factor-1, then "one departure away".
 - [ ] For each top risk: who to grow into it, how (pair on a real change, own the next initiative touching it), and roughly how long.
 - [ ] Cross-reference: which of these trace to the same root cause as the delegation coaching (`leads/*.md`) and retention watch (`attrition-watch`).
@@ -43,7 +43,7 @@ list and a transfer plan.
 ## Phases
 
 0. **Scope** — `$ARGUMENTS`: a squad or `all`.
-1. **Effective bus factor** — start from the raw count of primary owners. Subtract for: a primary who is now a squad lead (less hands-on), a secondary who is high flight risk, a system with no secondary at all. State the adjustment.
+1. **Effective bus factor** — start from the raw count of primary owners. Subtract for: a primary who is now a squad lead (less hands-on, count 0.5), a primary who is high flight risk (count 0.5 — e.g. bella-cruz on experimentation-platform), a secondary who is high flight risk (does not count as coverage), a system with no secondary at all (−0.5). State the adjustment.
 2. **Rank** — hard bus-factor-1 on a critical system first; then effective-1; then "one departure away".
 3. **Transfer plan** — per top risk: the candidate (from `engineers.json`), the vehicle (a real change or an initiative from the roadmap — the CI overhaul is the vehicle for spreading pipeline ownership), and a rough duration.
 4. **Root-cause tie-in** — note which gaps are the same story as a delegation coaching thread or a retention risk. Fixing one fixes several.

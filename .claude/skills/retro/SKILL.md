@@ -47,8 +47,10 @@ leads through.
 
 ### 0 — Scope & window
 Parse `$ARGUMENTS`: `sprint <id>`, `initiative <id>`, `quarter <q>`, or
-`milestone <id>`. Resolve the date/sprint window from `org.json`. Find the most
-recent prior retro at this scope or broader in `mock-data/retros/`.
+`milestone <id>`. No argument → `sprint <the last sprint in org.json>` (the most
+recently completed one). Resolve the date/sprint window from `org.json`. Find the most
+recent prior retro at this scope or broader in `mock-data/retros/`; if the
+rhythm says retros are fortnightly and one is missing in between, say so.
 
 ### 1 — Reconstruct what happened
 From the data only: what was planned and what shipped, which dates moved and by how

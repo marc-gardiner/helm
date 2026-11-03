@@ -1,0 +1,61 @@
+{
+  "description": "Architecture decision log for cross-squad decisions. status is one of proposed, accepted, superseded, deprecated. A 'proposed' ADR with a decision_needed_by date is a decision Helm should be chasing.",
+  "as_of": "2026-09-01",
+  "adrs": [
+    {
+      "id": "ADR-009",
+      "title": "Per-application checkout implementations",
+      "status": "superseded",
+      "date": "2024-03-11",
+      "superseded_by": "ADR-011",
+      "teams": ["ledger", "growth", "mobile"],
+      "summary": "Each surface owned its own checkout. Superseded by Unified Checkout."
+    },
+    {
+      "id": "ADR-011",
+      "title": "Adopt auth-service-v2 (short-lived JWT + refresh tokens) as the single auth surface",
+      "status": "accepted",
+      "date": "2026-05-20",
+      "teams": ["platform", "ledger", "mobile", "growth"],
+      "summary": "One auth-service for all surfaces. Prerequisite for Unified Checkout.",
+      "consequences": "Every surface migrates its session handling. Platform owns the rollout. This is the auth-service-v2 milestone now on the critical path."
+    },
+    {
+      "id": "ADR-014",
+      "title": "Consumer-driven contract tests are mandatory for all cross-squad APIs",
+      "status": "accepted",
+      "date": "2026-06-30",
+      "teams": ["all"],
+      "summary": "Any API consumed by another squad must have consumer-driven contract tests in CI.",
+      "consequences": "Ledger and Platform compliant. Growth is 'partial' (see shift-left.json). Enforcement is uneven — no automated check that a cross-squad API has contract tests."
+    },
+    {
+      "id": "ADR-017",
+      "title": "CI runner strategy: ephemeral self-hosted runners vs. continued GitFlow CI",
+      "status": "proposed",
+      "date": "2026-08-26",
+      "proposed_by": "Tomás Guerrero",
+      "teams": ["platform", "all"],
+      "decision_needed_by": "2026-10-15",
+      "summary": "INC-247 (CI outage, disk exhaustion) exposed the shared-runner model. Option A: move to ephemeral self-hosted runners. Option B: renew GitFlow CI and add disk alerting + auto-cleanup.",
+      "consequences": "Ties to the GitFlow CI renewal (notice deadline 2026-11-01) and to Platform's 52-minute suite runtime. No owner assigned to run the evaluation.",
+      "blocks": ["vendor:gitflow-ci renewal decision"]
+    },
+    {
+      "id": "ADR-018",
+      "title": "Experiment wrapper: build in-house vs. use FeatureGate's experimentation module",
+      "status": "proposed",
+      "date": "2026-08-18",
+      "proposed_by": "Dana Whitfield",
+      "teams": ["growth", "ledger"],
+      "decision_needed_by": "2026-09-10",
+      "summary": "The Unified Checkout experiment-wrapper milestone can be built on FeatureGate (already licensed) or as a bespoke service. Build gives more control; buy is faster and the milestone is already at risk.",
+      "consequences": "A 'buy' decision de-risks the Sep 22 launch. A 'build' decision adds scope to a squad already over WIP. Decision is overdue relative to the milestone.",
+      "blocks": ["initiative:unified-checkout experiment-wrapper"]
+    }
+  ],
+  "coverage_gaps": [
+    "No ADR for the data-warehouse migration (DataPipe -> new warehouse) even though a legacy double-write is live and costing ~$4k/month.",
+    "No ADR for mobile release-quality gates (device matrix, crash-rate threshold) despite INC-252."
+  ]
+}

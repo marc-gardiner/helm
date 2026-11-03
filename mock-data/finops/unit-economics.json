@@ -1,0 +1,16 @@
+{
+  "description": "Cloud cost normalised against business volume, so growth-driven spend is separated from waste.",
+  "as_of": "2026-08-31",
+  "months": [
+    { "month": "2026-05", "cloud_cost_usd": 212000, "transactions": 4800000, "active_customers": 120000, "cost_per_transaction_usd": 0.0442, "cost_per_active_customer_usd": 1.77 },
+    { "month": "2026-06", "cloud_cost_usd": 220000, "transactions": 5100000, "active_customers": 124000, "cost_per_transaction_usd": 0.0431, "cost_per_active_customer_usd": 1.77 },
+    { "month": "2026-07", "cloud_cost_usd": 235000, "transactions": 5600000, "active_customers": 129000, "cost_per_transaction_usd": 0.0420, "cost_per_active_customer_usd": 1.82 },
+    { "month": "2026-08", "cloud_cost_usd": 248000, "transactions": 6200000, "active_customers": 135000, "cost_per_transaction_usd": 0.0400, "cost_per_active_customer_usd": 1.84 }
+  ],
+  "read": [
+    "Cost per transaction is DOWN 9.5% (0.0442 -> 0.0400) even though total spend is up 17%. Volume is up 29% over the same period.",
+    "This is the O3-KR1 story: the platform is getting more efficient per unit as it scales.",
+    "Cost per active customer is roughly flat with a slight rise — worth watching but not alarming.",
+    "The board question to pre-empt: 'why is the cloud bill up?' Answer: volume, plus a fixable non-prod waste line. Not unit efficiency."
+  ]
+}

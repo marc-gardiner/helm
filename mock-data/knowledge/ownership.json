@@ -1,0 +1,76 @@
+{
+  "description": "Systems mapped to the people who can work on them, by depth. bus_factor = number of people at 'primary' depth. A bus factor of 1 on a critical system is a risk.",
+  "as_of": "2026-09-01",
+  "depth_levels": ["primary (can design and lead changes)", "secondary (can make safe changes with context)", "aware (can read and reason about it)"],
+  "systems": [
+    {
+      "id": "payment-intents-api",
+      "squad": "ledger",
+      "criticality": "critical",
+      "primary": ["priya-raman"],
+      "secondary": ["devi-menon"],
+      "bus_factor": 1,
+      "note": "Bus factor 1 on the API that Unified Checkout and pricing-revamp both build on. Devi is being grown into it — that transfer is the mitigation and it is not complete."
+    },
+    {
+      "id": "settlement-engine",
+      "squad": "ledger",
+      "criticality": "critical",
+      "primary": ["priya-raman", "sam-okafor"],
+      "secondary": ["carl-ericsson"],
+      "bus_factor": 2,
+      "note": "Adequate."
+    },
+    {
+      "id": "auth-service",
+      "squad": "platform",
+      "criticality": "critical",
+      "primary": ["tomas-guerrero", "nadia-rahman"],
+      "secondary": ["lee-park"],
+      "bus_factor": 2,
+      "note": "OK, but Tomás is now a lead with less hands-on time, so effective bus factor is closer to 1.5. Nadia's growth focus is closing this."
+    },
+    {
+      "id": "ci-cd-pipeline",
+      "squad": "platform",
+      "criticality": "high",
+      "primary": ["tomas-guerrero"],
+      "secondary": ["owen-blake"],
+      "bus_factor": 1,
+      "note": "Bus factor 1, and the primary is the squad lead. INC-247 was slower to resolve partly because of this. The ephemeral-runner overhaul should be used to spread ownership to Owen."
+    },
+    {
+      "id": "experimentation-platform",
+      "squad": "growth",
+      "criticality": "high",
+      "primary": ["alex-kim", "bella-cruz"],
+      "secondary": ["ivan-petrov"],
+      "bus_factor": 2,
+      "note": "Adequate on paper, but bella-cruz is high flight risk. If she leaves this drops to bus factor 1."
+    },
+    {
+      "id": "mobile-release-pipeline",
+      "squad": "mobile",
+      "criticality": "high",
+      "primary": ["kai-nakamura", "tim-fletcher"],
+      "secondary": ["rosa-iglesias"],
+      "bus_factor": 2,
+      "note": "Healthy."
+    },
+    {
+      "id": "data-warehouse-and-pipelines",
+      "squad": "growth",
+      "criticality": "medium",
+      "primary": ["ivan-petrov"],
+      "secondary": [],
+      "bus_factor": 1,
+      "note": "Bus factor 1, no secondary. Includes the DataPipe double-write nobody else understands."
+    }
+  ],
+  "summary": {
+    "critical_or_high_systems": 7,
+    "bus_factor_1": ["payment-intents-api", "ci-cd-pipeline", "data-warehouse-and-pipelines"],
+    "effective_bus_factor_1": ["auth-service (lead is primary)", "experimentation-platform (if bella-cruz leaves)"],
+    "read": "Three hard bus-factor-1 systems, two more one departure away. Two of the five trace to the same root cause as the delegation and retention findings — knowledge concentrated in one person because that person never handed it off."
+  }
+}

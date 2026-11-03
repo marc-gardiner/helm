@@ -1,0 +1,26 @@
+{
+  "description": "Recurring meetings in the engineering department's operating rhythm. hours_per_month is the total person-cost (duration x attendees x frequency). marc_attends flags Marc's own load.",
+  "as_of": "2026-09-01",
+  "meetings": [
+    { "id": "dept-standup",        "name": "Department leads standup",        "cadence": "daily",      "duration_min": 15, "attendees": ["marc", "4 leads"],                 "purpose": "blockers + cross-squad coordination", "decisions_owned": ["escalate cross-squad blockers"], "marc_attends": true },
+    { "id": "squad-standups",      "name": "Squad standups (x4)",             "cadence": "daily",      "duration_min": 15, "attendees": ["per squad, ~7"],                    "purpose": "squad coordination",                 "decisions_owned": [],                                "marc_attends": false },
+    { "id": "weekly-1-1s",         "name": "Marc 1:1s with leads (x4)",       "cadence": "weekly",     "duration_min": 35, "attendees": ["marc", "1 lead"],                   "purpose": "coaching, growth, escalation",        "decisions_owned": ["lead-level people decisions"],   "marc_attends": true },
+    { "id": "sprint-planning",     "name": "Sprint planning (x4 squads)",     "cadence": "fortnightly","duration_min": 90, "attendees": ["per squad, ~8"],                    "purpose": "commit the sprint",                  "decisions_owned": ["sprint scope"],                  "marc_attends": false },
+    { "id": "sprint-review",       "name": "Sprint review (all-squad)",       "cadence": "fortnightly","duration_min": 60, "attendees": ["~30 eng", "PM", "design"],          "purpose": "demo + status",                      "decisions_owned": [],                                "marc_attends": true },
+    { "id": "sprint-retro",        "name": "Department retro",                "cadence": "fortnightly","duration_min": 60, "attendees": ["marc", "4 leads"],                 "purpose": "process improvement",                "decisions_owned": ["retro actions"],                 "marc_attends": true },
+    { "id": "product-sync",        "name": "Product / Eng weekly sync",       "cadence": "weekly",     "duration_min": 60, "attendees": ["marc", "VP Product", "2 PMs"],      "purpose": "roadmap alignment",                  "decisions_owned": ["priority calls"],                "marc_attends": true },
+    { "id": "staff-meeting",       "name": "VP Eng staff meeting",            "cadence": "weekly",     "duration_min": 60, "attendees": ["marc", "VP", "peer directors"],     "purpose": "org coordination",                   "decisions_owned": [],                                "marc_attends": true },
+    { "id": "architecture-forum",  "name": "Architecture forum",              "cadence": "monthly",    "duration_min": 60, "attendees": ["marc", "4 leads", "3 seniors"],     "purpose": "cross-squad technical decisions",     "decisions_owned": ["ADRs"],                          "marc_attends": true },
+    { "id": "incident-review-mtg", "name": "Incident review",                 "cadence": "fortnightly","duration_min": 45, "attendees": ["marc", "on-call leads"],           "purpose": "post-incident follow-through",        "decisions_owned": ["incident actions"],              "marc_attends": true },
+    { "id": "skip-levels",         "name": "Skip-level 1:1s",                 "cadence": "monthly",    "duration_min": 30, "attendees": ["marc", "1 engineer"],              "purpose": "ground truth from engineers",         "decisions_owned": [],                                "marc_attends": true },
+    { "id": "hiring-sync",         "name": "Hiring pipeline sync",            "cadence": "weekly",     "duration_min": 30, "attendees": ["marc", "recruiter", "hiring leads"],"purpose": "pipeline review",                    "decisions_owned": ["offer decisions"],               "marc_attends": true },
+    { "id": "all-hands-prep",      "name": "Leadership all-hands prep",       "cadence": "monthly",    "duration_min": 45, "attendees": ["marc", "VP", "peer directors"],     "purpose": "comms alignment",                    "decisions_owned": [],                                "marc_attends": true }
+  ],
+  "observations": [
+    "No meeting owns cross-squad DELIVERY dependency tracking. The architecture forum covers decisions monthly; nothing tracks whether a committed cross-squad milestone is on track weekly. This is why auth-service-v2's slip was invisible until a retro.",
+    "Sprint review (60 min x ~32 people, fortnightly) is the single most expensive meeting and is pure status — a written update would recover most of it.",
+    "Marc's recurring load is ~17.5 hours/week before any ad hoc meetings.",
+    "Incident review and department retro are both fortnightly with overlapping attendees and adjacent purpose — candidates to merge.",
+    "There is no dedicated FinOps / cost review in the rhythm despite spend being 12% over budget."
+  ]
+}

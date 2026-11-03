@@ -1,0 +1,102 @@
+---
+name: okr-review
+argument-hint: "review [quarter] | draft [quarter]"
+description: >
+  review = assess the department OKRs: a scorecard with baseline-current-target and percent-to-target
+  per key result, at-risk KRs traced to their blocking cause, a confidence-vs-reality check, and a
+  board-ready narrative. draft = propose the next quarter's OKRs from the roadmap plan, the current
+  risks, and the standards gaps, with a cascade suggestion to squad level. Reads the OKR, initiative,
+  metrics, planning, and risk fixtures directly. Activate on "okr review", "/okr-review", "how are we
+  tracking on OKRs", "okr scorecard", "which key results are at risk", "draft next quarter's OKRs",
+  "okr narrative for the board". Produces a report in .untracked/.
+---
+
+# okr-review
+
+The check that stops a quarter ending in a surprise. Saved to
+`.untracked/okr-review-<quarter>-<date>.md`.
+
+## Does / does not
+
+**Does:** score each KR against its own baseline and target, trace the at-risk ones
+to a cause, compare owner confidence to the metric, write the narrative.
+
+**Does:** pull the real numbers behind metric-backed KRs from the metrics and
+finops fixtures rather than trusting the `current` field alone — and flag any
+disagreement.
+
+**Does not:** rewrite the OKRs, set new targets, or grade people.
+
+## Definition of done
+
+- [ ] Scorecard from `templates/okr-scorecard.md`: every KR with baseline → current → target, % to target, owner confidence, Helm's read of the trend, and the owner's status.
+- [ ] "% to target" handles lower-is-better KRs correctly (progress toward the ceiling).
+- [ ] Each at-risk / behind KR traced to a specific squad, dependency, or decision — not just labelled red.
+- [ ] Confidence-vs-reality section: every KR where owner confidence and the metric disagree, with the gap named.
+- [ ] Narrative: 3-4 sentences per objective, board/QBR-ready.
+- [ ] Report written to `.untracked/okr-review-<quarter>-<date>.md`.
+
+## Data it reads
+
+- `mock-data/okrs/okrs.json` — objectives, KRs, baselines, targets, owner confidence, hints
+- `mock-data/initiatives/*.json` — status of any `linked_initiative`
+- `mock-data/metrics/dora.json` + `flow.json` — the real numbers behind delivery KRs
+- `mock-data/finops/unit-economics.json` + `cloud-spend.json` — the real numbers behind cost KRs
+- `mock-data/planning/roadmap-candidates.json` + `risks/register.json` + `metrics/standards.json` — inputs for **draft** mode
+
+## Phases
+
+### 0 — Mode & quarter
+Parse `$ARGUMENTS`: `review` (default) or `draft`, plus an optional quarter.
+Default quarter: the fixture's `quarter` for review, the next quarter for draft.
+"As of" is the fixture `as_of` date.
+
+### draft mode
+If `draft`: propose 3 objectives with 2–4 KRs each for the next quarter, drawn
+from — the must-do roadmap candidates (what the business is committing to), the
+open risks (what needs a measurable improvement), and the standards gaps (CFR,
+say/do, coverage). Every KR is measurable with a baseline from current data and a
+target. Add a one-level cascade suggestion: for each objective, the squad-level KR
+that rolls up to it. Then stop — the review phases below are for `review` mode.
+Save to `.untracked/okr-draft-<quarter>-<date>.md`.
+
+### 1 — Score each KR
+For each KR: baseline, current, target. Compute % to target:
+- higher-is-better: `(current - baseline) / (target - baseline)`
+- lower-is-better: progress from baseline toward the target ceiling; if `current`
+  is worse than baseline, that is negative progress — say so.
+
+Add Helm's read of the trend (on-track / at-risk / behind) from the direction and
+pace, next to the owner's stated status.
+
+### 2 — Verify metric-backed KRs
+Where a KR is backed by a metric that also lives in another fixture (CFR, lead
+time, say/do, cost per transaction, spend vs budget), recompute it from that
+fixture and compare to the `current` field. Note any gap — a stale `current` is
+itself a finding.
+
+### 3 — Trace the at-risk KRs
+For each at-risk or behind KR, name the blocking cause: which squad, which
+dependency, which pending decision. Use the linked initiative's milestone data.
+"O1-KR1 is at risk because Platform's auth-service-v2 (its critical-path
+milestone) is 70% done with an ETA six working days before the launch date."
+
+### 4 — Confidence vs reality
+For each KR, compare `owner_confidence` to what the metric and pace support. Flag
+every disagreement: stated confidence, what the data supports, the gap, and which
+way the surprise would go. Use the fixture's `confidence_check_hints` as a
+starting point but do your own read.
+
+### 5 — Narrative
+3-4 sentences per objective: where it stands, why, what happens next, any decision
+it depends on. Plain language — this feeds `exec-brief --audience board`.
+
+### 6 — Write the report
+Save to `.untracked/okr-review-<quarter>-<date>.md`. End with the one KR most
+likely to be a surprise at quarter end and what would change that.
+
+## House rules
+
+- A KR is only "on track" if both the owner and the metric agree. If they disagree, it is "at risk — confidence gap".
+- Trace, don't label. "Behind" with no cause is not a finding.
+- The narrative is for people who do not know the squads. No squad-internal shorthand.

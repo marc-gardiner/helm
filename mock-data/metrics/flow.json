@@ -1,0 +1,37 @@
+{
+  "description": "Work-in-progress, cycle time, throughput, and commitment reliability per squad per sprint.",
+  "unit_notes": {
+    "wip_limit": "agreed concurrent in-progress items for the squad",
+    "wip_avg": "observed average concurrent in-progress items",
+    "planned_items": "items committed at sprint planning",
+    "completed_items": "items done by sprint end",
+    "cycle_time_days": "median days in-progress to done",
+    "context_switch_index": "avg distinct initiatives a squad member touched per sprint (higher = more thrash)"
+  },
+  "squads": {
+    "ledger": [
+      { "sprint": "2026-S15", "wip_limit": 6, "wip_avg": 6,  "planned_items": 20, "completed_items": 18, "cycle_time_days": 3.2, "context_switch_index": 1.6 },
+      { "sprint": "2026-S16", "wip_limit": 6, "wip_avg": 7,  "planned_items": 19, "completed_items": 17, "cycle_time_days": 3.5, "context_switch_index": 1.8 },
+      { "sprint": "2026-S17", "wip_limit": 6, "wip_avg": 8,  "planned_items": 20, "completed_items": 16, "cycle_time_days": 4.1, "context_switch_index": 2.1 },
+      { "sprint": "2026-S18", "wip_limit": 6, "wip_avg": 9,  "planned_items": 18, "completed_items": 15, "cycle_time_days": 4.6, "context_switch_index": 2.3 }
+    ],
+    "platform": [
+      { "sprint": "2026-S15", "wip_limit": 5, "wip_avg": 6, "planned_items": 12, "completed_items": 10, "cycle_time_days": 8.0,  "context_switch_index": 2.4 },
+      { "sprint": "2026-S16", "wip_limit": 5, "wip_avg": 7, "planned_items": 12, "completed_items": 11, "cycle_time_days": 9.0,  "context_switch_index": 2.6 },
+      { "sprint": "2026-S17", "wip_limit": 5, "wip_avg": 8, "planned_items": 11, "completed_items": 9,  "cycle_time_days": 10.0, "context_switch_index": 2.8 },
+      { "sprint": "2026-S18", "wip_limit": 5, "wip_avg": 9, "planned_items": 10, "completed_items": 8,  "cycle_time_days": 12.0, "context_switch_index": 3.0 }
+    ],
+    "growth": [
+      { "sprint": "2026-S15", "wip_limit": 8, "wip_avg": 12, "planned_items": 24, "completed_items": 22, "cycle_time_days": 4.0, "context_switch_index": 3.2 },
+      { "sprint": "2026-S16", "wip_limit": 8, "wip_avg": 14, "planned_items": 28, "completed_items": 25, "cycle_time_days": 5.0, "context_switch_index": 3.6 },
+      { "sprint": "2026-S17", "wip_limit": 8, "wip_avg": 15, "planned_items": 30, "completed_items": 24, "cycle_time_days": 6.0, "context_switch_index": 4.1 },
+      { "sprint": "2026-S18", "wip_limit": 8, "wip_avg": 17, "planned_items": 32, "completed_items": 26, "cycle_time_days": 7.0, "context_switch_index": 4.4 }
+    ],
+    "mobile": [
+      { "sprint": "2026-S15", "wip_limit": 5, "wip_avg": 4, "planned_items": 13, "completed_items": 12, "cycle_time_days": 5.0, "context_switch_index": 1.4 },
+      { "sprint": "2026-S16", "wip_limit": 5, "wip_avg": 4, "planned_items": 14, "completed_items": 13, "cycle_time_days": 5.0, "context_switch_index": 1.5 },
+      { "sprint": "2026-S17", "wip_limit": 5, "wip_avg": 5, "planned_items": 13, "completed_items": 12, "cycle_time_days": 6.0, "context_switch_index": 1.6 },
+      { "sprint": "2026-S18", "wip_limit": 5, "wip_avg": 5, "planned_items": 12, "completed_items": 11, "cycle_time_days": 6.0, "context_switch_index": 1.9 }
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "description": "Current assessment of each team lead against the ladder in lead-ladder.md. Dimension scores: 1 = not yet, 2 = emerging, 3 = solid. Assessed by Marc, reviewed with the VP at calibration.",
+  "as_of": "2026-09-01",
+  "dimensions": ["technical_direction", "people_development", "delivery_execution", "stakeholder_influence", "organisational_impact"],
+  "leads": {
+    "priya-raman": {
+      "current_level": "TL2",
+      "target_level": "TL3",
+      "last_promotion": "2024-03",
+      "scores": { "technical_direction": 3, "people_development": 2, "delivery_execution": 3, "stakeholder_influence": 2, "organisational_impact": 2 },
+      "promotion_readiness": "1-2 quarters",
+      "gap_to_target": "People development and org impact. Priya is a TL3 on technical direction already but has not built other people — delegation is the blocker on both dimensions. Stakeholder influence is adequate, not yet peer-to-Product.",
+      "retention_risk": "medium — flight risk if kept in a pure firefighting role; wants a staff-engineer-shaped scope",
+      "notes": "The department's strongest technologist. The TL3 case is entirely about scaling through others."
+    },
+    "tomas-guerrero": {
+      "current_level": "TL1",
+      "target_level": "TL2",
+      "last_promotion": "2026-06 (into the lead role)",
+      "scores": { "technical_direction": 3, "people_development": 1, "delivery_execution": 2, "stakeholder_influence": 1, "organisational_impact": 2 },
+      "promotion_readiness": "not yet",
+      "gap_to_target": "Stakeholder influence and people development. Three months in. Strong technically and already contributing org-level thinking (proposed ADR-017). Needs a full quarter of consistent 1:1 rhythm and proactive upward communication before TL2 is real.",
+      "retention_risk": "low",
+      "notes": "Right person, early. Protect the manager transition; do not let it be all Platform firefighting."
+    },
+    "dana-whitfield": {
+      "current_level": "TL2",
+      "target_level": "TL2",
+      "last_promotion": "2025-03",
+      "scores": { "technical_direction": 2, "people_development": 2, "delivery_execution": 2, "stakeholder_influence": 3, "organisational_impact": 2 },
+      "promotion_readiness": "not yet",
+      "gap_to_target": "Holding at TL2, not progressing toward TL3. Stakeholder influence is genuinely TL3-level. Delivery execution is the ceiling: WIP discipline and predictability have not improved in two quarters despite an agreed plan.",
+      "retention_risk": "low",
+      "notes": "TL3 case depends on turning the delivery-execution dimension around. That is the whole growth plan."
+    },
+    "kai-nakamura": {
+      "current_level": "TL2",
+      "target_level": "TL3",
+      "last_promotion": "2023-09",
+      "scores": { "technical_direction": 2, "people_development": 2, "delivery_execution": 3, "stakeholder_influence": 2, "organisational_impact": 1 },
+      "promotion_readiness": "1-2 quarters",
+      "gap_to_target": "Organisational impact is the clear gap — Kai has never owned a department-level system. Delivery execution is already TL3. A single well-chosen stretch (own the GA cutover, or own on-call health) closes most of the case.",
+      "retention_risk": "medium — not a flight risk now, but a year of flat scope would make him one",
+      "notes": "Under-promoted relative to steadiness. The stretch conversation is overdue."
+    }
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "id": "unified-checkout",
+  "name": "Unified Checkout",
+  "one_line": "One checkout flow across web and mobile, on the new auth-service, with an experiment wrapper so Growth can test conversion changes.",
+  "owner": "Marc Gardiner",
+  "sponsor": "VP Engineering",
+  "business_case": "Checkout is currently three separate implementations. Unifying it removes a class of payment bugs, unblocks conversion experiments, and is the platform for FY27 pricing work.",
+  "linked_okr": "O1",
+  "status": "at-risk",
+  "launch_commitment": {
+    "date": "2026-09-22",
+    "type": "external",
+    "note": "Marketing campaign and partner comms are booked against this date. Slipping means re-booking a paid campaign."
+  },
+  "critical_path": [
+    "platform: auth-service-v2",
+    "ledger: payment-intents-api",
+    "mobile: checkout-ui",
+    "growth: experiment-wrapper",
+    "ga-cutover"
+  ],
+  "milestones": [
+    {
+      "id": "auth-service-v2",
+      "squad": "platform",
+      "original_due": "2026-08-15",
+      "current_due": "2026-09-12",
+      "status": "in-progress",
+      "percent_complete": 70,
+      "blocker": "Release batching means changes sit for days before shipping. INC-247 cost a further day. This is the critical-path node.",
+      "on_critical_path": true
+    },
+    {
+      "id": "payment-intents-api",
+      "squad": "ledger",
+      "original_due": "2026-09-05",
+      "current_due": "2026-09-05",
+      "status": "blocked",
+      "percent_complete": 85,
+      "blocker": "Cannot integrate or finish contract tests until auth-service-v2 is in staging.",
+      "on_critical_path": true
+    },
+    {
+      "id": "checkout-ui",
+      "squad": "mobile",
+      "original_due": "2026-09-15",
+      "current_due": "2026-09-15",
+      "status": "blocked",
+      "percent_complete": 60,
+      "blocker": "Design and screens done; blocked on payment-intents-api contract.",
+      "on_critical_path": true
+    },
+    {
+      "id": "experiment-wrapper",
+      "squad": "growth",
+      "original_due": "2026-09-12",
+      "current_due": "2026-09-18",
+      "status": "in-progress",
+      "percent_complete": 40,
+      "blocker": "Squad is over WIP limit; this keeps getting deprioritised for funnel experiments.",
+      "on_critical_path": false
+    },
+    {
+      "id": "ga-cutover",
+      "squad": "all",
+      "original_due": "2026-09-22",
+      "current_due": "2026-09-22",
+      "status": "not-started",
+      "percent_complete": 0,
+      "blocker": "Needs all four upstream milestones plus a 48h soak.",
+      "on_critical_path": true
+    }
+  ],
+  "risk": "auth-service-v2 has already slipped four weeks. The current Sep 12 ETA leaves only a 6-working-day buffer before GA and no slack for the Ledger and Mobile integration work that is stacked behind it. Any further Platform slip misses the campaign.",
+  "asks": [
+    "Decision: pull one Platform engineer off BAU to protect the auth-service-v2 date, or move the launch to Oct 6.",
+    "Decision: Growth to freeze new funnel experiments for one sprint so experiment-wrapper lands."
+  ]
+}

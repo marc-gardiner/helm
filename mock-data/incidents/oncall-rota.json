@@ -1,0 +1,24 @@
+{
+  "description": "Rolling 4-week on-call rota plus the per-squad responder pools. A healthy pool is >= 4 so no single person is load-bearing.",
+  "as_of": "2026-09-01",
+  "escalation_policy": "primary -> secondary (15 min) -> squad lead (30 min) -> Marc",
+  "rota": [
+    { "week_of": "2026-09-01", "squad": "ledger",   "primary": "Sam Okafor",   "secondary": "Devi Menon" },
+    { "week_of": "2026-09-08", "squad": "platform",  "primary": "Lee Park",     "secondary": "Nadia Rahman" },
+    { "week_of": "2026-09-15", "squad": null,        "primary": null,           "secondary": null, "note": "UNASSIGNED — no squad scheduled" },
+    { "week_of": "2026-09-22", "squad": "growth",    "primary": "Alex Kim",     "secondary": "Dana Whitfield" }
+  ],
+  "pools": {
+    "ledger":   { "responders": ["Sam Okafor", "Devi Menon", "Carl Ericsson", "Priya Raman"], "size": 4, "healthy": true },
+    "platform": { "responders": ["Lee Park", "Nadia Rahman", "Owen Blake", "Tomás Guerrero"], "size": 4, "healthy": true },
+    "growth":   { "responders": ["Alex Kim", "Dana Whitfield"], "size": 2, "healthy": false, "note": "Two-person pool. If either is out, the other is on call indefinitely. Dana is the squad lead, so lead escalation collapses onto the same two people." },
+    "mobile":   { "responders": ["Kai Nakamura", "Rosa Iglesias", "Tim Fletcher", "Bea Santos"], "size": 4, "healthy": true }
+  },
+  "recent_load": {
+    "note": "Incidents per squad over the last 4 sprints",
+    "ledger": 2,
+    "platform": 3,
+    "growth": 1,
+    "mobile": 2
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "description": "Six months of usage per vendor, to support the utilisation trend in vendor-renewals. active_units is seats or the vendor's usage metric; licensed is the contracted amount.",
+  "as_of": "2026-08-31",
+  "vendors": {
+    "datawatch": {
+      "licensed_seats": 250,
+      "active_seats": { "2026-03": 140, "2026-04": 130, "2026-05": 120, "2026-06": 112, "2026-07": 104, "2026-08": 100 },
+      "trend": "declining — teams moved dashboards to the built-in observability; 40% utilisation and falling",
+      "recommendation": "Downgrade to 120 seats at renewal. ~$60k/year saved. Revisit whether the product is needed at all in FY27."
+    },
+    "featuregate": {
+      "licensed_seats": 40,
+      "active_seats": { "2026-03": 22, "2026-04": 25, "2026-05": 28, "2026-06": 30, "2026-07": 31, "2026-08": 33 },
+      "trend": "growing — 83% utilisation, adoption rising",
+      "recommendation": "Straight renewal. Consider whether the experimentation module removes the need to build experiment-wrapper (see ADR-018)."
+    },
+    "gitflow-ci": {
+      "licensed_units": "unlimited-minutes plan",
+      "usage_build_minutes_k": { "2026-03": 180, "2026-04": 190, "2026-05": 205, "2026-06": 210, "2026-07": 220, "2026-08": 240 },
+      "trend": "rising with build times, not with value — the 52-min Platform suite is inflating this",
+      "recommendation": "Do not auto-renew. Evaluate ephemeral self-hosted runners (ADR-017) first; a metered plan may be cheaper if suite times come down."
+    },
+    "crashscope": {
+      "licensed_seats": 25,
+      "active_seats": { "2026-03": 16, "2026-04": 16, "2026-05": 17, "2026-06": 17, "2026-07": 18, "2026-08": 18 },
+      "trend": "stable, 72% utilisation",
+      "recommendation": "Renew. Make crash-rate alerting configuration a condition (INC-252 exposed it was never set up)."
+    },
+    "datapipe": {
+      "licensed_units": "500GB warehouse",
+      "usage_gb": { "2026-03": 210, "2026-04": 205, "2026-05": 200, "2026-06": 190, "2026-07": 180, "2026-08": 170 },
+      "trend": "declining — consumers migrated to the new warehouse; only the legacy double-write remains",
+      "recommendation": "Do not renew (2027-02). Cut the double-write first (TD-05)."
+    },
+    "pageralert": {
+      "licensed_seats": 30,
+      "active_seats": { "2026-03": 25, "2026-04": 25, "2026-05": 26, "2026-06": 26, "2026-07": 27, "2026-08": 27 },
+      "trend": "stable, 90% utilisation",
+      "recommendation": "Renew as-is."
+    },
+    "designhub": {
+      "licensed_seats": 20,
+      "active_seats": { "2026-03": 18, "2026-04": 18, "2026-05": 19, "2026-06": 19, "2026-07": 19, "2026-08": 19 },
+      "trend": "stable, 95% utilisation, cost shared with Design",
+      "recommendation": "Renew."
+    }
+  }
+}

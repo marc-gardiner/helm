@@ -1,0 +1,52 @@
+{
+  "description": "The risks leadership has already named and is tracking. likelihood and impact are 1-5; exposure = likelihood x impact. A proactive risk scan validates these AND surfaces risks not yet on this list.",
+  "as_of": "2026-09-01",
+  "scale": {
+    "likelihood": { "1": "rare", "2": "unlikely", "3": "possible", "4": "likely", "5": "near-certain" },
+    "impact": { "1": "minor", "2": "moderate", "3": "significant", "4": "severe", "5": "critical" }
+  },
+  "risks": [
+    {
+      "id": "RISK-01",
+      "title": "auth-service-v2 slips again and Unified Checkout misses the 2026-09-22 launch",
+      "category": "schedule",
+      "initiative": "unified-checkout",
+      "likelihood": 4,
+      "impact": 4,
+      "exposure": 16,
+      "status": "open",
+      "mitigation": "Proposal to ring-fence one Platform engineer and switch to daily shipping for this workstream. Not yet approved.",
+      "owner": "Marc Gardiner",
+      "early_warning": "auth-service-v2 percent-complete not at 90% by 2026-09-08",
+      "trigger_date": "2026-09-15 (go/no-go)"
+    },
+    {
+      "id": "RISK-02",
+      "title": "Ledger change-failure-rate trend causes a payment-reliability incident during launch week",
+      "category": "quality",
+      "initiative": "unified-checkout",
+      "likelihood": 3,
+      "impact": 5,
+      "exposure": 15,
+      "status": "open",
+      "mitigation": "None in place. Coverage still falling, QA role still unfilled.",
+      "owner": "Priya Raman",
+      "early_warning": "Ledger CFR stays above 20% in S19, or another unreviewed-merge cluster",
+      "trigger_date": "2026-09-15"
+    },
+    {
+      "id": "RISK-03",
+      "title": "Growth two-person on-call pool fails to cover an incident",
+      "category": "key-person",
+      "initiative": null,
+      "likelihood": 2,
+      "impact": 3,
+      "exposure": 6,
+      "status": "open-accepted",
+      "mitigation": "Accepted for now. Plan to cross-train two more Growth engineers in Q4.",
+      "owner": "Dana Whitfield",
+      "early_warning": "Alex Kim or Dana unavailable during a Growth on-call week",
+      "trigger_date": "2026-09-22 (Growth's next on-call week)"
+    }
+  ]
+}

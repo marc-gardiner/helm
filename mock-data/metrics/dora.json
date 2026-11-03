@@ -1,0 +1,38 @@
+{
+  "description": "DORA + delivery metrics per squad per sprint. cfr and mttr are lagging reliability signals; deploy_frequency_per_week and lead_time_hours are flow signals.",
+  "unit_notes": {
+    "deploy_frequency_per_week": "production deploys per calendar week (sprint average)",
+    "lead_time_hours": "median hours from PR open to production",
+    "change_failure_rate_pct": "percent of deploys causing a rollback, hotfix, or incident",
+    "mttr_hours": "median hours to restore service after a change-related failure",
+    "throughput_stories": "stories/issues completed in the sprint",
+    "cycle_time_days": "median days from in-progress to done"
+  },
+  "squads": {
+    "ledger": [
+      { "sprint": "2026-S15", "deploy_frequency_per_week": 4.2, "lead_time_hours": 20, "change_failure_rate_pct": 8,  "mttr_hours": 3.0, "throughput_stories": 18, "cycle_time_days": 3.2 },
+      { "sprint": "2026-S16", "deploy_frequency_per_week": 4.0, "lead_time_hours": 22, "change_failure_rate_pct": 10, "mttr_hours": 3.5, "throughput_stories": 17, "cycle_time_days": 3.5 },
+      { "sprint": "2026-S17", "deploy_frequency_per_week": 3.8, "lead_time_hours": 26, "change_failure_rate_pct": 16, "mttr_hours": 5.0, "throughput_stories": 16, "cycle_time_days": 4.1 },
+      { "sprint": "2026-S18", "deploy_frequency_per_week": 3.5, "lead_time_hours": 30, "change_failure_rate_pct": 22, "mttr_hours": 6.0, "throughput_stories": 15, "cycle_time_days": 4.6 }
+    ],
+    "platform": [
+      { "sprint": "2026-S15", "deploy_frequency_per_week": 1.0, "lead_time_hours": 90,  "change_failure_rate_pct": 12, "mttr_hours": 6.0,  "throughput_stories": 10, "cycle_time_days": 8.0 },
+      { "sprint": "2026-S16", "deploy_frequency_per_week": 0.9, "lead_time_hours": 96,  "change_failure_rate_pct": 10, "mttr_hours": 5.0,  "throughput_stories": 11, "cycle_time_days": 9.0 },
+      { "sprint": "2026-S17", "deploy_frequency_per_week": 1.1, "lead_time_hours": 110, "change_failure_rate_pct": 14, "mttr_hours": 8.0,  "throughput_stories": 9,  "cycle_time_days": 10.0 },
+      { "sprint": "2026-S18", "deploy_frequency_per_week": 0.8, "lead_time_hours": 120, "change_failure_rate_pct": 13, "mttr_hours": 20.0, "throughput_stories": 8,  "cycle_time_days": 12.0 }
+    ],
+    "growth": [
+      { "sprint": "2026-S15", "deploy_frequency_per_week": 6.0, "lead_time_hours": 30, "change_failure_rate_pct": 14, "mttr_hours": 4.0, "throughput_stories": 22, "cycle_time_days": 4.0 },
+      { "sprint": "2026-S16", "deploy_frequency_per_week": 7.0, "lead_time_hours": 34, "change_failure_rate_pct": 16, "mttr_hours": 4.0, "throughput_stories": 25, "cycle_time_days": 5.0 },
+      { "sprint": "2026-S17", "deploy_frequency_per_week": 8.0, "lead_time_hours": 40, "change_failure_rate_pct": 18, "mttr_hours": 5.0, "throughput_stories": 24, "cycle_time_days": 6.0 },
+      { "sprint": "2026-S18", "deploy_frequency_per_week": 9.0, "lead_time_hours": 48, "change_failure_rate_pct": 19, "mttr_hours": 5.0, "throughput_stories": 26, "cycle_time_days": 7.0 }
+    ],
+    "mobile": [
+      { "sprint": "2026-S15", "deploy_frequency_per_week": 2.5, "lead_time_hours": 40, "change_failure_rate_pct": 9,  "mttr_hours": 5.0,  "throughput_stories": 12, "cycle_time_days": 5.0 },
+      { "sprint": "2026-S16", "deploy_frequency_per_week": 2.5, "lead_time_hours": 42, "change_failure_rate_pct": 8,  "mttr_hours": 5.0,  "throughput_stories": 13, "cycle_time_days": 5.0 },
+      { "sprint": "2026-S17", "deploy_frequency_per_week": 2.0, "lead_time_hours": 45, "change_failure_rate_pct": 10, "mttr_hours": 6.0,  "throughput_stories": 12, "cycle_time_days": 6.0 },
+      { "sprint": "2026-S18", "deploy_frequency_per_week": 2.5, "lead_time_hours": 44, "change_failure_rate_pct": 15, "mttr_hours": 18.0, "throughput_stories": 11, "cycle_time_days": 6.0 }
+    ]
+  },
+  "baseline_note": "Use the S15 value or the 4-sprint mean as the baseline for trend arrows. Dept averages are headcount-weighted where a skill needs one."
+}

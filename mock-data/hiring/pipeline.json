@@ -1,0 +1,56 @@
+{
+  "description": "Open requisitions and the hiring pipeline for the engineering department.",
+  "as_of": "2026-09-01",
+  "open_reqs": [
+    {
+      "id": "REQ-201",
+      "title": "QA / Test Engineer",
+      "squad": "ledger",
+      "level": "E3",
+      "opened": "2026-06-15",
+      "status": "open",
+      "priority": "critical",
+      "note": "Backfill for the June departure. Directly tied to the Ledger quality decline. 11 weeks open — well past the 6-week target.",
+      "pipeline": { "sourced": 24, "phone_screen": 6, "onsite": 2, "offer": 0 }
+    },
+    {
+      "id": "REQ-202",
+      "title": "Senior Backend Engineer",
+      "squad": "platform",
+      "level": "E4",
+      "opened": "2026-08-01",
+      "status": "open",
+      "priority": "high",
+      "note": "Adds capacity for the CI overhaul and reduces the auth-service bus factor.",
+      "pipeline": { "sourced": 18, "phone_screen": 4, "onsite": 1, "offer": 0 }
+    },
+    {
+      "id": "REQ-203",
+      "title": "Security Engineer",
+      "squad": "platform",
+      "level": "E4",
+      "opened": "2026-08-20",
+      "status": "open",
+      "priority": "high",
+      "note": "First dedicated security hire. Needed for SOC 2 Type II, the vuln backlog, and to unload Lee Park.",
+      "pipeline": { "sourced": 9, "phone_screen": 1, "onsite": 0, "offer": 0 }
+    }
+  ],
+  "funnel_benchmarks_last_6_months": {
+    "sourced_to_screen_pct": 22,
+    "screen_to_onsite_pct": 35,
+    "onsite_to_offer_pct": 40,
+    "offer_accept_pct": 70,
+    "median_time_to_fill_days": 58,
+    "target_time_to_fill_days": 42
+  },
+  "interviewer_pool": {
+    "trained_interviewers": 11,
+    "note": "Concentrated in Ledger and Platform. Growth has 1 trained interviewer, which bottlenecks any Growth req. Interview load is unevenly distributed — Sam Okafor did 14 interviews last month."
+  },
+  "fy27_headcount_ask": {
+    "requested": 6,
+    "rationale": "2 to clear current open reqs, 4 for FY27 roadmap demand (see planning/roadmap-candidates.json — demand is ~1.3x current capacity).",
+    "status": "to be submitted with the FY27 budget on 2026-09-30"
+  }
+}

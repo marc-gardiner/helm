@@ -1,0 +1,54 @@
+{
+  "description": "Where quality work happens in each squad's lifecycle. Each check is yes / partial / no for how consistently the squad does it BEFORE code is written. A squad that answers 'no' to the early checks pays for it in escaped defects and change-failure rate.",
+  "as_of": "2026-09-01",
+  "checks": [
+    "acceptance_criteria_before_sprint",
+    "qa_or_test_engineer_in_story_kickoff",
+    "test_plan_written_before_code",
+    "contract_tests_for_cross_squad_apis",
+    "automated_quality_gate_blocks_merge",
+    "definition_of_done_enforced"
+  ],
+  "squads": {
+    "ledger": {
+      "acceptance_criteria_before_sprint": "partial",
+      "qa_or_test_engineer_in_story_kickoff": "no",
+      "test_plan_written_before_code": "no",
+      "contract_tests_for_cross_squad_apis": "yes",
+      "automated_quality_gate_blocks_merge": "no",
+      "definition_of_done_enforced": "partial",
+      "trend": "regressed",
+      "note": "Was 'yes' on most of these through Q1. The squad's embedded QA engineer left in June and was not backfilled; kickoff quality review and the merge coverage gate lapsed. This is the mechanism behind CFR 8% -> 22%."
+    },
+    "platform": {
+      "acceptance_criteria_before_sprint": "yes",
+      "qa_or_test_engineer_in_story_kickoff": "yes",
+      "test_plan_written_before_code": "yes",
+      "contract_tests_for_cross_squad_apis": "yes",
+      "automated_quality_gate_blocks_merge": "yes",
+      "definition_of_done_enforced": "yes",
+      "trend": "stable",
+      "note": "Strongest shift-left practice in the department. The cost shows up elsewhere: a 52-minute pre-merge suite is part of why Platform batches releases."
+    },
+    "growth": {
+      "acceptance_criteria_before_sprint": "no",
+      "qa_or_test_engineer_in_story_kickoff": "no",
+      "test_plan_written_before_code": "no",
+      "contract_tests_for_cross_squad_apis": "partial",
+      "automated_quality_gate_blocks_merge": "no",
+      "definition_of_done_enforced": "no",
+      "trend": "stable-low",
+      "note": "Quality is traded for speed by design. Acceptance criteria are often written mid-sprint. 14% flaky rate and 11 broken-main builds in S18. Ships fast, breaks often, fixes forward."
+    },
+    "mobile": {
+      "acceptance_criteria_before_sprint": "yes",
+      "qa_or_test_engineer_in_story_kickoff": "partial",
+      "test_plan_written_before_code": "partial",
+      "contract_tests_for_cross_squad_apis": "yes",
+      "automated_quality_gate_blocks_merge": "partial",
+      "definition_of_done_enforced": "yes",
+      "trend": "stable",
+      "note": "Solid on process but has no device-matrix test gate and no crash-rate gate on release — the exact hole INC-252 fell through."
+    }
+  }
+}

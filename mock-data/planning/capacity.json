@@ -1,0 +1,45 @@
+{
+  "description": "Team capacity model for FY27 Q1 planning. Everything is in engineer-sprints (one engineer for one 2-week sprint). Productive capacity is gross headcount minus the standing draws on time.",
+  "as_of": "2026-09-01",
+  "planning_horizon": "FY27 Q1 (2027-01 to 2027-03), 6 sprints",
+  "debt_allocation_target_pct": 20,
+  "squads": {
+    "ledger": {
+      "engineers": 6,
+      "gross_sprints_per_quarter": 36,
+      "draws": { "oncall": 3, "bau_support": 5, "meetings_overhead": 3, "planned_leave": 2, "ramp": 0 },
+      "net_feature_sprints": 23,
+      "current_allocation_pct": { "features": 78, "debt": 9, "bau": 13 },
+      "notes": "One open QA-engineer req unfilled since June; if filled mid-quarter, add ~2 net sprints and reduce BAU."
+    },
+    "platform": {
+      "engineers": 5,
+      "gross_sprints_per_quarter": 30,
+      "draws": { "oncall": 3, "bau_support": 4, "meetings_overhead": 3, "planned_leave": 3, "ramp": 2 },
+      "net_feature_sprints": 15,
+      "current_allocation_pct": { "features": 60, "debt": 25, "bau": 15 },
+      "notes": "Tomás still ramping as lead — counted as 2 sprints of reduced output. Platform carries the highest debt load and the CI overhaul is not yet in it."
+    },
+    "growth": {
+      "engineers": 7,
+      "gross_sprints_per_quarter": 42,
+      "draws": { "oncall": 3, "bau_support": 6, "meetings_overhead": 4, "planned_leave": 3, "ramp": 0 },
+      "net_feature_sprints": 26,
+      "current_allocation_pct": { "features": 85, "debt": 5, "bau": 10 },
+      "notes": "Debt allocation far below target. High BAU is partly self-inflicted (flaky tests, broken builds)."
+    },
+    "mobile": {
+      "engineers": 5,
+      "gross_sprints_per_quarter": 30,
+      "draws": { "oncall": 2, "bau_support": 3, "meetings_overhead": 3, "planned_leave": 2, "ramp": 0 },
+      "net_feature_sprints": 20,
+      "current_allocation_pct": { "features": 75, "debt": 15, "bau": 10 },
+      "notes": "Healthiest allocation. Currently blocked on Platform, so has slack this quarter."
+    }
+  },
+  "totals": {
+    "net_feature_sprints_available": 84,
+    "if_debt_target_honoured": "84 - (20% reserved) = ~67 sprints for new features",
+    "note": "Compare against planning/roadmap-candidates.json demand (81). Demand roughly equals gross net capacity and exceeds debt-adjusted capacity. Platform (15 net) is the binding constraint."
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "description": "Monthly cloud spend (CloudBase), actual vs budget, broken down by squad and by service. All figures USD.",
+  "as_of": "2026-08-31",
+  "monthly_budget_usd": 210000,
+  "months": [
+    {
+      "month": "2026-05",
+      "actual_usd": 212000,
+      "budget_usd": 210000,
+      "variance_pct": 1,
+      "by_squad": { "platform": 88000, "growth": 62000, "ledger": 42000, "mobile": 20000 },
+      "by_service": { "compute": 108000, "managed_db": 42000, "data_transfer": 20000, "observability_passthrough": 14000, "storage": 15000, "ci": 6000, "other": 7000 }
+    },
+    {
+      "month": "2026-06",
+      "actual_usd": 220000,
+      "budget_usd": 210000,
+      "variance_pct": 5,
+      "by_squad": { "platform": 90000, "growth": 68000, "ledger": 43000, "mobile": 19000 },
+      "by_service": { "compute": 114000, "managed_db": 43000, "data_transfer": 21000, "observability_passthrough": 14000, "storage": 16000, "ci": 6000, "other": 6000 }
+    },
+    {
+      "month": "2026-07",
+      "actual_usd": 235000,
+      "budget_usd": 210000,
+      "variance_pct": 12,
+      "by_squad": { "platform": 92000, "growth": 78000, "ledger": 44000, "mobile": 21000 },
+      "by_service": { "compute": 122000, "managed_db": 44000, "data_transfer": 23000, "observability_passthrough": 15000, "storage": 17000, "ci": 7000, "other": 7000 }
+    },
+    {
+      "month": "2026-08",
+      "actual_usd": 248000,
+      "budget_usd": 210000,
+      "variance_pct": 18,
+      "by_squad": { "platform": 95000, "growth": 82000, "ledger": 41000, "mobile": 30000 },
+      "by_service": { "compute": 128000, "managed_db": 45000, "data_transfer": 25000, "observability_passthrough": 15000, "storage": 18000, "ci": 8000, "other": 9000 }
+    }
+  ],
+  "ytd": {
+    "period": "2026-01 to 2026-08",
+    "actual_usd": 1712000,
+    "budget_usd": 1680000,
+    "variance_pct": 12,
+    "note": "The overage is entirely in the last 3 months and is concentrated in Growth (non-prod compute) and Mobile Aug (one-off: device-farm run for the 4.2.0 release)."
+  },
+  "drivers": [
+    "Growth non-prod compute: 22k (May) -> 42k (Aug). Environments run 24/7 with no auto-shutdown.",
+    "Data transfer creeping with transaction volume — expected, tracks unit economics.",
+    "Mobile Aug spike is a one-off device-farm run, not a trend."
+  ]
+}

@@ -60,7 +60,7 @@ of this file.
 
 - **Dates** are ISO `YYYY-MM-DD`. "Today" for the fixtures is **2026-09-01**.
 - **Money** is USD, plain numbers, no formatting.
-- **Sprints** are `2026-Snn`. History runs S15–S18; S18 ended 2026-08-29.
+- **Sprints** are `2026-Snn`. History runs S15–S18; S18 ended 2026-08-28. Sprints run Monday to Friday.
 - **Squad ids**: `ledger`, `platform`, `growth`, `mobile`. **Lead ids** are file
   basenames in `leads/` (e.g. `tomas-guerrero`).
 - **Direction**: metrics where lower is better carry `"direction": "lower-is-better"`.

@@ -40,8 +40,8 @@
     "period": "2026-01 to 2026-08",
     "actual_usd": 1712000,
     "budget_usd": 1680000,
-    "variance_pct": 12,
-    "note": "The overage is entirely in the last 3 months and is concentrated in Growth (non-prod compute) and Mobile Aug (one-off: device-farm run for the 4.2.0 release)."
+    "variance_pct": 2,
+    "note": "YTD looks close to budget only because Jan-Apr ran ~5% under. The overage is entirely in the last 3 months (Jun +5%, Jul +12%, Aug +18%) and is concentrated in Growth (non-prod compute) and Mobile Aug (one-off: device-farm run for the 4.2.0 release)."
   },
   "drivers": [
     "Growth non-prod compute: 22k (May) -> 42k (Aug). Environments run 24/7 with no auto-shutdown.",

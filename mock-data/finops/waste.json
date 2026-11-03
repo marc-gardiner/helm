@@ -64,6 +64,6 @@
     }
   ],
   "total_monthly_waste_usd": 32000,
-  "recoverable_monthly_usd": 20600,
-  "note": "Recovering the identified waste would bring monthly spend from ~18% over budget to roughly on budget."
+  "recoverable_monthly_usd": 22800,
+  "note": "Recovering the identified waste ($22.8k/month) brings August spend from ~18% to ~7% over budget. Waste alone does not get back to budget; the Savings Plan re-up (~$15k/month) and the search-cluster RI (~$2.5k/month) close the rest."
 }

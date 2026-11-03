@@ -31,7 +31,7 @@ Stakeholder communication. Started 2026-08. Agreed experiment: Tomás sends a 5-
 
 - Deploy frequency ~1/week; lead time 120h and rising — release batching.
 - INC-247 (CI outage) post-mortem is thin: no real root cause, action items have no owners or dates, no follow-up scheduled, no runbook.
-- Owns auth-service-v2, the single critical-path node for Unified Checkout; current ETA Sep 12 with almost no buffer.
+- Owns auth-service-v2, the single critical-path node for Unified Checkout; current ETA Sep 11 with almost no buffer.
 
 ## Notes for 1:1s
 

@@ -49,7 +49,7 @@ of this file.
 | `security/posture.json` | SOC 2 / PCI status, vuln backlog vs SLA, control coverage, pen-test currency, security-review bottleneck |
 | `meetings.json` | The recurring meeting rhythm: cadence, person-cost, decisions owned, Marc's attendance; the "missing meeting" observations |
 | `planning/capacity.json` | FY27 Q1 capacity model per squad in engineer-sprints (gross minus on-call, BAU, meetings, leave, ramp) |
-| `planning/roadmap-candidates.json` | 7 FY27 candidate initiatives with size, priority, dependencies, value; demand ~1.3x capacity |
+| `planning/roadmap-candidates.json` | 7 FY27 candidate initiatives with size, priority, dependencies, value; demand ~1.2x debt-adjusted capacity |
 | `hiring/pipeline.json` | 3 open reqs with funnel state, funnel benchmarks, interviewer pool, the FY27 headcount ask |
 | `vendors/usage-history.json` | 6 months of per-vendor utilisation, for the trend analysis in `vendor-renewals` |
 | `risks/register.json` | The 3 risks leadership already tracks, with likelihood/impact, mitigation, early-warning signal, and act-by date |
@@ -73,7 +73,7 @@ of this file.
 3. Unified Checkout is the linked initiative for **O1-KR1**, now at risk, with an external launch commitment on 2026-09-22.
 4. **Ledger** let shift-left QA slide under delivery pressure → CFR 8%→22%, coverage 78%→67% → drags **O2-KR2**.
 5. **Growth** runs at ~2x WIP → cycle time up, quality down, and its non-prod infra is the top **waste.json** line → drags **O3-KR2**.
-6. The **Datawatch** renewal (40% utilised, notice due 2026-09-11) and the **Savings Plan** re-up (due 2026-09-30) are the near-term money decisions, both landing in a crowded two weeks on the calendar.
+6. The **Datawatch** renewal (40% utilised, notice due 2026-09-11) and the **Savings Plan** re-up (due 2026-09-30) are the near-term money decisions, both landing in a crowded September on the calendar.
 7. **Ledger's** rising CFR has a quality mechanism: the embedded QA engineer left in June and was not backfilled, so shift-left practice regressed (`quality/shift-left.json`) and escaped defects climbed 2→9 (`quality/quality-signals.json`).
 8. Two architecture decisions are **overdue**: ADR-018 (experiment-wrapper build vs buy, needed 2026-09-10, blocks the at-risk milestone) and ADR-017 (CI runner strategy, tied to the GitFlow CI renewal).
 9. **Leads' growth**: Priya is TL2→TL3 blocked on delegation; Tomás is a new TL1; Dana is stalled at TL2 on delivery execution; Kai is TL2→TL3 needing one org-level stretch. See `career/lead-levels.json`.

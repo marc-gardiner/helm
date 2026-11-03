@@ -68,7 +68,7 @@
     }
   ],
   "summary": {
-    "critical_or_high_systems": 7,
+    "critical_or_high_systems": 6,
     "bus_factor_1": ["payment-intents-api", "ci-cd-pipeline", "data-warehouse-and-pipelines"],
     "effective_bus_factor_1": ["auth-service (lead is primary)", "experimentation-platform (if bella-cruz leaves)"],
     "read": "Three hard bus-factor-1 systems, two more one departure away. Two of the five trace to the same root cause as the delegation and retention findings — knowledge concentrated in one person because that person never handed it off."

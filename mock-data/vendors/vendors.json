@@ -16,7 +16,7 @@
       "notice_deadline": "2026-09-11",
       "auto_renew": true,
       "owner": "Tomás Guerrero",
-      "notes": "40% seat utilization. Right-sizing to 120 seats saves ~$60k/yr. Also a top-5 cloud-cost passthrough line. Notice deadline falls the same week as the FY27 planning kickoff."
+      "notes": "40% seat utilization. Right-sizing to 120 seats saves ~$60k/yr. Also a top-5 cloud-cost passthrough line. Notice deadline is the Friday before the FY27 planning kickoff (2026-09-15), so the decision has to be made during kickoff prep."
     },
     {
       "id": "featuregate",
@@ -32,7 +32,7 @@
       "notice_deadline": "2026-09-11",
       "auto_renew": true,
       "owner": "Dana Whitfield",
-      "notes": "Auto-renews in 10 working days. No decision started. Healthy usage — likely a straight renewal, but it will roll over silently if nobody acts."
+      "notes": "Notice deadline in 8 working days; auto-renews 2026-09-25. No decision started. Healthy usage — likely a straight renewal, but it will roll over silently if nobody acts."
     },
     {
       "id": "gitflow-ci",
@@ -125,7 +125,7 @@
       "utilization_pct": null,
       "renewal_date": "2027-06-30",
       "notice_period_days": 90,
-      "notice_deadline": "2027-03-31",
+      "notice_deadline": "2027-04-01",
       "owner": "Marc Gardiner",
       "auto_renew": false,
       "notes": "Master agreement not up until FY27. The near-term decision is the compute Savings Plan re-up (see finops/commitments.json), due 2026-09-30."

@@ -43,6 +43,10 @@ register and the dates the decisions are due.
 - `mock-data/vendors/vendors.json` + `mock-data/calendar/business-events.json` — external and timing risk (renewals, collisions)
 - `mock-data/career/lead-levels.json` — key-person / retention risk
 - `mock-data/finops/*` — budget / commitment risk
+- `mock-data/security/posture.json` — compliance deadlines (SOC 2 remediation 2026-10-01), unowned critical vulns, PCI scoping
+- `mock-data/knowledge/ownership.json` + `mock-data/career/retention-signals.json` — bus-factor-1 systems and flight risk on their owners
+- `mock-data/support/tickets.json` — customer-facing risk (rising clusters, churn threats)
+- `mock-data/hiring/pipeline.json` — reqs open past target that a mitigation depends on
 
 ## Where to look for unregistered risk
 
@@ -52,12 +56,14 @@ Walk these deliberately — each has produced a real risk in this department:
    slack, and everything stacked behind it (auth-service-v2).
 2. **Key person.** A named individual who is the only one who can do a
    critical-path piece (Priya on payment-intents), or a two-person on-call pool.
-3. **Decision latency.** A `proposed` ADR past `decision_needed_by` that blocks a
-   milestone (ADR-018).
+3. **Decision latency.** A `proposed` ADR past or close to its `decision_needed_by`
+   that blocks a milestone (ADR-018, due 2026-09-10).
 4. **Trend crossing a threshold.** A metric that, if it keeps moving, causes an
    incident in a high-stakes window (Ledger CFR into launch week).
-5. **Timing collision.** Two high-stakes events in the same week competing for the
-   same people (planning kickoff / renewal deadlines; launch / board meeting).
+5. **Timing collision.** Two high-stakes events close together competing for the
+   same people (budget submission and the Savings Plan decision on 2026-09-30;
+   vendor notice deadlines the Friday before planning kickoff; a launch slip to the
+   Oct 6 fallback landing on the QBR). Check the actual dates — don't assume.
 6. **Sunk external commitment.** A booked campaign, a partner comm, a customer
    promise that a slip makes expensive, not just late.
 7. **Silent default.** An `auto_renew` vendor or an expiring commitment where

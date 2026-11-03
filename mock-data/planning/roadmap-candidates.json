@@ -19,7 +19,7 @@
       "priority": "must-do",
       "size_sprints": 22,
       "squads": ["ledger", "growth", "platform"],
-      "depends_on": ["Unified Checkout GA", "pricing-intents API"],
+      "depends_on": ["Unified Checkout GA", "payment-intents-api"],
       "business_value": "Board-committed FY27 revenue initiative. Largest single bet."
     },
     {

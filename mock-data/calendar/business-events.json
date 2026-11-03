@@ -22,10 +22,10 @@
     {
       "id": "featuregate-notice",
       "date": "2026-09-11",
-      "title": "FeatureGate auto-renewal date",
+      "title": "FeatureGate renewal notice deadline",
       "type": "vendor",
       "owner": "Dana Whitfield",
-      "prep": "Confirm straight renewal or it rolls over silently."
+      "prep": "Confirm straight renewal or it rolls over silently on 2026-09-25."
     },
     {
       "id": "perf-review-open",
@@ -41,7 +41,7 @@
       "title": "FY27 planning kickoff",
       "type": "planning",
       "owner": "Marc Gardiner",
-      "prep": "Capacity model, initiative shortlist, tech-debt paydown proposal, headcount ask. Note: same week as Datawatch and FeatureGate notice deadlines."
+      "prep": "Capacity model, initiative shortlist, tech-debt paydown proposal, headcount ask. Note: the Datawatch and FeatureGate notice deadlines (2026-09-11) fall the Friday before, so decide them during kickoff prep."
     },
     {
       "id": "unified-checkout-launch",
@@ -81,11 +81,11 @@
       "title": "Q4 Board meeting",
       "type": "governance",
       "owner": "CTO",
-      "prep": "Board-mode exec brief: OKR scorecard, cost-vs-growth story, 3 strategic risks with asks. Falls the week after the Unified Checkout launch."
+      "prep": "Board-mode exec brief: OKR scorecard, cost-vs-growth story, 3 strategic risks with asks. Falls three weeks after the Unified Checkout launch date. If launch moves to the Oct 6 fallback, it lands on the QBR and nine days before the board."
     },
     {
       "id": "all-hands-nov",
-      "date": "2026-11-14",
+      "date": "2026-11-13",
       "title": "Company all-hands",
       "type": "people",
       "owner": "Marc Gardiner",

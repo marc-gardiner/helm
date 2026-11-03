@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2.1.3] — 2026-11-03
+
+### Fixed
+
+- **O2-KR2 and O2-KR3 `current` values now match the metrics they're built from.** CFR 17 → 18 (S18 headcount-weighted 17.6%) and lead time 60h → 58h (58.4h). Both KRs stay breached. `scripts/check-fixtures.py` now exits 0.
+
 ## [v2.1.2] — 2026-11-03
 
 Smoke test of all 22 skills after v2.1.1. Eight skills hit a case their own

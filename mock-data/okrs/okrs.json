@@ -59,26 +59,26 @@
           "statement": "Department change failure rate is at or below 15%.",
           "metric": "CFR, headcount-weighted dept average",
           "baseline": 12,
-          "current": 17,
+          "current": 18,
           "target": 15,
           "unit": "pct",
           "direction": "lower-is-better",
           "status": "behind",
           "owner_confidence": 4,
-          "note": "Ledger's CFR tripled (8% -> 22%) as coverage fell. This is the shift-left QA gap showing up in the numbers."
+          "note": "S18 headcount-weighted CFR is 17.6%. Ledger's CFR nearly tripled (8% -> 22%) as coverage fell. This is the shift-left QA gap showing up in the numbers."
         },
         {
           "id": "O2-KR3",
           "statement": "Department lead time for changes is at or below 48 hours.",
           "metric": "lead time hours, headcount-weighted dept average",
           "baseline": 45,
-          "current": 60,
+          "current": 58,
           "target": 48,
           "unit": "hours",
           "direction": "lower-is-better",
           "status": "behind",
           "owner_confidence": 4,
-          "note": "Platform's 120h release-batching dominates the average."
+          "note": "Platform's 120h release-batching dominates the average (S18 headcount-weighted: 58.4h)."
         }
       ]
     },

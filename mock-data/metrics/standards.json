@@ -1,0 +1,41 @@
+{
+  "description": "Engineering-standards adherence per squad per sprint.",
+  "unit_notes": {
+    "test_coverage_pct": "line coverage on the squad's primary services",
+    "review_turnaround_hours": "median hours from PR ready-for-review to first review",
+    "release_governance_pct": "percent of releases with a completed pre-release checklist (tests green, changelog, rollback plan, owner sign-off)",
+    "prs_merged_without_review": "count of PRs merged with no approving review this sprint"
+  },
+  "expectations": {
+    "test_coverage_pct": ">= 75",
+    "review_turnaround_hours": "<= 8",
+    "release_governance_pct": ">= 90",
+    "prs_merged_without_review": "0"
+  },
+  "squads": {
+    "ledger": [
+      { "sprint": "2026-S15", "test_coverage_pct": 78, "review_turnaround_hours": 6,  "release_governance_pct": 95, "prs_merged_without_review": 0 },
+      { "sprint": "2026-S16", "test_coverage_pct": 75, "review_turnaround_hours": 8,  "release_governance_pct": 90, "prs_merged_without_review": 1 },
+      { "sprint": "2026-S17", "test_coverage_pct": 71, "review_turnaround_hours": 10, "release_governance_pct": 85, "prs_merged_without_review": 2 },
+      { "sprint": "2026-S18", "test_coverage_pct": 67, "review_turnaround_hours": 14, "release_governance_pct": 80, "prs_merged_without_review": 4 }
+    ],
+    "platform": [
+      { "sprint": "2026-S15", "test_coverage_pct": 82, "review_turnaround_hours": 20, "release_governance_pct": 100, "prs_merged_without_review": 0 },
+      { "sprint": "2026-S16", "test_coverage_pct": 82, "review_turnaround_hours": 24, "release_governance_pct": 100, "prs_merged_without_review": 0 },
+      { "sprint": "2026-S17", "test_coverage_pct": 83, "review_turnaround_hours": 28, "release_governance_pct": 95,  "prs_merged_without_review": 0 },
+      { "sprint": "2026-S18", "test_coverage_pct": 82, "review_turnaround_hours": 30, "release_governance_pct": 100, "prs_merged_without_review": 0 }
+    ],
+    "growth": [
+      { "sprint": "2026-S15", "test_coverage_pct": 65, "review_turnaround_hours": 4, "release_governance_pct": 80, "prs_merged_without_review": 3 },
+      { "sprint": "2026-S16", "test_coverage_pct": 63, "review_turnaround_hours": 4, "release_governance_pct": 75, "prs_merged_without_review": 5 },
+      { "sprint": "2026-S17", "test_coverage_pct": 60, "review_turnaround_hours": 5, "release_governance_pct": 70, "prs_merged_without_review": 6 },
+      { "sprint": "2026-S18", "test_coverage_pct": 58, "review_turnaround_hours": 6, "release_governance_pct": 68, "prs_merged_without_review": 8 }
+    ],
+    "mobile": [
+      { "sprint": "2026-S15", "test_coverage_pct": 80, "review_turnaround_hours": 8,  "release_governance_pct": 90, "prs_merged_without_review": 0 },
+      { "sprint": "2026-S16", "test_coverage_pct": 80, "review_turnaround_hours": 8,  "release_governance_pct": 90, "prs_merged_without_review": 0 },
+      { "sprint": "2026-S17", "test_coverage_pct": 79, "review_turnaround_hours": 9,  "release_governance_pct": 88, "prs_merged_without_review": 1 },
+      { "sprint": "2026-S18", "test_coverage_pct": 80, "review_turnaround_hours": 10, "release_governance_pct": 85, "prs_merged_without_review": 1 }
+    ]
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "description": "Identified cloud waste — spend with little or no value. effort and risk are for the remediation, not the waste.",
+  "as_of": "2026-08-31",
+  "items": [
+    {
+      "id": "growth-nonprod-247",
+      "title": "Growth non-prod environments run 24/7",
+      "detail": "12 experiment/staging environments with no auto-shutdown. Idle nights and weekends. Grew from ~$8k/month in May to ~$18k/month in August.",
+      "monthly_usd": 18000,
+      "owner": "Dana Whitfield",
+      "squad": "growth",
+      "effort": "low",
+      "risk": "low",
+      "fix": "Scheduled shutdown 8pm-8am weekdays, off weekends, on-demand wake. ~$12k/month recovered.",
+      "blocks_okr": "O3-KR2"
+    },
+    {
+      "id": "platform-ci-runners-oversized",
+      "title": "Oversized CI runner instances",
+      "detail": "CI runners are 16xlarge but average 15% CPU utilisation outside peak. Provisioned large after a slow-build complaint 18 months ago.",
+      "monthly_usd": 6000,
+      "owner": "Tomás Guerrero",
+      "squad": "platform",
+      "effort": "low",
+      "risk": "medium",
+      "fix": "Drop to 8xlarge with autoscaling; benchmark p95 build time first. ~$3.5k/month recovered.",
+      "blocks_okr": null
+    },
+    {
+      "id": "datapipe-double-write",
+      "title": "Legacy pipeline double-writes to two warehouses",
+      "detail": "A legacy ETL job writes to both DataPipe and the new warehouse. The DataPipe copy has no active consumers.",
+      "monthly_usd": 4000,
+      "owner": "Dana Whitfield",
+      "squad": "growth",
+      "effort": "medium",
+      "risk": "medium",
+      "fix": "Confirm no consumers, cut the DataPipe write, then don't renew DataPipe (2027-02-01).",
+      "blocks_okr": null
+    },
+    {
+      "id": "ledger-orphaned-resources",
+      "title": "Orphaned load balancers and unattached volumes",
+      "detail": "Two load balancers and ~1.2TB of unattached volumes left from a decommissioned Ledger staging stack.",
+      "monthly_usd": 2500,
+      "owner": "Priya Raman",
+      "squad": "ledger",
+      "effort": "low",
+      "risk": "none",
+      "fix": "Delete. Snapshot the volumes first for 30 days.",
+      "blocks_okr": null
+    },
+    {
+      "id": "mobile-build-cache-overprovisioned",
+      "title": "Over-provisioned mobile build cache cluster",
+      "detail": "Build cache cluster sized for a team twice Mobile's size.",
+      "monthly_usd": 1500,
+      "owner": "Kai Nakamura",
+      "squad": "mobile",
+      "effort": "low",
+      "risk": "low",
+      "fix": "Halve the cluster. ~$800/month recovered.",
+      "blocks_okr": null
+    }
+  ],
+  "total_monthly_waste_usd": 32000,
+  "recoverable_monthly_usd": 20600,
+  "note": "Recovering the identified waste would bring monthly spend from ~18% over budget to roughly on budget."
+}

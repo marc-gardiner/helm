@@ -1,0 +1,114 @@
+{
+  "department": "Helm Engineering",
+  "as_of": "2026-09-01",
+  "director": "Marc Gardiner",
+  "reporting_line": ["Director of Engineering", "VP Engineering", "CTO", "Board"],
+  "fiscal_year": "FY26 ends 2026-12-31; FY27 planning in progress",
+  "sprint_cadence": "2 weeks",
+  "sprints": [
+    { "id": "2026-S15", "start": "2026-07-07", "end": "2026-07-18" },
+    { "id": "2026-S16", "start": "2026-07-21", "end": "2026-08-01" },
+    { "id": "2026-S17", "start": "2026-08-04", "end": "2026-08-15" },
+    { "id": "2026-S18", "start": "2026-08-18", "end": "2026-08-29" }
+  ],
+  "current_quarter": "Q3-2026",
+  "team_types": {
+    "legend": "Team-type vocabulary for org-design analysis (after Team Topologies). stream-aligned = owns a slice of the product/customer journey end to end. platform = provides internal services other teams consume as-a-service. enabling = helps other teams build a capability, then steps back. complicated-subsystem = owns one deep specialist area.",
+    "interaction_modes": ["collaboration", "x-as-a-service", "facilitating"],
+    "cognitive_load": "high | medium | low — the breadth of distinct domains, systems, and stakeholders one team is asked to hold at once. High load is a structural signal, not an effort problem."
+  },
+  "squads": [
+    {
+      "id": "ledger",
+      "name": "Ledger",
+      "mission": "Payments capture, billing, settlement, and the payment-intents API other squads build on.",
+      "lead": "priya-raman",
+      "type": "stream-aligned",
+      "headcount": 7,
+      "engineers": 6,
+      "lead_span": 6,
+      "cognitive_load": "high",
+      "cognitive_load_note": "Four distinct domains (capture, billing, settlement, the shared payment-intents API) plus an unbacked QA gap. The shared API is platform-shaped work carried inside a stream team.",
+      "depends_on": [
+        { "squad": "platform", "via": "auth-service", "mode": "x-as-a-service", "health": "friction — release batching delays every integration" }
+      ],
+      "consumed_by": [
+        { "squad": "growth", "via": "payment-intents-api", "mode": "x-as-a-service", "health": "friction — Growth work waits on Ledger backlog priority" },
+        { "squad": "mobile", "via": "payment-intents-api", "mode": "x-as-a-service", "health": "friction — contract not stable until Ledger schedules it" }
+      ],
+      "monthly_people_cost_usd": 175000,
+      "oncall_pool": ["Sam Okafor", "Priya Raman", "Devi Menon", "Carl Ericsson"]
+    },
+    {
+      "id": "platform",
+      "name": "Platform",
+      "mission": "Shared infrastructure, CI/CD, the auth-service, and internal developer platform.",
+      "lead": "tomas-guerrero",
+      "type": "platform",
+      "headcount": 6,
+      "engineers": 5,
+      "lead_span": 5,
+      "cognitive_load": "high",
+      "cognitive_load_note": "CI/CD, auth-service, and the IDP are three separable platform products under one team. Highest debt load in the department and a new lead still ramping.",
+      "depends_on": [],
+      "consumed_by": [
+        { "squad": "ledger", "via": "auth-service", "mode": "x-as-a-service", "health": "friction" },
+        { "squad": "growth", "via": "ci-cd-pipeline", "mode": "x-as-a-service", "health": "ok" },
+        { "squad": "mobile", "via": "ci-cd-pipeline", "mode": "x-as-a-service", "health": "ok" }
+      ],
+      "monthly_people_cost_usd": 155000,
+      "oncall_pool": ["Lee Park", "Tomás Guerrero", "Nadia Rahman", "Owen Blake"]
+    },
+    {
+      "id": "growth",
+      "name": "Growth",
+      "mission": "Acquisition, onboarding funnel, and the experimentation platform.",
+      "lead": "dana-whitfield",
+      "type": "stream-aligned",
+      "headcount": 8,
+      "engineers": 7,
+      "lead_span": 7,
+      "cognitive_load": "high",
+      "cognitive_load_note": "Acquisition and onboarding are one stream; the experimentation platform is a separate platform-shaped product other squads depend on. Running at ~2x WIP limit, which is partly a too-broad-remit symptom.",
+      "depends_on": [
+        { "squad": "ledger", "via": "payment-intents-api", "mode": "x-as-a-service", "health": "friction" },
+        { "squad": "platform", "via": "ci-cd-pipeline", "mode": "x-as-a-service", "health": "ok" }
+      ],
+      "consumed_by": [
+        { "squad": "ledger", "via": "experiment-wrapper", "mode": "collaboration", "health": "friction — deprioritised under Growth WIP, on the Unified Checkout critical path" }
+      ],
+      "monthly_people_cost_usd": 190000,
+      "oncall_pool": ["Alex Kim", "Dana Whitfield"]
+    },
+    {
+      "id": "mobile",
+      "name": "Mobile",
+      "mission": "iOS and Android apps, mobile release pipeline, and client SDKs.",
+      "lead": "kai-nakamura",
+      "type": "stream-aligned",
+      "headcount": 6,
+      "engineers": 5,
+      "lead_span": 5,
+      "cognitive_load": "medium",
+      "cognitive_load_note": "Coherent single domain (the mobile clients + their release pipeline). The healthiest team shape in the department.",
+      "depends_on": [
+        { "squad": "ledger", "via": "payment-intents-api", "mode": "x-as-a-service", "health": "friction" },
+        { "squad": "platform", "via": "auth-service", "mode": "x-as-a-service", "health": "friction" }
+      ],
+      "consumed_by": [],
+      "monthly_people_cost_usd": 150000,
+      "oncall_pool": ["Kai Nakamura", "Rosa Iglesias", "Tim Fletcher", "Bea Santos"]
+    }
+  ],
+  "totals": {
+    "engineering_headcount": 27,
+    "monthly_people_cost_usd": 670000,
+    "annualised_people_cost_usd": 8040000
+  },
+  "notes": [
+    "Growth on-call pool is only 2 people — single point of failure.",
+    "Fully-loaded people cost includes salary, benefits, and allocated overhead.",
+    "Two platform-shaped capabilities (payment-intents-api, experimentation platform) sit inside stream-aligned squads. Both are on the Unified Checkout critical path. See mock-data/architecture/service-map.json.",
+    "Lead spans are all within norms (5-7); the structural pressure is cognitive-load breadth, not span."
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "description": "Security and compliance posture for the engineering department. This is a payments company, so PCI and SOC 2 both matter and both gate revenue.",
+  "as_of": "2026-09-01",
+  "compliance": {
+    "soc2": {
+      "status": "Type I achieved 2026-04; Type II observation period in progress",
+      "observation_window": "needs 6 consecutive clean months; currently at month 2 with 1 exception logged",
+      "exception": "INC-247 change-management gap — CI outage led to an unreviewed emergency change. Auditor notified; remediation plan required by 2026-10-01.",
+      "gates_revenue": "3 enterprise deals (~$800k ARR) contingent on Type II",
+      "target_date": "2027-02"
+    },
+    "pci_dss": {
+      "status": "compliant (SAQ-D), last attestation 2026-01",
+      "next_attestation": "2027-01",
+      "risk": "Unified Checkout changes the cardholder-data flow. PCI scoping review required before GA — not yet scheduled.",
+      "owner": "priya-raman"
+    }
+  },
+  "vulnerabilities": {
+    "as_scanned": "2026-08-28",
+    "open": { "critical": 3, "high": 11, "medium": 40, "low": 120 },
+    "sla": { "critical": "7 days", "high": "30 days", "medium": "90 days" },
+    "breaches": {
+      "critical_past_sla": 2,
+      "detail": [
+        "CVE in the auth-service JWT library — 22 days open, SLA 7. Fix is bundled into auth-service-v2, which is late. Decision needed: patch v1 now or accept until v2 ships.",
+        "Critical in the Growth image-processing dependency — 14 days open. No owner assigned."
+      ],
+      "high_past_sla": 4
+    }
+  },
+  "controls": {
+    "secret_scanning": { "coverage_pct": 60, "gap": "12 of 30 repos not enrolled, including 2 Ledger repos" },
+    "dependency_scanning": { "coverage_pct": 85, "gap": "Mobile repos not fully wired" },
+    "sast_in_ci": { "coverage_pct": 70, "gap": "Growth pipeline does not run SAST" },
+    "mfa_enforced": true,
+    "least_privilege_review": "last done 2025-11 — overdue (annual)"
+  },
+  "pen_test": {
+    "last": "2025-07",
+    "cadence_target": "annual",
+    "status": "overdue by 2 months; not yet scheduled or budgeted"
+  },
+  "security_review": {
+    "sla": "5 business days for a design review request",
+    "current_median_days": 12,
+    "backlog": 7,
+    "note": "No dedicated security engineer; reviews are done by Lee Park on top of Platform work."
+  },
+  "training": {
+    "annual_security_training_completion_pct": 78,
+    "target_pct": 95
+  },
+  "summary_risks": [
+    "SOC 2 Type II exception (INC-247) with a hard remediation deadline of 2026-10-01, gating $800k ARR.",
+    "3 critical vulns, 2 past SLA, one with no owner.",
+    "PCI scoping review for Unified Checkout not scheduled before a GA date 3 weeks out.",
+    "Pen test overdue and unbudgeted — needs to be in the FY27 budget submission (2026-09-30)."
+  ]
+}

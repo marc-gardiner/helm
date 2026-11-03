@@ -1,0 +1,72 @@
+{
+  "description": "Tech-debt register. principal_sprints = estimated cost to fix. interest = the ongoing cost of not fixing it (velocity drag, incident risk, cost). Compare the investment ratio against the 20% target in planning/capacity.json.",
+  "as_of": "2026-09-01",
+  "investment_ratio": {
+    "target_pct": 20,
+    "actual_last_quarter_pct": 9,
+    "by_squad_pct": { "ledger": 9, "platform": 25, "growth": 5, "mobile": 15 },
+    "read": "Department-wide debt investment is less than half the agreed target. Platform is the only squad meeting it. Growth's 5% is the clearest gap and its BAU load shows why the debt compounds."
+  },
+  "items": [
+    {
+      "id": "TD-01",
+      "title": "Ledger test infrastructure and coverage",
+      "squad": "ledger",
+      "principal_sprints": 6,
+      "interest": "CFR 8% -> 22%, escaped defects 2 -> 9, 4 unreviewed merges/sprint, payment-delay support cluster. Actively getting worse.",
+      "risk_if_unaddressed": "A payment-reliability incident during the pricing-revamp build.",
+      "linked": ["risk:RISK-02", "initiative-candidate:ledger-reliability", "support:TICK-PAY-01"],
+      "recommendation": "Fund ledger-reliability in FY27 Q1. Backfill the QA role first."
+    },
+    {
+      "id": "TD-02",
+      "title": "Three separate checkout implementations",
+      "squad": "ledger",
+      "principal_sprints": 0,
+      "interest": "Decline-handling bugs, drifted behaviour, the checkout support cluster.",
+      "risk_if_unaddressed": "n/a — being paid down",
+      "linked": ["initiative:unified-checkout", "support:TICK-CHK-01"],
+      "recommendation": "Already funded via Unified Checkout. Track to completion."
+    },
+    {
+      "id": "TD-03",
+      "title": "Shared CI runner model (no isolation, no auto-cleanup)",
+      "squad": "platform",
+      "principal_sprints": 8,
+      "interest": "INC-247 class of outage, 52-minute suite runtime feeding release batching, GitFlow CI cost.",
+      "risk_if_unaddressed": "Repeat CI outage; SOC 2 change-management exceptions.",
+      "linked": ["adr:ADR-017", "incident:INC-247", "initiative-candidate:ci-overhaul", "vendor:gitflow-ci"],
+      "recommendation": "Decide ADR-017, then fund ci-overhaul. Use it to fix the bus-factor-1 on the pipeline."
+    },
+    {
+      "id": "TD-04",
+      "title": "auth-service v1 (session handling, token refresh edge cases)",
+      "squad": "platform",
+      "principal_sprints": 0,
+      "interest": "Login-loop support cluster, a critical CVE that can't be cleanly patched on v1.",
+      "risk_if_unaddressed": "n/a — being paid down by auth-service-v2",
+      "linked": ["initiative:unified-checkout", "support:TICK-AUTH-01", "security:jwt-cve"],
+      "recommendation": "Paid down by auth-service-v2. The interim question is whether to patch the CVE on v1 given v2 is late."
+    },
+    {
+      "id": "TD-05",
+      "title": "DataPipe double-write, unpaginated export queries",
+      "squad": "growth",
+      "principal_sprints": 5,
+      "interest": "$4k/month duplicate spend, $72k/year DataPipe renewal, report-timeout support cluster.",
+      "risk_if_unaddressed": "Renewing a vendor nobody needs; enterprise export complaints.",
+      "linked": ["finops:datapipe-double-write", "vendor:datapipe", "support:TICK-RPT-01", "initiative-candidate:warehouse-migration"],
+      "recommendation": "Fund warehouse-migration (5 sprints) — it pays for itself within a year in vendor + infra cost."
+    },
+    {
+      "id": "TD-06",
+      "title": "Growth flaky test suite and broken-main builds",
+      "squad": "growth",
+      "principal_sprints": 3,
+      "interest": "14% flaky rate, 11 broken-main builds/sprint, most of Growth's high BAU load, low trust in CI.",
+      "risk_if_unaddressed": "BAU keeps eating the capacity that would fund everything else. Self-reinforcing.",
+      "linked": ["quality:growth-signals", "capacity:growth-bau"],
+      "recommendation": "The highest-leverage Growth debt item. 3 sprints to break the BAU spiral."
+    }
+  ]
+}

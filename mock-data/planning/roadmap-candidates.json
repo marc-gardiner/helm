@@ -1,0 +1,84 @@
+{
+  "description": "Candidate initiatives for FY27 Q1. size_sprints is a rough estimate in engineer-sprints. priority is the business's stated priority; Helm's job is to reconcile the total against planning/capacity.json.",
+  "as_of": "2026-09-01",
+  "candidates": [
+    {
+      "id": "uc-phase-2",
+      "name": "Unified Checkout phase 2 — conversion experiments",
+      "sponsor": "VP Product",
+      "priority": "must-do",
+      "size_sprints": 14,
+      "squads": ["growth", "ledger"],
+      "depends_on": ["Unified Checkout GA"],
+      "business_value": "Directly targets O1-KR2 (checkout conversion +1.5pp). Revenue impact estimated at $1.2M ARR per point."
+    },
+    {
+      "id": "pricing-revamp",
+      "name": "Usage-based pricing revamp",
+      "sponsor": "CEO",
+      "priority": "must-do",
+      "size_sprints": 22,
+      "squads": ["ledger", "growth", "platform"],
+      "depends_on": ["Unified Checkout GA", "pricing-intents API"],
+      "business_value": "Board-committed FY27 revenue initiative. Largest single bet."
+    },
+    {
+      "id": "soc2-type2",
+      "name": "SOC 2 Type II — clean observation period",
+      "sponsor": "CTO",
+      "priority": "must-do",
+      "size_sprints": 10,
+      "squads": ["platform", "ledger"],
+      "depends_on": [],
+      "business_value": "Blocks 3 enterprise deals in the pipeline (~$800k ARR). Non-negotiable."
+    },
+    {
+      "id": "ci-overhaul",
+      "name": "CI platform overhaul (ephemeral runners)",
+      "sponsor": "Engineering",
+      "priority": "should-do",
+      "size_sprints": 8,
+      "squads": ["platform"],
+      "depends_on": ["ADR-017 decision"],
+      "business_value": "Removes the INC-247 class of outage; cuts Platform lead time; enables the GitFlow CI cost decision."
+    },
+    {
+      "id": "mobile-offline",
+      "name": "Mobile offline mode",
+      "sponsor": "VP Product",
+      "priority": "should-do",
+      "size_sprints": 16,
+      "squads": ["mobile"],
+      "depends_on": [],
+      "business_value": "Top customer request for 18 months. Retention play."
+    },
+    {
+      "id": "ledger-reliability",
+      "name": "Ledger reliability hardening",
+      "sponsor": "Engineering",
+      "priority": "should-do",
+      "size_sprints": 6,
+      "squads": ["ledger"],
+      "depends_on": [],
+      "business_value": "Arrests the CFR trend; protects the pricing-revamp foundation. Pays down the largest debt item."
+    },
+    {
+      "id": "warehouse-migration",
+      "name": "Finish data-warehouse migration, retire DataPipe",
+      "sponsor": "Engineering",
+      "priority": "nice-to-have",
+      "size_sprints": 5,
+      "squads": ["growth"],
+      "depends_on": [],
+      "business_value": "Ends the double-write ($4k/month) and a DataPipe renewal ($72k/year)."
+    }
+  ],
+  "demand_summary": {
+    "must_do_sprints": 46,
+    "should_do_sprints": 30,
+    "nice_to_have_sprints": 5,
+    "total_sprints": 81,
+    "note": "Must-do alone (46) consumes most of the debt-adjusted feature capacity (~67). Adding should-do (30 more) puts total demand at 81 against 84 gross / 67 debt-adjusted — roughly 1.2x once the debt reservation is honoured. Something gives: cut a should-do, thin the debt reservation, or hire.",
+    "binding_constraint": "Platform — 15 net feature sprints against demand for ci-overhaul (8) plus its share of pricing-revamp and SOC 2. Platform is oversubscribed before anything optional."
+  }
+}

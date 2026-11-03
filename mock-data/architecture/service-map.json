@@ -1,0 +1,112 @@
+{
+  "description": "Services and capabilities mapped to their owning squad and their consumers. The cross-team edges are the Conway's-law signal: where the architecture and the org chart disagree, delivery friction follows. Used by the org-design skill; corroborates knowledge/ownership.json and initiatives/unified-checkout.json.",
+  "as_of": "2026-09-01",
+  "shapes": {
+    "product-slice": "part of one customer journey, correctly owned by a stream-aligned squad",
+    "platform-capability": "consumed by two or more other squads as-a-service; belongs in a platform team or needs a formal service contract",
+    "specialist-subsystem": "one deep area, narrow consumer set"
+  },
+  "services": [
+    {
+      "id": "payment-intents-api",
+      "owning_squad": "ledger",
+      "shape": "platform-capability",
+      "sole_technical_owner": "priya-raman",
+      "bus_factor": 1,
+      "consumers": ["ledger", "growth", "mobile"],
+      "consumer_initiatives": ["unified-checkout", "pricing-revamp", "uc-phase-2"],
+      "on_critical_path": ["unified-checkout"],
+      "note": "Ledger's own mission statement calls this 'the API other squads build on'. A platform capability living inside a stream-aligned squad, owned solely by that squad's lead. Every consumer's delivery is gated by Ledger's sprint priority, and there is no service contract or SLA."
+    },
+    {
+      "id": "auth-service",
+      "owning_squad": "platform",
+      "shape": "platform-capability",
+      "sole_technical_owner": null,
+      "bus_factor": 2,
+      "consumers": ["platform", "ledger", "growth", "mobile"],
+      "consumer_initiatives": ["unified-checkout"],
+      "on_critical_path": ["unified-checkout"],
+      "note": "Correctly owned (platform team, platform capability), but the release-batching practice means the as-a-service promise is not met. auth-service-v2 is the slipping critical-path node. The team boundary is right; the delivery contract is not."
+    },
+    {
+      "id": "experimentation-platform",
+      "owning_squad": "growth",
+      "shape": "platform-capability",
+      "sole_technical_owner": null,
+      "bus_factor": 2,
+      "consumers": ["growth", "ledger"],
+      "consumer_initiatives": ["unified-checkout", "uc-phase-2"],
+      "on_critical_path": [],
+      "note": "The experiment-wrapper milestone (Unified Checkout) is Growth serving another squad's need, but it loses every prioritisation call to Growth's own funnel experiments. Platform-shaped work with no platform-team home. bella-cruz is a high flight risk on this."
+    },
+    {
+      "id": "checkout-flow",
+      "owning_squad": "none",
+      "shape": "product-slice",
+      "sole_technical_owner": null,
+      "bus_factor": null,
+      "consumers": ["ledger", "growth", "mobile"],
+      "consumer_initiatives": ["unified-checkout"],
+      "on_critical_path": ["unified-checkout"],
+      "note": "Three separate implementations (web, mobile, partner) with no single owning team. This is the explicit reason the Unified Checkout initiative exists — the product is shaped like the org chart. Conway's law, worked example."
+    },
+    {
+      "id": "ci-cd-pipeline",
+      "owning_squad": "platform",
+      "shape": "platform-capability",
+      "sole_technical_owner": "tomas-guerrero",
+      "bus_factor": 1,
+      "consumers": ["ledger", "platform", "growth", "mobile"],
+      "consumer_initiatives": ["ci-overhaul"],
+      "on_critical_path": [],
+      "note": "Correctly placed. Bus factor 1 and the owner is now the squad lead — INC-247 was slower for it. The ephemeral-runner overhaul is the vehicle to spread ownership to Owen Blake."
+    },
+    {
+      "id": "settlement-engine",
+      "owning_squad": "ledger",
+      "shape": "product-slice",
+      "sole_technical_owner": null,
+      "bus_factor": 2,
+      "consumers": ["ledger"],
+      "consumer_initiatives": [],
+      "on_critical_path": [],
+      "note": "Correctly placed and adequately owned."
+    },
+    {
+      "id": "data-warehouse-and-pipelines",
+      "owning_squad": "growth",
+      "shape": "platform-capability",
+      "sole_technical_owner": "ivan-petrov",
+      "bus_factor": 1,
+      "consumers": ["growth", "ledger", "platform", "mobile"],
+      "consumer_initiatives": ["warehouse-migration"],
+      "on_critical_path": [],
+      "note": "Department-wide reporting dependency owned by one engineer with no secondary, inside a stream team. Includes the DataPipe double-write nobody else understands."
+    },
+    {
+      "id": "mobile-release-pipeline",
+      "owning_squad": "mobile",
+      "shape": "product-slice",
+      "sole_technical_owner": null,
+      "bus_factor": 2,
+      "consumers": ["mobile"],
+      "consumer_initiatives": [],
+      "on_critical_path": [],
+      "note": "Correctly placed and healthy."
+    }
+  ],
+  "cross_team_edges": [
+    { "from": "growth", "to": "ledger", "via": "payment-intents-api", "mode": "x-as-a-service", "friction": "high", "reason": "backlog-priority contention; on the checkout critical path" },
+    { "from": "mobile", "to": "ledger", "via": "payment-intents-api", "mode": "x-as-a-service", "friction": "high", "reason": "contract instability; checkout-ui blocked" },
+    { "from": "ledger", "to": "platform", "via": "auth-service", "mode": "x-as-a-service", "friction": "high", "reason": "release batching; auth-service-v2 slip" },
+    { "from": "mobile", "to": "platform", "via": "auth-service", "mode": "x-as-a-service", "friction": "medium", "reason": "release batching" },
+    { "from": "ledger", "to": "growth", "via": "experiment-wrapper", "mode": "collaboration", "friction": "high", "reason": "deprioritised under Growth WIP" }
+  ],
+  "observations": [
+    "payment-intents-api and the experimentation platform are both platform-shaped capabilities owned by stream-aligned squads. Both feed the Unified Checkout critical path. Both are why one stream team's sprint priorities gate another team's delivery — the single largest recurring source of cross-team friction in the department.",
+    "No team owns the checkout flow end to end. Three implementations is the org chart printed onto the product. Unified Checkout is fixing the code; nothing is fixing the ownership.",
+    "Platform is a real platform team but is the binding capacity constraint (15 net feature sprints in FY27 Q1). A platform team that cannot serve at the rate its consumers need is a structural under-investment, not a throughput problem.",
+    "Three of eight services are bus-factor-1 (payment-intents-api, ci-cd-pipeline, data-warehouse-and-pipelines). Two of the three are platform-shaped capabilities in stream teams — the misplacement and the concentration are the same root cause."
+  ]
+}

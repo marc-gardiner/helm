@@ -1,0 +1,55 @@
+{
+  "description": "Retention risk signals for leads and engineers. flight_risk is low/medium/high, derived from the signals listed per person. This is judgement-assisted, not a formula — the signals are the evidence.",
+  "as_of": "2026-09-01",
+  "attrition_ytd": {
+    "departures": 3,
+    "regretted": 2,
+    "non_regretted": 1,
+    "annualised_rate_pct": 11,
+    "notable": "The June departure of Ledger's embedded QA engineer (regretted) is the root of the current quality decline. Not backfilled."
+  },
+  "tenure_distribution": {
+    "under_1yr": 6,
+    "1_to_3yr": 12,
+    "3_to_5yr": 8,
+    "over_5yr": 1,
+    "read": "Thin at the top. One person over 5 years. The 3-5yr band (8 people) is where the promotion and comp pressure is concentrated."
+  },
+  "watch_list": [
+    {
+      "person": "priya-raman",
+      "role": "lead",
+      "flight_risk": "medium",
+      "signals": ["comp ~8% below market for the role", "18 months without a scope change", "stuck in a firefighting posture", "wants a staff-engineer-shaped path that does not currently exist"],
+      "if_they_leave": "payment-intents-api has a bus factor of 1. Immediate critical-path impact on Unified Checkout and pricing-revamp.",
+      "recommended_action": "Comp review now. Name the staff/architecture path explicitly. Move her off firefighting via the delegation coaching."
+    },
+    {
+      "person": "bella-cruz",
+      "role": "engineer",
+      "squad": "growth",
+      "flight_risk": "high",
+      "signals": ["passed for promotion twice with a legitimate case both times", "E4 doing E5-scoped work", "comp at band midpoint", "visibly disengaged in the last two retros"],
+      "if_they_leave": "Growth loses its most senior IC. Regretted. Would further concentrate load on Dana.",
+      "recommended_action": "Promotion case to calibration this cycle or a direct, honest conversation about why not and what changes. This is close to too late."
+    },
+    {
+      "person": "lee-park",
+      "role": "engineer",
+      "squad": "platform",
+      "flight_risk": "medium",
+      "signals": ["doing de-facto tech-lead work while Tomás ramps, without title or comp recognition", "5 years tenure, no recent growth conversation"],
+      "if_they_leave": "Platform loses its most experienced engineer at the worst possible time. auth-service and CI knowledge concentration.",
+      "recommended_action": "Formalise the tech-lead role and adjust comp. Pair with Tomás deliberately rather than leaving it implicit."
+    },
+    {
+      "person": "devi-menon",
+      "role": "engineer",
+      "squad": "ledger",
+      "flight_risk": "medium",
+      "signals": ["ready-now for E4, no promotion slot confirmed", "growth depends on Priya actually delegating"],
+      "if_they_leave": "Ledger loses the person the payment-intents delegation depends on.",
+      "recommended_action": "Confirm the E4 case for this cycle. It also unblocks the Priya delegation thread."
+    }
+  ]
+}

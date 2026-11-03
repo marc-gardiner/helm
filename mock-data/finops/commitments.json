@@ -1,0 +1,43 @@
+{
+  "description": "Committed-spend instruments (Savings Plans, Reserved Instances). Coverage is the share of eligible steady-state usage covered by a commitment; uncovered usage runs at on-demand rates.",
+  "as_of": "2026-08-31",
+  "commitments": [
+    {
+      "id": "compute-sp-1yr",
+      "instrument": "Compute Savings Plan",
+      "term": "1 year",
+      "coverage_pct": 52,
+      "eligible_compute_monthly_usd": 128000,
+      "committed_monthly_usd": 66000,
+      "expires": "2026-09-30",
+      "decision_due": "2026-09-30",
+      "recommendation": "Re-up as a 3-year Compute Savings Plan at 70% coverage. Estimated saving ~$180k/year vs continuing on-demand for the uncovered portion. 3-year term is justified because compute baseline is stable and growing.",
+      "risk_if_no_action": "Coverage drops to ~0% on expiry; the uncovered ~$128k/month reverts to on-demand, roughly +$25k/month.",
+      "blocks_okr": "O3-KR3"
+    },
+    {
+      "id": "managed-db-ri-3yr",
+      "instrument": "Managed DB Reserved Instances",
+      "term": "3 years",
+      "coverage_pct": 80,
+      "eligible_compute_monthly_usd": 45000,
+      "committed_monthly_usd": 36000,
+      "expires": "2028-03-15",
+      "decision_due": null,
+      "recommendation": "No action. Well covered, term runs to 2028.",
+      "risk_if_no_action": "None near-term."
+    },
+    {
+      "id": "search-cluster-ondemand",
+      "instrument": "Search cluster (no commitment)",
+      "term": null,
+      "coverage_pct": 0,
+      "eligible_compute_monthly_usd": 12000,
+      "committed_monthly_usd": 0,
+      "expires": null,
+      "decision_due": "2026-09-30",
+      "recommendation": "Add a 1-year Reserved Instance commitment. Steady-state usage, currently all on-demand. Estimated saving ~$30k/year. Fold into the budget submission.",
+      "risk_if_no_action": "Continuing to overpay ~$2.5k/month on predictable usage."
+    }
+  ]
+}

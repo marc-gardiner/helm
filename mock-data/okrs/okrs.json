@@ -1,0 +1,134 @@
+{
+  "description": "Department OKRs for the current quarter. status is owner-assessed; owner_confidence is 0-10. Helm's job is to check owner confidence against the underlying metric and flag disagreement.",
+  "quarter": "Q3-2026",
+  "quarter_start": "2026-07-01",
+  "quarter_end": "2026-09-30",
+  "as_of": "2026-09-01",
+  "owner": "Marc Gardiner",
+  "objectives": [
+    {
+      "id": "O1",
+      "statement": "Ship Unified Checkout to GA and start lifting checkout conversion.",
+      "key_results": [
+        {
+          "id": "O1-KR1",
+          "statement": "Unified Checkout reaches GA by 2026-09-22.",
+          "metric": "percent of GA scope complete",
+          "baseline": 0,
+          "current": 60,
+          "target": 100,
+          "unit": "pct",
+          "status": "at-risk",
+          "owner_confidence": 5,
+          "linked_initiative": "unified-checkout",
+          "note": "Critical path is Platform auth-service-v2. 3 weeks to the date, integration work stacked behind a milestone that is 70% done."
+        },
+        {
+          "id": "O1-KR2",
+          "statement": "Checkout conversion rate improves from 68.0% to 69.5%.",
+          "metric": "checkout conversion rate",
+          "baseline": 68.0,
+          "current": 68.0,
+          "target": 69.5,
+          "unit": "pct",
+          "status": "not-started",
+          "owner_confidence": 3,
+          "linked_initiative": "unified-checkout",
+          "note": "Gated on O1-KR1 and on Growth's experiment-wrapper. No experiments can run until GA."
+        }
+      ]
+    },
+    {
+      "id": "O2",
+      "statement": "Make delivery predictable across all four squads.",
+      "key_results": [
+        {
+          "id": "O2-KR1",
+          "statement": "Department sprint say/do ratio holds at 85%.",
+          "metric": "completed items / planned items, planned-weighted dept average",
+          "baseline": 85,
+          "current": 83,
+          "target": 85,
+          "unit": "pct",
+          "status": "behind",
+          "owner_confidence": 6,
+          "note": "Trending down (90% in S15 to 83% in S18), not up. Growth (81%) and Platform (80%) are the drag; Growth's is a WIP problem, Platform's is scope it never renegotiated."
+        },
+        {
+          "id": "O2-KR2",
+          "statement": "Department change failure rate is at or below 15%.",
+          "metric": "CFR, headcount-weighted dept average",
+          "baseline": 12,
+          "current": 17,
+          "target": 15,
+          "unit": "pct",
+          "direction": "lower-is-better",
+          "status": "behind",
+          "owner_confidence": 4,
+          "note": "Ledger's CFR tripled (8% -> 22%) as coverage fell. This is the shift-left QA gap showing up in the numbers."
+        },
+        {
+          "id": "O2-KR3",
+          "statement": "Department lead time for changes is at or below 48 hours.",
+          "metric": "lead time hours, headcount-weighted dept average",
+          "baseline": 45,
+          "current": 60,
+          "target": 48,
+          "unit": "hours",
+          "direction": "lower-is-better",
+          "status": "behind",
+          "owner_confidence": 4,
+          "note": "Platform's 120h release-batching dominates the average."
+        }
+      ]
+    },
+    {
+      "id": "O3",
+      "statement": "Hold infrastructure cost flat as transaction volume grows.",
+      "key_results": [
+        {
+          "id": "O3-KR1",
+          "statement": "Cost per transaction falls 10%, from $0.042 to $0.038.",
+          "metric": "cloud cost / transactions",
+          "baseline": 0.042,
+          "current": 0.0400,
+          "target": 0.038,
+          "unit": "usd",
+          "direction": "lower-is-better",
+          "status": "on-track",
+          "owner_confidence": 8,
+          "note": "Unit economics genuinely improving as volume scales. This one is real."
+        },
+        {
+          "id": "O3-KR2",
+          "statement": "Monthly cloud spend stays within +/-5% of budget.",
+          "metric": "actual vs budget",
+          "baseline": 3,
+          "current": 12,
+          "target": 5,
+          "unit": "pct-over",
+          "direction": "lower-is-better",
+          "status": "at-risk",
+          "owner_confidence": 4,
+          "note": "YTD 12% over. Driver is Growth non-prod environments running 24/7. Fixable, but not fixed."
+        },
+        {
+          "id": "O3-KR3",
+          "statement": "Savings Plan coverage reaches 70% of eligible compute.",
+          "metric": "committed-spend coverage",
+          "baseline": 55,
+          "current": 52,
+          "target": 70,
+          "unit": "pct",
+          "status": "behind",
+          "owner_confidence": 6,
+          "note": "Coverage has drifted DOWN from baseline as on-demand usage grew. Depends entirely on the 2026-09-30 Savings Plan re-up decision."
+        }
+      ]
+    }
+  ],
+  "confidence_check_hints": [
+    "O1-KR1: 60% done, critical path blocked, 3 weeks left — confidence 5 looks optimistic against the milestone data.",
+    "O3-KR3: metric moved the wrong way (55 -> 52) — confidence 6 is not supported unless the re-up is treated as certain."
+  ]
+}

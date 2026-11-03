@@ -1,0 +1,44 @@
+{
+  "description": "Quality-engineering signals per squad per sprint. These sit alongside metrics/standards.json (coverage, review turnaround, governance) and explain the change-failure-rate moves in metrics/dora.json.",
+  "unit_notes": {
+    "escaped_defects": "defects first found in production during the sprint",
+    "flaky_test_rate_pct": "percent of CI runs with a non-deterministic failure",
+    "mutation_score_pct": "percent of injected faults caught by the test suite on the squad's core module; null = not measured",
+    "test_suite_runtime_min": "wall-clock minutes for the squad's main pre-merge test suite",
+    "broken_main_builds": "times the main branch was left red during the sprint",
+    "reopened_bugs": "bugs closed in a prior sprint and reopened this sprint"
+  },
+  "squads": {
+    "ledger": [
+      { "sprint": "2026-S15", "escaped_defects": 2, "flaky_test_rate_pct": 3, "mutation_score_pct": 62, "test_suite_runtime_min": 12, "broken_main_builds": 1, "reopened_bugs": 0 },
+      { "sprint": "2026-S16", "escaped_defects": 3, "flaky_test_rate_pct": 4, "mutation_score_pct": 60, "test_suite_runtime_min": 13, "broken_main_builds": 2, "reopened_bugs": 1 },
+      { "sprint": "2026-S17", "escaped_defects": 6, "flaky_test_rate_pct": 6, "mutation_score_pct": 55, "test_suite_runtime_min": 14, "broken_main_builds": 3, "reopened_bugs": 2 },
+      { "sprint": "2026-S18", "escaped_defects": 9, "flaky_test_rate_pct": 9, "mutation_score_pct": 50, "test_suite_runtime_min": 16, "broken_main_builds": 5, "reopened_bugs": 3 }
+    ],
+    "platform": [
+      { "sprint": "2026-S15", "escaped_defects": 1, "flaky_test_rate_pct": 2, "mutation_score_pct": 74, "test_suite_runtime_min": 42, "broken_main_builds": 1, "reopened_bugs": 0 },
+      { "sprint": "2026-S16", "escaped_defects": 1, "flaky_test_rate_pct": 2, "mutation_score_pct": 74, "test_suite_runtime_min": 45, "broken_main_builds": 1, "reopened_bugs": 0 },
+      { "sprint": "2026-S17", "escaped_defects": 2, "flaky_test_rate_pct": 3, "mutation_score_pct": 75, "test_suite_runtime_min": 48, "broken_main_builds": 2, "reopened_bugs": 1 },
+      { "sprint": "2026-S18", "escaped_defects": 1, "flaky_test_rate_pct": 3, "mutation_score_pct": 74, "test_suite_runtime_min": 52, "broken_main_builds": 6, "reopened_bugs": 0 }
+    ],
+    "growth": [
+      { "sprint": "2026-S15", "escaped_defects": 5, "flaky_test_rate_pct": 8,  "mutation_score_pct": null, "test_suite_runtime_min": 8,  "broken_main_builds": 6,  "reopened_bugs": 2 },
+      { "sprint": "2026-S16", "escaped_defects": 6, "flaky_test_rate_pct": 10, "mutation_score_pct": null, "test_suite_runtime_min": 8,  "broken_main_builds": 7,  "reopened_bugs": 3 },
+      { "sprint": "2026-S17", "escaped_defects": 7, "flaky_test_rate_pct": 12, "mutation_score_pct": null, "test_suite_runtime_min": 9,  "broken_main_builds": 9,  "reopened_bugs": 4 },
+      { "sprint": "2026-S18", "escaped_defects": 8, "flaky_test_rate_pct": 14, "mutation_score_pct": null, "test_suite_runtime_min": 10, "broken_main_builds": 11, "reopened_bugs": 5 }
+    ],
+    "mobile": [
+      { "sprint": "2026-S15", "escaped_defects": 2, "flaky_test_rate_pct": 4, "mutation_score_pct": null, "test_suite_runtime_min": 22, "broken_main_builds": 1, "reopened_bugs": 0 },
+      { "sprint": "2026-S16", "escaped_defects": 2, "flaky_test_rate_pct": 4, "mutation_score_pct": null, "test_suite_runtime_min": 22, "broken_main_builds": 1, "reopened_bugs": 1 },
+      { "sprint": "2026-S17", "escaped_defects": 3, "flaky_test_rate_pct": 5, "mutation_score_pct": null, "test_suite_runtime_min": 24, "broken_main_builds": 2, "reopened_bugs": 1 },
+      { "sprint": "2026-S18", "escaped_defects": 5, "flaky_test_rate_pct": 6, "mutation_score_pct": null, "test_suite_runtime_min": 25, "broken_main_builds": 2, "reopened_bugs": 2 }
+    ]
+  },
+  "escaped_defect_root_stage": {
+    "description": "For the S18 escaped defects, the earliest stage the defect could have been caught.",
+    "ledger":   { "requirements": 1, "design_review": 2, "unit_test": 4, "integration_test": 2, "manual_qa": 0 },
+    "platform": { "requirements": 0, "design_review": 0, "unit_test": 1, "integration_test": 0, "manual_qa": 0 },
+    "growth":   { "requirements": 3, "design_review": 1, "unit_test": 3, "integration_test": 1, "manual_qa": 0 },
+    "mobile":   { "requirements": 0, "design_review": 1, "unit_test": 3, "integration_test": 1, "manual_qa": 0, "note": "3 of the 5 are the INC-252 analytics-SDK crash — a device-matrix test would have caught it." }
+  }
+}

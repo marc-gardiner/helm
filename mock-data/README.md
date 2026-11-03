@@ -1,0 +1,86 @@
+# mock-data — the fictional department Helm runs against
+
+Everything here is invented. It models one engineering department ("Helm
+Engineering") so every skill can be exercised end-to-end before real systems are
+connected. When a real connector lands, the skill reads that instead and this
+directory becomes fixtures for tests.
+
+The data is deliberately **interconnected** — one root-cause story runs through all
+of it. Platform's slow release cadence is the critical-path risk on the Unified
+Checkout initiative, which is the linked initiative for the quarter's headline OKR.
+Growth's over-limit WIP shows up again as the largest cloud-cost waste line and its
+top tech-debt item. Ledger's QA engineer leaving is the root of the quality
+decline, the payment-delay support cluster, and a tracked risk. A good skill run
+connects these, not just reports each file. The full through-line is at the bottom
+of this file.
+
+## Files
+
+| Path | What it holds |
+|---|---|
+| `org.json` | Squads, leads, headcount, reporting line, fully-loaded people cost, sprint calendar; per-squad team type, lead span, cognitive load, and the `depends_on` / `consumed_by` interaction edges |
+| `architecture/service-map.json` | Services and capabilities by shape (product-slice / platform-capability), owning squad, consumers, cross-team friction edges — the Conway's-law input for `org-design` |
+| `metrics/dora.json` | Deploy frequency, lead time, change failure rate, MTTR, throughput, cycle time — per squad per sprint (S15–S18) |
+| `metrics/flow.json` | WIP vs limit, cycle time, planned vs completed, context-switch index — per squad per sprint |
+| `metrics/standards.json` | Test coverage, review turnaround, release-governance adherence, unreviewed merges — per squad per sprint |
+| `initiatives/unified-checkout.json` | The live cross-squad initiative: milestones, dependency chain, critical path, launch commitment, linked OKR, open decisions |
+| `incidents/INC-241.md` | Clean post-mortem — the reference standard |
+| `incidents/INC-247.md` | Post-mortem with gaps — no real root cause, unassigned actions, no follow-up, no runbook |
+| `incidents/INC-252.md` | No post-mortem — a pasted Slack thread only |
+| `incidents/oncall-rota.json` | 4-week rota + responder pools. Growth pool is 2 people; one week is unassigned |
+| `leads/*.md` | One profile per team lead: strengths, growth areas, active coaching thread, 1:1 cadence, current squad context |
+| `vendors/vendors.json` | 8 service agreements / SaaS licenses: cost, seats, utilisation, renewal + notice dates, auto-renew, owner |
+| `calendar/business-events.json` | 90-day horizon of governance, planning, financial, delivery, people, and vendor events |
+| `okrs/okrs.json` | 3 objectives, 8 key results for Q3-2026: baseline / current / target, owner confidence, linked initiative |
+| `finops/cloud-spend.json` | Monthly spend vs budget, by squad and by service (May–Aug) |
+| `finops/unit-economics.json` | Cost per transaction and per active customer over time |
+| `finops/commitments.json` | Savings Plans / Reserved Instances: coverage, expiry, decision dates, recommendations |
+| `finops/waste.json` | Identified waste items with $/month, owner, remediation effort and risk |
+| `quality/quality-signals.json` | Escaped defects, flaky-test rate, mutation score, suite runtime, broken-main builds — per squad per sprint; plus escaped-defect root-stage for S18 |
+| `quality/shift-left.json` | Six pre-code quality checks (yes/partial/no) per squad, with trend and the mechanism behind each squad's defect numbers |
+| `quality/adr-log.json` | Architecture decision log: accepted, superseded, and two overdue `proposed` decisions (ADR-017 CI runners, ADR-018 experiment wrapper) |
+| `quality/tech-debt.json` | Tech-debt register: interest / principal per item, what's already funded; investment ratio actual vs 20% target, by squad |
+| `career/lead-ladder.md` | The 3-level, 5-dimension competency ladder for team leads |
+| `career/lead-levels.json` | Each lead's current assessment against the ladder: scores, target level, promotion readiness, gap, retention risk |
+| `career/engineer-ladder.md` | The 4-level (E2–E5), 4-dimension competency ladder for engineers |
+| `career/engineers.json` | 23-engineer roster: squad, level, tenure, growth focus, promotion readiness, flight risk |
+| `career/retention-signals.json` | Flight-risk watch list with the signals behind each, tenure distribution, YTD attrition (regretted / non-regretted) |
+| `knowledge/ownership.json` | Critical systems × owners × depth; raw and effective bus factor; 3 systems at bus-factor-1 |
+| `security/posture.json` | SOC 2 / PCI status, vuln backlog vs SLA, control coverage, pen-test currency, security-review bottleneck |
+| `meetings.json` | The recurring meeting rhythm: cadence, person-cost, decisions owned, Marc's attendance; the "missing meeting" observations |
+| `planning/capacity.json` | FY27 Q1 capacity model per squad in engineer-sprints (gross minus on-call, BAU, meetings, leave, ramp) |
+| `planning/roadmap-candidates.json` | 7 FY27 candidate initiatives with size, priority, dependencies, value; demand ~1.3x capacity |
+| `hiring/pipeline.json` | 3 open reqs with funnel state, funnel benchmarks, interviewer pool, the FY27 headcount ask |
+| `vendors/usage-history.json` | 6 months of per-vendor utilisation, for the trend analysis in `vendor-renewals` |
+| `risks/register.json` | The 3 risks leadership already tracks, with likelihood/impact, mitigation, early-warning signal, and act-by date |
+| `retros/2026-S16-retro.md` | The previous department retro — its 4 action items are the continuity check for the next retro (most did not land) |
+| `support/tickets.json` | Support backlog (342 open) grouped into 9 clusters, with severity/tier/trend/reopen metadata and links to the incident or initiative addressing each |
+
+## Conventions
+
+- **Dates** are ISO `YYYY-MM-DD`. "Today" for the fixtures is **2026-09-01**.
+- **Money** is USD, plain numbers, no formatting.
+- **Sprints** are `2026-Snn`. History runs S15–S18; S18 ended 2026-08-29.
+- **Squad ids**: `ledger`, `platform`, `growth`, `mobile`. **Lead ids** are file
+  basenames in `leads/` (e.g. `tomas-guerrero`).
+- **Direction**: metrics where lower is better carry `"direction": "lower-is-better"`.
+- Dept averages are headcount-weighted unless a skill says otherwise.
+
+## The through-line (for skill authors)
+
+1. **Platform** batches releases → lead time 120h, deploy freq ~1/week.
+2. That makes **auth-service-v2** the slipping critical-path node on **Unified Checkout**.
+3. Unified Checkout is the linked initiative for **O1-KR1**, now at risk, with an external launch commitment on 2026-09-22.
+4. **Ledger** let shift-left QA slide under delivery pressure → CFR 8%→22%, coverage 78%→67% → drags **O2-KR2**.
+5. **Growth** runs at ~2x WIP → cycle time up, quality down, and its non-prod infra is the top **waste.json** line → drags **O3-KR2**.
+6. The **Datawatch** renewal (40% utilised, notice due 2026-09-11) and the **Savings Plan** re-up (due 2026-09-30) are the near-term money decisions, both landing in a crowded two weeks on the calendar.
+7. **Ledger's** rising CFR has a quality mechanism: the embedded QA engineer left in June and was not backfilled, so shift-left practice regressed (`quality/shift-left.json`) and escaped defects climbed 2→9 (`quality/quality-signals.json`).
+8. Two architecture decisions are **overdue**: ADR-018 (experiment-wrapper build vs buy, needed 2026-09-10, blocks the at-risk milestone) and ADR-017 (CI runner strategy, tied to the GitFlow CI renewal).
+9. **Leads' growth**: Priya is TL2→TL3 blocked on delegation; Tomás is a new TL1; Dana is stalled at TL2 on delivery execution; Kai is TL2→TL3 needing one org-level stretch. See `career/lead-levels.json`.
+10. **Support corroborates everything**: the payment-delay cluster tracks Ledger's CFR climb, the crash cluster is INC-252, the checkout cluster is the customer-side case for finishing Unified Checkout, the login cluster is fixed by auth-service-v2. The one unforced error is a rising dashboard-latency cluster (N+1 query) nobody has prioritised.
+11. **The last retro (S16) mostly didn't stick**: Growth WIP cap not held (went 14→17), Ledger QA backfill not done, CI runner spike stalled into an unowned ADR, weekly update lapsed. Continuity is the story `retro` should tell.
+12. **FY27 planning is the frame for v2**: roadmap demand (~81 sprints) roughly equals gross feature capacity (84) and exceeds debt-adjusted capacity (~67). Must-do alone (SOC 2, pricing-revamp, Unified Checkout phase 2 = 46) nearly fills the debt-adjusted budget. Platform is the binding constraint. Something gets cut, deferred, or hired for — and the headcount ask is due with the budget on 2026-09-30.
+13. **Knowledge is concentrated because it was never handed off**: payment-intents (Priya), CI pipeline (Tomás, now a lead), data warehouse (Ivan, no secondary) are bus-factor-1. Same root cause as the delegation coaching and the retention watch list — fixing the delegation fixes the bus factor.
+14. **Security has a live deadline**: the SOC 2 Type II observation period logged an exception from INC-247 (unreviewed emergency change); remediation is due 2026-10-01 and $800k ARR is gated on Type II. The pen test is overdue and unbudgeted.
+15. **The operating rhythm has a hole**: no meeting owns weekly cross-squad delivery-risk tracking, which is why auth-service-v2's slip was invisible until a retro. `meetings.json` observations spell this out.
+16. **The team shape is the root of the cross-team friction**: `payment-intents-api` is a platform capability ("the API other squads build on") owned solely by Ledger's lead — a stream team hosting platform work, single-owned, on the checkout critical path. The experimentation platform is the same pattern inside Growth. `architecture/service-map.json` maps every consumer edge; the friction the other skills report as scheduling problems (`flow-audit` dependencies, `capacity-plan`'s Platform constraint, `knowledge-map`'s bus-factor-1s) is one structural fault seen from different angles. `org-design` names it and frames the fix.

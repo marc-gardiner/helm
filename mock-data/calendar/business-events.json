@@ -1,0 +1,103 @@
+{
+  "description": "Major business events on the engineering department's horizon. type is one of: governance, planning, financial, delivery, people, vendor. prep is what Helm needs to have ready.",
+  "as_of": "2026-09-01",
+  "horizon_days": 90,
+  "events": [
+    {
+      "id": "crashscope-notice",
+      "date": "2026-09-10",
+      "title": "CrashScope renewal notice deadline",
+      "type": "vendor",
+      "owner": "Kai Nakamura",
+      "prep": "Decide renew / change. Make crash-rate alerting a renewal condition (see INC-252)."
+    },
+    {
+      "id": "datawatch-notice",
+      "date": "2026-09-11",
+      "title": "Datawatch renewal notice deadline",
+      "type": "vendor",
+      "owner": "Tomás Guerrero",
+      "prep": "Decide seat count. Recommendation on file: cut 250 -> 120 seats, save ~$60k/yr."
+    },
+    {
+      "id": "featuregate-notice",
+      "date": "2026-09-11",
+      "title": "FeatureGate auto-renewal date",
+      "type": "vendor",
+      "owner": "Dana Whitfield",
+      "prep": "Confirm straight renewal or it rolls over silently."
+    },
+    {
+      "id": "perf-review-open",
+      "date": "2026-09-08",
+      "title": "Mid-year performance review cycle opens",
+      "type": "people",
+      "owner": "Marc Gardiner",
+      "prep": "Calibration prep for 4 leads + 23 engineers. Growth-feedback drafts. Calibration session with VP the following week."
+    },
+    {
+      "id": "fy27-planning-kickoff",
+      "date": "2026-09-15",
+      "title": "FY27 planning kickoff",
+      "type": "planning",
+      "owner": "Marc Gardiner",
+      "prep": "Capacity model, initiative shortlist, tech-debt paydown proposal, headcount ask. Note: same week as Datawatch and FeatureGate notice deadlines."
+    },
+    {
+      "id": "unified-checkout-launch",
+      "date": "2026-09-22",
+      "title": "Unified Checkout GA (external launch commitment)",
+      "type": "delivery",
+      "owner": "Marc Gardiner",
+      "prep": "Marketing campaign booked. Currently at risk on Platform's critical path. Go/no-go call needed by 2026-09-15."
+    },
+    {
+      "id": "fy27-budget-deadline",
+      "date": "2026-09-30",
+      "title": "FY27 budget submission deadline",
+      "type": "financial",
+      "owner": "Marc Gardiner",
+      "prep": "Cloud + vendor + headcount budget. Must reflect the Savings Plan decision (same day) and any Datawatch right-sizing."
+    },
+    {
+      "id": "savings-plan-decision",
+      "date": "2026-09-30",
+      "title": "CloudBase compute Savings Plan re-up decision",
+      "type": "financial",
+      "owner": "Marc Gardiner",
+      "prep": "Recommendation on file: 3-year plan at 70% coverage, saves ~$180k/yr vs on-demand. Coincides with the budget deadline."
+    },
+    {
+      "id": "q4-qbr",
+      "date": "2026-10-06",
+      "title": "Q4 Quarterly Business Review",
+      "type": "governance",
+      "owner": "VP Engineering",
+      "prep": "Q3 OKR scorecard, delivery + reliability summary, FY27 plan preview."
+    },
+    {
+      "id": "q4-board-meeting",
+      "date": "2026-10-15",
+      "title": "Q4 Board meeting",
+      "type": "governance",
+      "owner": "CTO",
+      "prep": "Board-mode exec brief: OKR scorecard, cost-vs-growth story, 3 strategic risks with asks. Falls the week after the Unified Checkout launch."
+    },
+    {
+      "id": "all-hands-nov",
+      "date": "2026-11-14",
+      "title": "Company all-hands",
+      "type": "people",
+      "owner": "Marc Gardiner",
+      "prep": "Engineering segment: what shipped, what's next, one recognition moment."
+    },
+    {
+      "id": "gitflow-ci-notice",
+      "date": "2026-11-01",
+      "title": "GitFlow CI renewal notice deadline",
+      "type": "vendor",
+      "owner": "Tomás Guerrero",
+      "prep": "Complete the ephemeral-runner evaluation first; decide full vs partial renewal."
+    }
+  ]
+}

@@ -23,7 +23,7 @@
     {
       "id": "auth-service-v2",
       "squad": "platform",
-      "original_due": "2026-08-15",
+      "original_due": "2026-08-14",
       "current_due": "2026-09-11",
       "status": "in-progress",
       "percent_complete": 70,
@@ -33,8 +33,8 @@
     {
       "id": "payment-intents-api",
       "squad": "ledger",
-      "original_due": "2026-09-05",
-      "current_due": "2026-09-05",
+      "original_due": "2026-09-04",
+      "current_due": "2026-09-04",
       "status": "blocked",
       "percent_complete": 85,
       "blocker": "Cannot integrate or finish contract tests until auth-service-v2 is in staging.",

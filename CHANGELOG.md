@@ -1,5 +1,16 @@
 # Changelog
 
+## [v2.1.4] — 2026-11-03
+
+### Changed
+
+- **Sprints run Monday → Friday** (were Tuesday → Saturday). S15 is now 07-06 → 07-17 and S18 is 08-17 → 08-28. No incident or event moves to a different sprint.
+
+### Fixed
+
+- **No deadline falls on a weekend.** Each one moved to the nearest weekday: auth-service-v2 original due 08-15 → 08-14 (the "slipped four weeks" note is now exact), payment-intents-api 09-05 → 09-04, INC-241 actions 08-22 → 08-21 and 09-05 → 09-04, and S16 retro actions A1–A3 by one day. The GitFlow CI and DesignHub renewals move one day later (12-02, 12-01), so their notice deadlines land on Monday (11-02, 11-16) and still equal renewal − notice period; the calendar and ADR-017 follow.
+- **`scripts/check-fixtures.py` also checks retro action tables for weekend dates.** It missed the three S16 retro dates.
+
 ## [v2.1.3] — 2026-11-03
 
 ### Fixed

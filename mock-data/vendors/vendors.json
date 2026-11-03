@@ -43,9 +43,9 @@
       "seats_licensed": null,
       "seats_active": null,
       "utilization_pct": null,
-      "renewal_date": "2026-12-01",
+      "renewal_date": "2026-12-02",
       "notice_period_days": 30,
-      "notice_deadline": "2026-11-01",
+      "notice_deadline": "2026-11-02",
       "auto_renew": true,
       "owner": "Tomás Guerrero",
       "notes": "Under review after INC-247. Evaluate ephemeral self-hosted runners as a partial replacement before committing to a full renewal."
@@ -91,9 +91,9 @@
       "seats_licensed": 20,
       "seats_active": 19,
       "utilization_pct": 95,
-      "renewal_date": "2026-11-30",
+      "renewal_date": "2026-12-01",
       "notice_period_days": 15,
-      "notice_deadline": "2026-11-15",
+      "notice_deadline": "2026-11-16",
       "auto_renew": true,
       "owner": "Shared with Design",
       "notes": "Cost shared 50/50 with Design. No action needed."

@@ -23,9 +23,8 @@ then repoint the skill's "Data it reads". See `docs/ARCHITECTURE.md`.
 
 ## Fixture data
 
-Open questions from the 2026-11 smoke test. `scripts/check-fixtures.py` passes; the weekend dates are its remaining warnings.
+Open questions from the 2026-11 smoke test. `scripts/check-fixtures.py` passes; Kai's missing watch-list entry is its one remaining warning.
 
-- [ ] Weekend dates: every sprint runs Tue → Sat; GitFlow CI and DesignHub notices fall on Sundays; two milestone / action dates fall on Saturdays
 - [ ] Judgement calls to settle: lead-score scale vs readiness labels, Kai missing from the watch list, the Datawatch saving ($60k vs $93.6k linear), the Savings Plan saving baseline, whether the observability passthrough is Datawatch, three (not two) platform capabilities in stream teams, debt-paydown candidates counted in demand, and per-squad sizes for roadmap candidates
 
 ## Extensions to existing skills

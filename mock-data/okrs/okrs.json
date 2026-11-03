@@ -102,15 +102,15 @@
         {
           "id": "O3-KR2",
           "statement": "Monthly cloud spend stays within +/-5% of budget.",
-          "metric": "actual vs budget",
-          "baseline": 3,
-          "current": 12,
+          "metric": "latest month actual vs budget",
+          "baseline": 5,
+          "current": 18,
           "target": 5,
           "unit": "pct-over",
           "direction": "lower-is-better",
           "status": "at-risk",
           "owner_confidence": 4,
-          "note": "YTD 12% over. Driver is Growth non-prod environments running 24/7. Fixable, but not fixed."
+          "note": "August 18% over (July 12%). YTD is only ~2% over because Jan-Apr ran under budget, which hides the trend. Driver is Growth non-prod environments running 24/7. Fixable, but not fixed."
         },
         {
           "id": "O3-KR3",

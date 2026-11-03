@@ -30,7 +30,7 @@ disagreement.
 ## Definition of done
 
 - [ ] Scorecard from `templates/okr-scorecard.md`: every KR with baseline → current → target, % to target, owner confidence, Helm's read of the trend, and the owner's status.
-- [ ] "% to target" handles lower-is-better KRs correctly (progress toward the ceiling).
+- [ ] "% to target" handles lower-is-better KRs correctly (progress toward the ceiling), and hold KRs (baseline already meets the target) are scored holding / breached, not as a %.
 - [ ] Each at-risk / behind KR traced to a specific squad, dependency, or decision — not just labelled red.
 - [ ] Confidence-vs-reality section: every KR where owner confidence and the metric disagree, with the gap named.
 - [ ] Narrative: 3-4 sentences per objective, board/QBR-ready.
@@ -65,6 +65,12 @@ For each KR: baseline, current, target. Compute % to target:
 - higher-is-better: `(current - baseline) / (target - baseline)`
 - lower-is-better: progress from baseline toward the target ceiling; if `current`
   is worse than baseline, that is negative progress — say so.
+- **hold KRs:** when the baseline already meets the target (equal to it, or
+  already on the right side of it), there is no distance to cover — the formula
+  divides by zero or reads as over 100%. Do not compute a %. Score the KR
+  **holding** (current meets the target) or **breached** (it does not) and show
+  the gap to the threshold. In the current fixtures O2-KR1, O2-KR2, and O3-KR2
+  are hold KRs.
 
 Add Helm's read of the trend (on-track / at-risk / behind) from the direction and
 pace, next to the owner's stated status.

@@ -7,9 +7,9 @@
       "title": "Per-application checkout implementations",
       "status": "superseded",
       "date": "2024-03-11",
-      "superseded_by": "ADR-011",
+      "superseded_by": null,
       "teams": ["ledger", "growth", "mobile"],
-      "summary": "Each surface owned its own checkout. Superseded by Unified Checkout."
+      "summary": "Each surface owned its own checkout. Superseded in practice by the Unified Checkout initiative, but no ADR records the unified design."
     },
     {
       "id": "ADR-011",
@@ -55,6 +55,7 @@
     }
   ],
   "coverage_gaps": [
+    "No ADR records the Unified Checkout architecture that replaced ADR-009 — the superseding decision was never written down.",
     "No ADR for the data-warehouse migration (DataPipe -> new warehouse) even though a legacy double-write is live and costing ~$4k/month.",
     "No ADR for mobile release-quality gates (device matrix, crash-rate threshold) despite INC-252."
   ]

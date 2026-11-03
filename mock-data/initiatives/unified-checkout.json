@@ -24,7 +24,7 @@
       "id": "auth-service-v2",
       "squad": "platform",
       "original_due": "2026-08-15",
-      "current_due": "2026-09-12",
+      "current_due": "2026-09-11",
       "status": "in-progress",
       "percent_complete": 70,
       "blocker": "Release batching means changes sit for days before shipping. INC-247 cost a further day. This is the critical-path node.",
@@ -53,12 +53,12 @@
     {
       "id": "experiment-wrapper",
       "squad": "growth",
-      "original_due": "2026-09-12",
+      "original_due": "2026-09-11",
       "current_due": "2026-09-18",
       "status": "in-progress",
       "percent_complete": 40,
       "blocker": "Squad is over WIP limit; this keeps getting deprioritised for funnel experiments.",
-      "on_critical_path": false
+      "on_critical_path": true
     },
     {
       "id": "ga-cutover",
@@ -71,7 +71,7 @@
       "on_critical_path": true
     }
   ],
-  "risk": "auth-service-v2 has already slipped four weeks. The current Sep 12 ETA leaves only a 6-working-day buffer before GA and no slack for the Ledger and Mobile integration work that is stacked behind it. Any further Platform slip misses the campaign.",
+  "risk": "auth-service-v2 has already slipped four weeks. The current Sep 11 ETA leaves only a 6-working-day buffer before GA and no slack for the Ledger and Mobile integration work that is stacked behind it. Any further Platform slip misses the campaign.",
   "asks": [
     "Decision: pull one Platform engineer off BAU to protect the auth-service-v2 date, or move the launch to Oct 6.",
     "Decision: Growth to freeze new funnel experiments for one sprint so experiment-wrapper lands."

@@ -37,7 +37,7 @@
       "bus_factor": 2,
       "consumers": ["growth", "ledger"],
       "consumer_initiatives": ["unified-checkout", "uc-phase-2"],
-      "on_critical_path": [],
+      "on_critical_path": ["unified-checkout"],
       "note": "The experiment-wrapper milestone (Unified Checkout) is Growth serving another squad's need, but it loses every prioritisation call to Growth's own funnel experiments. Platform-shaped work with no platform-team home. bella-cruz is a high flight risk on this."
     },
     {

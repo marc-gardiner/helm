@@ -5,15 +5,16 @@
     "departures": 3,
     "regretted": 2,
     "non_regretted": 1,
-    "annualised_rate_pct": 11,
+    "annualised_rate_pct": 17,
     "notable": "The June departure of Ledger's embedded QA engineer (regretted) is the root of the current quality decline. Not backfilled."
   },
   "tenure_distribution": {
-    "under_1yr": 6,
+    "bands_note": "27 people (23 engineers + 4 leads). Bands: under 1, 1 to under 3, 3 to under 5, and 5 or more years.",
+    "under_1yr": 3,
     "1_to_3yr": 12,
-    "3_to_5yr": 8,
-    "over_5yr": 1,
-    "read": "Thin at the top. One person over 5 years. The 3-5yr band (8 people) is where the promotion and comp pressure is concentrated."
+    "3_to_5yr": 10,
+    "5yr_plus": 2,
+    "read": "Thin at the top. Only two people at 5 years (Lee Park, Priya Raman) and nobody beyond. The 3-5yr band (10 people) is where the promotion and comp pressure is concentrated."
   },
   "watch_list": [
     {
@@ -50,6 +51,24 @@
       "signals": ["ready-now for E4, no promotion slot confirmed", "growth depends on Priya actually delegating"],
       "if_they_leave": "Ledger loses the person the payment-intents delegation depends on.",
       "recommended_action": "Confirm the E4 case for this cycle. It also unblocks the Priya delegation thread."
+    },
+    {
+      "person": "tom-ridley",
+      "role": "engineer",
+      "squad": "growth",
+      "flight_risk": "medium",
+      "signals": ["Growth runs at ~2x its WIP limit; context-switch index 4.4, the highest in the department", "growth focus (funnel analytics) keeps losing time to unplanned work", "rated 'not yet' for promotion with no written plan for what would change that"],
+      "if_they_leave": "Growth loses its funnel-analytics knowledge and adds a backfill to a squad with one trained interviewer.",
+      "recommended_action": "Dana agrees a written growth plan with one protected piece of analytics scope before calibration (review cycle opens 2026-09-08)."
+    },
+    {
+      "person": "greg-olsen",
+      "role": "engineer",
+      "squad": "growth",
+      "flight_risk": "medium",
+      "signals": ["owns the dashboard-latency fix (TICK-PERF-01), which has never been prioritised", "the same Growth WIP and context-switch pressure", "rated 'not yet' for promotion; owning work the squad keeps deferring leaves him nothing to show"],
+      "if_they_leave": "The dashboard-latency fix loses its only owner while that support cluster is still rising.",
+      "recommended_action": "Schedule TICK-PERF-01 (effort S) next sprint with Greg leading it, so the work he owns actually ships."
     }
   ]
 }

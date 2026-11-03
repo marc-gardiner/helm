@@ -76,7 +76,9 @@ the incident? List incidents with no runbook as gaps.
 
 ### 4 — Chase list
 Everything that needs to happen, as a table: action, the owner who should do it,
-the person Marc asks to make it happen, and a by-when. Order by risk.
+the person Marc asks to make it happen, and a by-when. Order by risk. Where a
+post-mortem is absent or deficient, the chase item is to write (or rewrite) it
+using `templates/post-mortem.md`.
 
 ### 5 — Write the report
 Save to `.untracked/incident-review-<date>.md`. End with the single most important

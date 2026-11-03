@@ -50,7 +50,7 @@
   },
   "fy27_headcount_ask": {
     "requested": 6,
-    "rationale": "2 to clear current open reqs, 4 for FY27 roadmap demand (see planning/roadmap-candidates.json — demand is ~1.3x current capacity).",
+    "rationale": "3 to clear the current open reqs (REQ-201, REQ-202, REQ-203), 3 for FY27 roadmap demand (see planning/roadmap-candidates.json — demand is ~1.2x debt-adjusted capacity).",
     "status": "to be submitted with the FY27 budget on 2026-09-30"
   }
 }

@@ -33,7 +33,7 @@ leads through.
 - [ ] **Continuity table** — every action item from the previous retro in scope, marked landed / partial / not, with the evidence.
 - [ ] New action items, each with an owner, a due date, and which skill or metric will confirm it next time.
 - [ ] "Feeds forward" — items that should become a risk, a coaching thread, or an OKR change.
-- [ ] Report written to `.untracked/retro-<scope>-<date>.md`.
+- [ ] Report written to `.untracked/retro-<scope>-<date>.md` using `templates/retro.md`.
 
 ## Data it reads
 

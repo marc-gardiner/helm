@@ -3,9 +3,9 @@
   "as_of": "2026-09-01",
   "investment_ratio": {
     "target_pct": 20,
-    "actual_last_quarter_pct": 9,
+    "actual_last_quarter_pct": 13,
     "by_squad_pct": { "ledger": 9, "platform": 25, "growth": 5, "mobile": 15 },
-    "read": "Department-wide debt investment is less than half the agreed target. Platform is the only squad meeting it. Growth's 5% is the clearest gap and its BAU load shows why the debt compounds."
+    "read": "Department-wide debt investment is about two-thirds of the agreed target (13% vs 20%, engineer-weighted). Platform is the only squad meeting it. Growth's 5% is the clearest gap and its BAU load shows why the debt compounds."
   },
   "items": [
     {

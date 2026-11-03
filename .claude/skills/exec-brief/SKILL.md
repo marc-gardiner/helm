@@ -38,7 +38,8 @@ service names, "auth-service"), pad with activity, or bury the ask.
 Everything: `mock-data/metrics/*`, `mock-data/initiatives/*`,
 `mock-data/incidents/*`, `mock-data/vendors/vendors.json`,
 `mock-data/calendar/business-events.json`, `mock-data/okrs/okrs.json`,
-`mock-data/finops/*`, `mock-data/org.json`. Plus any free-text "what changed this
+`mock-data/finops/*`, `mock-data/org.json`, `mock-data/risks/register.json`,
+`mock-data/security/posture.json`. Plus any free-text "what changed this
 period" Marc provides.
 
 ## Phases
@@ -69,7 +70,9 @@ writing their full reports.
 - **Cost vs growth:** one paragraph — total vs budget, and the unit-economics
   trend that explains it. Pre-empt "why is the bill up".
 - **Strategic risks:** 3 rows — risk, business impact if unmanaged, mitigation
-  already in flight, the ask of the board (decision / air cover / none).
+  already in flight, the ask of the board (decision / air cover / none). Draw
+  them from `risks/register.json` and `security/posture.json`; the SOC 2
+  exception gating ~$800k ARR is board-level by default.
 - **Delivery:** two lines. Headline initiative + one predictability metric.
 
 ### 4 — Jargon pass

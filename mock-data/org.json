@@ -30,7 +30,9 @@
       "cognitive_load": "high",
       "cognitive_load_note": "Four distinct domains (capture, billing, settlement, the shared payment-intents API) plus an unbacked QA gap. The shared API is platform-shaped work carried inside a stream team.",
       "depends_on": [
-        { "squad": "platform", "via": "auth-service", "mode": "x-as-a-service", "health": "friction — release batching delays every integration" }
+        { "squad": "platform", "via": "auth-service", "mode": "x-as-a-service", "health": "friction — release batching delays every integration" },
+        { "squad": "platform", "via": "ci-cd-pipeline", "mode": "x-as-a-service", "health": "ok" },
+        { "squad": "growth", "via": "experiment-wrapper", "mode": "collaboration", "health": "friction — deprioritised under Growth WIP, on the Unified Checkout critical path" }
       ],
       "consumed_by": [
         { "squad": "growth", "via": "payment-intents-api", "mode": "x-as-a-service", "health": "friction — Growth work waits on Ledger backlog priority" },
@@ -53,6 +55,9 @@
       "depends_on": [],
       "consumed_by": [
         { "squad": "ledger", "via": "auth-service", "mode": "x-as-a-service", "health": "friction" },
+        { "squad": "mobile", "via": "auth-service", "mode": "x-as-a-service", "health": "friction" },
+        { "squad": "growth", "via": "auth-service", "mode": "x-as-a-service", "health": "ok" },
+        { "squad": "ledger", "via": "ci-cd-pipeline", "mode": "x-as-a-service", "health": "ok" },
         { "squad": "growth", "via": "ci-cd-pipeline", "mode": "x-as-a-service", "health": "ok" },
         { "squad": "mobile", "via": "ci-cd-pipeline", "mode": "x-as-a-service", "health": "ok" }
       ],
@@ -72,6 +77,7 @@
       "cognitive_load_note": "Acquisition and onboarding are one stream; the experimentation platform is a separate platform-shaped product other squads depend on. Running at ~2x WIP limit, which is partly a too-broad-remit symptom.",
       "depends_on": [
         { "squad": "ledger", "via": "payment-intents-api", "mode": "x-as-a-service", "health": "friction" },
+        { "squad": "platform", "via": "auth-service", "mode": "x-as-a-service", "health": "ok" },
         { "squad": "platform", "via": "ci-cd-pipeline", "mode": "x-as-a-service", "health": "ok" }
       ],
       "consumed_by": [
@@ -93,7 +99,8 @@
       "cognitive_load_note": "Coherent single domain (the mobile clients + their release pipeline). The healthiest team shape in the department.",
       "depends_on": [
         { "squad": "ledger", "via": "payment-intents-api", "mode": "x-as-a-service", "health": "friction" },
-        { "squad": "platform", "via": "auth-service", "mode": "x-as-a-service", "health": "friction" }
+        { "squad": "platform", "via": "auth-service", "mode": "x-as-a-service", "health": "friction" },
+        { "squad": "platform", "via": "ci-cd-pipeline", "mode": "x-as-a-service", "health": "ok" }
       ],
       "consumed_by": [],
       "monthly_people_cost_usd": 150000,

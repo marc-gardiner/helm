@@ -1,5 +1,31 @@
 # Changelog
 
+## [v2.1.1] — 2026-11-03
+
+Consistency pass after a full review. The skills now get the same answer from the
+data no matter which file they read first, and three skills no longer hit cases their
+instructions couldn't handle. No new capabilities.
+
+### Changed
+
+- **`okr-review`** — "hold" key results (baseline already meets the target: O2-KR1, O2-KR2, O3-KR2) are scored holding / breached instead of a % that divided by zero or read as over 100%.
+- **`growth-plan`** — the engineer path now works without per-dimension scores (none are on file): Helm writes an evidence read per ladder dimension instead of inventing numbers. Template generalised for leads and engineers.
+- **`exec-brief`** reads the risk register and security posture (board risks include the SOC 2 exception). **`risk-scan`** reads security, knowledge ownership, retention, support, and hiring. **`ops-calendar`** reads the SOC 2 deadline and ADR due dates.
+- **`support-triage`** — `tier_factor` defined (÷ ticket count) and the escalation rule made concrete.
+- `retro`, `incident-review`, `ops-calendar`, `growth-plan` now point at their templates (previously unused).
+- **O3-KR2** now tracks the latest month (Aug +18%) instead of YTD, which hides the trend.
+
+### Fixed
+
+- Cloud YTD variance was stated as 12%; its own figures give ~2% (Jan–Apr ran under budget). Waste recovery now totals $22.8k/month and is stated as reaching ~7% over budget, not "on budget".
+- `experiment-wrapper` is on the Unified Checkout critical path in every file (the milestone and service map said otherwise).
+- Calendar notes claimed same-week clashes the dates don't support (vendor notices vs planning kickoff; board meeting vs launch). FeatureGate's notice date was labelled as its renewal date.
+- The S16 retro (4 Aug) praised INC-241, which happened on 12 Aug.
+- Wrong summary counts: engineer levels (13 E3 / 4 E4), critical/high systems (6), tenure bands (3/12/10/2), annualised attrition (17%), debt investment ratio (13%), Marc's meeting load (~7.5 h/week), open reqs in the headcount ask (3), demand vs capacity (~1.2x, not 1.3x).
+- `org.json` dependency edges now mirror each other and match the service map. Dana's target level is TL3. Tom Ridley and Greg Olsen have signals behind their flight-risk rating. 1:1 cadence matches the lead profiles.
+- Placeholder engineer ids replaced (`pris-vahl`, `mia-toivonen`, `carl-nguyen`, `deni-ok`). `pricing-revamp` depends on `payment-intents-api` (was a non-existent "pricing-intents API"). ADR-009 no longer claims ADR-011 replaced it; the missing Unified Checkout ADR is logged as a coverage gap.
+- Weekend dates moved to Fridays (auth-service-v2 ETA 2026-09-11, all-hands 2026-11-13); CloudBase notice date off by one.
+
 ## [v2.1] — 2026-09-01
 
 Added org design as a first-class capability. Helm can now be asked whether the

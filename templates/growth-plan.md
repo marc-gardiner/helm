@@ -1,9 +1,14 @@
-# Growth plan — {lead name} — {quarter}
+# Growth plan — {name} — {quarter}
 
-Current level: **{TLn}** · Target: **{TLn+1 or "hold + deepen"}** · Last promotion: {date}
+Current level: **{TLn | En}** · Target: **{next level or "hold + deepen"}** · Last promotion: {date}
 Promotion readiness: **{ready now | 1–2 quarters | not yet}**
 
 ## Where they are (against the ladder)
+
+{Leads: the five dimensions below, scored 1–3 from `lead-levels.json`.
+Engineers: replace with the four engineer-ladder dimensions (Craft, Scope,
+Impact through others, Collaboration & communication). No scores are on file,
+so the Score column says "Helm's read: emerging / solid".}
 
 | Dimension | Score | Read |
 |---|---|---|
@@ -31,7 +36,7 @@ dropped BAU — name what comes off their plate.}
 
 ## Near-term coaching thread
 
-{The active thread from the 1:1 kit, nested here as the next-two-weeks action.
+{Leads: the active thread from the 1:1 kit. Engineers: the `growth_focus`. Nested here as the next-two-weeks action.
 This plan is the quarter arc; the coaching thread is this fortnight's step.}
 
 ## Marc's commitments

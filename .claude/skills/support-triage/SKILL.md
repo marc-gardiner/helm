@@ -49,13 +49,13 @@ For each cluster:
 ```
 impact = count
        × severity_weight[severity]
-       × tier_factor            (sum of tier_count × tier_weight, normalised)
+       × tier_factor            (sum of tier_count × tier_weight, ÷ count — the average tier weight per ticket)
        × trend_multiplier       (rising 1.3, flat 1.0, declining 0.6)
 ```
 
 Then adjust:
 - **× (1 + reopened_pct/100)** — a high reopen rate means the workaround does not hold.
-- **+ escalation bump** — named enterprise escalations or churn threats raise the priority a band regardless of raw score.
+- **Escalation override** — a cluster with named enterprise escalations or churn threats goes into "Most impactful fixes" regardless of its raw score, with the escalation named. It does not change the number.
 
 Divide by effort (S=1, M=3, L=8) for the **score ÷ effort** ranking. Show both:
 raw impact (how much it hurts) and score ÷ effort (where the ROI is).

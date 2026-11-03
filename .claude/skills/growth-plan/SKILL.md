@@ -29,18 +29,19 @@ full performance review.
 
 - A **lead id** (e.g. `tomas-guerrero`) → assess against `career/lead-ladder.md` and `career/lead-levels.json`.
 - An **engineer id** (e.g. `bella-cruz`) → assess against `career/engineer-ladder.md` and `career/engineers.json`; for engineers, the "Marc's commitments" section is mostly "what the squad lead does", with Marc sponsoring at calibration.
+  `engineers.json` has **no per-dimension scores** and engineers have no profile file. Do not invent scores: read each of the four ladder dimensions from the evidence (level, `growth_focus`, `promotion_readiness`, systems owned in `ownership.json`, squad metrics) and label it "Helm's read (emerging / solid)", not a calibrated score. Flight risk comes from `engineers.json` and `retention-signals.json`.
 - `all-leads` → the four leads. `all` → leads + every engineer flagged `ready now` or a flight risk.
 
 ## Definition of done
 
-- [ ] The lead's five-dimension assessment from `lead-levels.json`, each score with a one-line read against the ladder.
+- [ ] The assessment against the matching ladder: for a lead, the five scores from `lead-levels.json`; for an engineer, a one-line evidence read per engineer-ladder dimension (no numeric scores — none are on file).
 - [ ] Current level, target level, promotion readiness (ready now / 1–2 quarters / not yet) stated up front.
 - [ ] The gap to target named as one or two specific dimensions, with what "solid" looks like on each — observable, not abstract.
 - [ ] Milestones table: 1–4 quarters out, each milestone tied to the dimension it moves and an observable done-signal.
 - [ ] A stretch assignment, paired with named dropped BAU.
-- [ ] The active coaching thread (from the lead profile) nested as the near-term step.
+- [ ] The active coaching thread nested as the near-term step (lead: from the profile; engineer: from `growth_focus`).
 - [ ] Marc's commitments listed.
-- [ ] Report written to `.untracked/growth-plan-<person>-<date>.md` (one per person if a group).
+- [ ] Report written to `.untracked/growth-plan-<person>-<date>.md` using `templates/growth-plan.md` (one per person if a group).
 
 ## Data it reads
 
@@ -59,8 +60,9 @@ the matching ladder. A group argument → one report each. No argument → list 
 four leads and the promotion-ready engineers with their current → target level.
 
 ### 1 — Assessment
-Pull the dimension scores from the matching assessment fixture. For each, one
-line: what the score means at this level per the ladder, and the evidence (a
+For a lead, pull the dimension scores from `lead-levels.json`. For an engineer,
+write Helm's read of each dimension from the evidence — never a made-up number.
+For each dimension, one line: what the score means at this level per the ladder, and the evidence (a
 metric, an initiative outcome, an ADR they drove, a system they own, a person they
 grew). State current level, target, readiness.
 
@@ -81,7 +83,8 @@ the initiatives and department systems (GA cutover ownership, on-call health,
 hiring loop, quality process). Pair it with dropped BAU — name what comes off.
 
 ### 5 — Coaching thread
-Restate the active thread from the profile as the near-term (this fortnight) step,
+Restate the active thread from the lead profile (for an engineer, their
+`growth_focus`) as the near-term (this fortnight) step,
 so the plan connects to the 1:1 kit.
 
 ### 6 — Marc's commitments
@@ -90,7 +93,7 @@ calibration, remove a blocker, model the behaviour. A plan that is all on the le
 usually fails.
 
 ### 7 — Write the report
-Save to `.untracked/growth-plan-<lead>-<date>.md`. End with the readiness call and
+Fill `templates/growth-plan.md` and save to `.untracked/growth-plan-<person>-<date>.md`. End with the readiness call and
 the single most important thing to happen this quarter.
 
 ## House rules
@@ -98,4 +101,4 @@ the single most important thing to happen this quarter.
 - Assess against the ladder, not against the other leads.
 - Every milestone has an observable done-signal. "Get better at X" is not a milestone.
 - A stretch without dropped BAU is just more work — always name what comes off.
-- If retention risk is medium or high (see `lead-levels.json`), say so and make the plan address it.
+- If retention risk is medium or high (leads: `lead-levels.json`; engineers: `engineers.json` and `retention-signals.json`), say so and make the plan address it.

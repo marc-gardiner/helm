@@ -1,10 +1,10 @@
 {
-  "description": "Recurring meetings in the engineering department's operating rhythm. hours_per_month is the total person-cost (duration x attendees x frequency). marc_attends flags Marc's own load.",
+  "description": "Recurring meetings in the engineering department's operating rhythm. Person-cost per meeting (duration x attendees x frequency) is computed by the skill, not stored. marc_attends flags Marc's own load.",
   "as_of": "2026-09-01",
   "meetings": [
     { "id": "dept-standup",        "name": "Department leads standup",        "cadence": "daily",      "duration_min": 15, "attendees": ["marc", "4 leads"],                 "purpose": "blockers + cross-squad coordination", "decisions_owned": ["escalate cross-squad blockers"], "marc_attends": true },
     { "id": "squad-standups",      "name": "Squad standups (x4)",             "cadence": "daily",      "duration_min": 15, "attendees": ["per squad, ~7"],                    "purpose": "squad coordination",                 "decisions_owned": [],                                "marc_attends": false },
-    { "id": "weekly-1-1s",         "name": "Marc 1:1s with leads (x4)",       "cadence": "weekly",     "duration_min": 35, "attendees": ["marc", "1 lead"],                   "purpose": "coaching, growth, escalation",        "decisions_owned": ["lead-level people decisions"],   "marc_attends": true },
+    { "id": "weekly-1-1s",         "name": "Marc 1:1s with leads (x4)",       "cadence": "weekly (Kai fortnightly)", "duration_min": 30, "note": "Per the lead profiles: Priya and Dana 30 min weekly, Tomás 45 min weekly, Kai 30 min fortnightly. About 2 hours/week in total.", "attendees": ["marc", "1 lead"],                   "purpose": "coaching, growth, escalation",        "decisions_owned": ["lead-level people decisions"],   "marc_attends": true },
     { "id": "sprint-planning",     "name": "Sprint planning (x4 squads)",     "cadence": "fortnightly","duration_min": 90, "attendees": ["per squad, ~8"],                    "purpose": "commit the sprint",                  "decisions_owned": ["sprint scope"],                  "marc_attends": false },
     { "id": "sprint-review",       "name": "Sprint review (all-squad)",       "cadence": "fortnightly","duration_min": 60, "attendees": ["~30 eng", "PM", "design"],          "purpose": "demo + status",                      "decisions_owned": [],                                "marc_attends": true },
     { "id": "sprint-retro",        "name": "Department retro",                "cadence": "fortnightly","duration_min": 60, "attendees": ["marc", "4 leads"],                 "purpose": "process improvement",                "decisions_owned": ["retro actions"],                 "marc_attends": true },
@@ -19,8 +19,8 @@
   "observations": [
     "No meeting owns cross-squad DELIVERY dependency tracking. The architecture forum covers decisions monthly; nothing tracks whether a committed cross-squad milestone is on track weekly. This is why auth-service-v2's slip was invisible until a retro.",
     "Sprint review (60 min x ~32 people, fortnightly) is the single most expensive meeting and is pure status — a written update would recover most of it.",
-    "Marc's recurring load is ~17.5 hours/week before any ad hoc meetings.",
+    "Marc's recurring scheduled load is ~7.5 hours/week before any ad hoc meetings; the largest blocks are the lead 1:1s (~2h) and the daily leads standup (~1.25h).",
     "Incident review and department retro are both fortnightly with overlapping attendees and adjacent purpose — candidates to merge.",
-    "There is no dedicated FinOps / cost review in the rhythm despite spend being 12% over budget."
+    "There is no dedicated FinOps / cost review in the rhythm despite cloud spend running 18% over budget in August."
   ]
 }

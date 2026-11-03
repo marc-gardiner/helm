@@ -39,6 +39,7 @@ docs/FEATURES.md       the feature inventory — all 22 skills
 docs/ARCHITECTURE.md   how it's built; how to add a skill; the connector plan
 mock-data/             the fictional department — see mock-data/README.md
 templates/             report skeletons the skills fill in
+scripts/               check-fixtures.py — re-derives the fixtures' summary totals
 .claude/skills/        22 skills
 .untracked/            generated reports (git-ignored)
 ROADMAP.md             what's next (mostly: live connectors)

@@ -1,5 +1,29 @@
 # Changelog
 
+## [v2.1.2] — 2026-11-03
+
+Smoke test of all 22 skills after v2.1.1. Eight skills hit a case their own
+instructions didn't cover; each now has a defined answer. A new script catches the
+kind of summary-vs-detail mismatch that v2.1.1 fixed by hand. No fixture data
+changed.
+
+### Added
+
+- **`scripts/check-fixtures.py`** (standard library only) — re-derives the summary totals in `mock-data/` from the detail rows (engineer levels, tenure bands, attrition, headcount and cost, capacity and demand, spend variance, unit economics, waste, ticket counts, mirrored dependency edges, bus factors, vendor notice dates, OKR `current` values) and exits non-zero on any mismatch. Weekend deadlines are reported as warnings; `--strict` fails on them too.
+
+### Fixed
+
+- **`okr-review`** — the hold-KR list missed O2-KR3 (baseline 45h already under the 48h ceiling), which would have been scored as 500% to target. The test is now applied to every KR. `draft` says how to use a roadmap whose horizon is a quarter later than the draft.
+- **`support-triage`** — "quick wins: score above the median" now says which score (score ÷ effort). The two readings gave different lists.
+- **`finops-review`** — no longer asks for budget variance by squad and service; only a department budget exists. Commitment savings must say what they're measured against.
+- **`hiring-kit`** and **`retro`** — defined behaviour with no argument (`pipeline`; the last completed sprint).
+- **`incident-review`** — a weak post-mortem no longer ranks below a pasted Slack thread: "absent" means no document.
+- **`knowledge-map`** — includes every bus-factor-1 system regardless of criticality, and discounts a high-flight-risk *primary*, not just a secondary.
+- **`vendor-renewals`** — scopes by notice deadline as well as renewal date (DataPipe and PagerAlert decisions fall inside the default horizon), flags weekend notice dates, and calls out non-auto-renew vendors that would lapse.
+- **`capacity-plan`** — splits multi-squad candidates evenly (stated as an assumption) before naming a binding constraint, and counts debt-paydown candidates once.
+- **`tech-debt`** — a 1–5 interest scale, so the interest ÷ principal ranking is repeatable.
+- **`growth-plan`** — checks the readiness label against the ladder rule and says which target-level dimensions the evidence supports.
+
 ## [v2.1.1] — 2026-11-03
 
 Consistency pass after a full review. The skills now get the same answer from the

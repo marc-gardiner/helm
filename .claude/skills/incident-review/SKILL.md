@@ -52,7 +52,11 @@ Score each post-mortem 0–2 on each dimension (0 absent, 1 partial, 2 solid):
 | Runbook | A runbook is linked and was reviewed/updated after the incident |
 | Customer impact | Stated explicitly, including "no data loss / no financial impact" when true |
 
-Bands: 10–12 reference · 7–9 adequate · 4–6 deficient · 0–3 absent (or no doc).
+Bands: 10–12 reference · 7–9 adequate · 0–6 deficient · **absent** = no
+post-mortem document exists. A pasted chat thread is not a post-mortem: band it
+absent whatever it would score (INC-252's thread scores ~4 because the cause is
+in the chat). A real document that scores 0–3 is still deficient, not absent —
+otherwise a weak write-up ranks below no write-up at all.
 
 ## Phases
 

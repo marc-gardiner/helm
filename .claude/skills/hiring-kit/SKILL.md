@@ -52,7 +52,9 @@ Rubrics, onboarding plans, pipeline health, and the headcount plan. Output to
 
 ## Phases
 
-0. **Mode** — parse `$ARGUMENTS`.
+0. **Mode** — parse `$ARGUMENTS`. No argument → `pipeline` (the only mode that
+   needs no further input). `rubric` without a req id → ask which req, listing
+   the open ones from `pipeline.json`.
 1. **Do the mode** per the checklist above.
 2. **Write** — save to the mode's path. End with the single most urgent hiring action.
 

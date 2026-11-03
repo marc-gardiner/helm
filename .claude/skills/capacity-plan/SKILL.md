@@ -47,7 +47,13 @@ gives Marc the numbers and the decision to take into the room.
 1. **Capacity** — per squad, walk gross → draws → net. Note where a draw is
    self-inflicted (Growth BAU from flaky tests) because that changes the option set.
 2. **Demand** — total the candidates by priority tier. Flag dependency chains that
-   force sequencing (pricing-revamp needs Unified Checkout GA).
+   force sequencing (pricing-revamp needs Unified Checkout GA). Candidates list
+   their squads but not a per-squad size: split each multi-squad candidate evenly,
+   say that it is an assumption, and ask the sponsors for the real split before
+   naming a binding constraint. Mark candidates that are tech-debt paydown
+   (linked from `tech-debt.json`: ledger-reliability, ci-overhaul,
+   warehouse-migration) and say whether they are counted in demand or funded from
+   the debt reservation — not both.
 3. **Reconcile** — demand vs debt-adjusted capacity. State the ratio. Walk the
    priority tiers: must-do fits? must + should? Name the squad that runs out first.
 4. **Options** — for each lever, the sprints it frees or adds and what it costs.

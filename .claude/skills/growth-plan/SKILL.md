@@ -64,7 +64,11 @@ For a lead, pull the dimension scores from `lead-levels.json`. For an engineer,
 write Helm's read of each dimension from the evidence — never a made-up number.
 For each dimension, one line: what the score means at this level per the ladder, and the evidence (a
 metric, an initiative outcome, an ADR they drove, a system they own, a person they
-grew). State current level, target, readiness.
+grew). State current level, target, readiness. Check the readiness on file
+against the ladder's own rule (ready now / 1–2 quarters / not yet, by dimensions
+short of the target); if they disagree, say so rather than silently picking one.
+For an engineer rated "ready now", say which target-level dimensions the
+fixtures actually evidence — the packet has to fill the rest.
 
 ### 2 — Gap to target
 The one or two dimensions below the target level. For each, describe "solid" in

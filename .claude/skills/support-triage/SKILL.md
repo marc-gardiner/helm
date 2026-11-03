@@ -80,7 +80,10 @@ worth.
 ### 3 — Rank and split
 - **Ranked table** by score ÷ effort.
 - **Most impactful fixes:** the top 3–5 by raw impact, written up.
-- **Quick wins:** effort S and score above the median.
+- **Quick wins:** effort S and **score ÷ effort** above the median score ÷ effort
+  of the ranked clusters (long tail excluded). Use score ÷ effort, not raw
+  impact: by raw impact only the top-ranked cluster clears the median, and the
+  list adds nothing.
 - **Strategic fixes:** real fix is an in-flight initiative; quantify the support
   load it removes.
 - **Not now:** low score / long tail — say so explicitly.

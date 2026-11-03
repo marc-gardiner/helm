@@ -56,7 +56,10 @@ If `draft`: propose 3 objectives with 2–4 KRs each for the next quarter, drawn
 from — the must-do roadmap candidates (what the business is committing to), the
 open risks (what needs a measurable improvement), and the standards gaps (CFR,
 say/do, coverage). Every KR is measurable with a baseline from current data and a
-target. Add a one-level cascade suggestion: for each objective, the squad-level KR
+target. `roadmap-candidates.json` covers the `planning_horizon` in
+`planning/capacity.json` (FY27 Q1). If the draft quarter comes before that
+horizon, treat the must-dos as what this quarter has to *set up* (e.g. reach
+Unified Checkout GA, keep SOC 2 clean), and say so at the top of the draft. Add a one-level cascade suggestion: for each objective, the squad-level KR
 that rolls up to it. Then stop — the review phases below are for `review` mode.
 Save to `.untracked/okr-draft-<quarter>-<date>.md`.
 
@@ -69,8 +72,9 @@ For each KR: baseline, current, target. Compute % to target:
   already on the right side of it), there is no distance to cover — the formula
   divides by zero or reads as over 100%. Do not compute a %. Score the KR
   **holding** (current meets the target) or **breached** (it does not) and show
-  the gap to the threshold. In the current fixtures O2-KR1, O2-KR2, and O3-KR2
-  are hold KRs.
+  the gap to the threshold. Apply this test to every KR rather than trusting a
+  list: in the current fixtures it gives four hold KRs — O2-KR1, O2-KR2, O2-KR3
+  (baseline 45h is already under the 48h ceiling), and O3-KR2.
 
 Add Helm's read of the trend (on-track / at-risk / behind) from the direction and
 pace, next to the owner's stated status.

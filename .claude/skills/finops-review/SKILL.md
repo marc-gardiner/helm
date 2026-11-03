@@ -26,7 +26,7 @@ Marc a costed list and a recommendation per decision.
 
 ## Definition of done
 
-- [ ] Budget-variance table: actual vs budget by squad and by service, latest month + trend, with the top 3 drivers of the delta named.
+- [ ] Budget-variance table: department actual vs budget, latest month + YTD + trend; by squad and by service, actual and the change since the first month on file (the budget is held at department level only — there is no per-squad budget to compare against); the top 3 drivers of the delta named.
 - [ ] Unit-economics section: cost per transaction and per active customer over the available months, with the plain-English read (is spend up because of growth or because of waste?).
 - [ ] Optimization list: every item from `waste.json` and any on-demand commitment gap, with $/month, recoverable $/month, owner, effort, risk — ranked by (recoverable ÷ effort).
 - [ ] Commitment decisions: each savings plan / RI that is expiring or missing, with coverage, the recommendation, the dollar effect, and the deadline.
@@ -50,7 +50,8 @@ Parse `$ARGUMENTS`. Default: YTD plus the latest month. "As of" is the fixture
 
 ### 1 — Variance
 Actual vs budget for the latest month and YTD. Break the latest month down by
-squad and by service. Compute the month-over-month trend. Name the top 3 line
+squad and by service, against the first month on file (no squad- or
+service-level budget exists). Compute the month-over-month trend. Name the top 3 line
 items driving the delta and, for each, whether it is a trend or a one-off (the
 fixture flags some).
 
@@ -71,6 +72,9 @@ waste alone?
 For each savings plan / RI expiring, missing, or under-covered: current coverage,
 the recommendation on file, the annual dollar effect, the decision deadline, and
 which OKR it affects. Flag any that coincide with the budget-submission date.
+State what each saving is measured against (today's bill, or paying full
+on-demand price) — only a saving against today's bill reduces the current
+overage.
 
 ### 5 — Board paragraph
 One paragraph, plain language, for the board pack: the cost-vs-growth story plus

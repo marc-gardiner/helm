@@ -8,6 +8,7 @@ CLAUDE.md          the persona — always loaded, sets who Helm is and the house
 .claude/skills/    22 skills — each a workflow Claude runs on request
 mock-data/         the fictional department the skills operate on
 templates/         report skeletons the skills fill in
+scripts/           check-fixtures.py — keeps the fixtures' totals honest
 .untracked/        generated reports (git-ignored)
 docs/              this file + FEATURES.md (the inventory)
 ```
@@ -59,7 +60,11 @@ agendas, ADRs, plans, rubrics. Pure audit skills define their format inline.
 3. Add a template to `templates/` only if the output is a reusable artifact.
 4. Update: `docs/FEATURES.md` (the inventory row), `CLAUDE.md` (the pillar list),
    `mock-data/README.md` (the fixture + through-line note), `CHANGELOG.md`.
-5. Validate the JSON. Do one end-to-end run and save the sample report.
+5. Run `python scripts/check-fixtures.py`. It validates the JSON and re-derives
+   every summary total from its detail rows (counts, sums, mirrored edges, dates
+   computed from other dates), and exits non-zero on a mismatch. If the new
+   fixture states a total, add a check for it there. Then do one end-to-end run
+   and save the sample report.
 
 ## Going from mock to real (the connector plan)
 

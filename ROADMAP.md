@@ -21,6 +21,14 @@ then repoint the skill's "Data it reads". See `docs/ARCHITECTURE.md`.
 - [ ] Service catalog / Backstage / IaC — `org-design` reads a real `architecture/service-map.json` (service ownership and dependency edges) instead of the fixture
 - [ ] Gmail — stakeholder-comms context for `exec-brief`
 
+## Fixture data
+
+Open questions from the 2026-11 smoke test; `scripts/check-fixtures.py` fails until the first is resolved.
+
+- [ ] O2-KR2 / O2-KR3 `current` (17 / 60) don't match the metrics they're built from (17.6 / 58.4)
+- [ ] Weekend dates: every sprint runs Tue → Sat; GitFlow CI and DesignHub notices fall on Sundays; two milestone / action dates fall on Saturdays
+- [ ] Judgement calls to settle: lead-score scale vs readiness labels, Kai missing from the watch list, the Datawatch saving ($60k vs $93.6k linear), the Savings Plan saving baseline, whether the observability passthrough is Datawatch, three (not two) platform capabilities in stream teams, debt-paydown candidates counted in demand, and per-squad sizes for roadmap candidates
+
 ## Extensions to existing skills
 
 - [ ] `growth-plan` — full performance-review drafting (not just the development plan)

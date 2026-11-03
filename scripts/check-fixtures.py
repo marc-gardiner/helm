@@ -600,13 +600,15 @@ def check_weekend_dates(c):
             scan("finops/commitments.json", f"{x['id']} decision_due", x["decision_due"])
     for r in c.json("risks/register.json")["risks"]:
         scan("risks/register.json", f"{r['id']} trigger_date", r["trigger_date"].split()[0])
-    for p in sorted((c.data / "incidents").glob("INC-*.md")):
-        for line in p.read_text(encoding="utf-8").splitlines():
-            if line.startswith("|") and re.search(r"\d{4}-\d{2}-\d{2}", line):
-                cells = [x.strip() for x in line.strip("|").split("|")]
-                for cell in cells:
-                    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", cell):
-                        scan(f"incidents/{p.name}", f"action '{cells[1][:40]}' due", cell)
+    # Action tables in post-mortems and retros: any table cell that is a bare date.
+    for folder, pattern in (("incidents", "INC-*.md"), ("retros", "*.md")):
+        for p in sorted((c.data / folder).glob(pattern)):
+            for line in p.read_text(encoding="utf-8").splitlines():
+                if line.startswith("|") and re.search(r"\d{4}-\d{2}-\d{2}", line):
+                    cells = [x.strip() for x in line.strip("|").split("|")]
+                    for cell in cells:
+                        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", cell):
+                            scan(f"{folder}/{p.name}", f"action '{cells[1][:40]}' due", cell)
 
 
 CHECKS = [

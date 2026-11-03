@@ -38,7 +38,7 @@
       "teams": ["platform", "all"],
       "decision_needed_by": "2026-10-15",
       "summary": "INC-247 (CI outage, disk exhaustion) exposed the shared-runner model. Option A: move to ephemeral self-hosted runners. Option B: renew GitFlow CI and add disk alerting + auto-cleanup.",
-      "consequences": "Ties to the GitFlow CI renewal (notice deadline 2026-11-01) and to Platform's 52-minute suite runtime. No owner assigned to run the evaluation.",
+      "consequences": "Ties to the GitFlow CI renewal (notice deadline 2026-11-02) and to Platform's 52-minute suite runtime. No owner assigned to run the evaluation.",
       "blocks": ["vendor:gitflow-ci renewal decision"]
     },
     {

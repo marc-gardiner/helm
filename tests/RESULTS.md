@@ -16,8 +16,8 @@ to `.untracked/config-test/` (inside the git-ignored `output_dir`) so older repo
 with the same names weren't overwritten — so they did not exercise rule 6 (write to
 `output_dir`); only the output test did.
 
-**Summary: 4 of 6 "after" runs reproduce every firm number; 3 firm items missed
-across the other runs (below). None traces to the config change** — the equivalence
+**Summary: 3 of 6 "after" runs reproduce every firm number; 3 firm items missed
+across the other three (below). None traces to the config change** — the equivalence
 test shows each skill reads the same data as before, and the missed items are
 judgement calls the skill text doesn't pin down. The Definition-of-done line
 "baseline key numbers match" is therefore **not fully met**.

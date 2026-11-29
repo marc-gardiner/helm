@@ -67,7 +67,6 @@ class TestHB005(unittest.TestCase):
 
 
 class TestHB006(unittest.TestCase):
-    @bughunt
     def test_non_utf8_config_is_e1_not_crash(self):  # HB-006: a cp1252 config crashes with UnicodeDecodeError
         with tempfile.TemporaryDirectory() as t:
             p = Path(t) / "c.toml"
@@ -78,7 +77,6 @@ class TestHB006(unittest.TestCase):
             self.assertIn("ERROR [E1]", out, out)
             self.assertEqual(code, 1, out)
 
-    @bughunt
     def test_non_utf8_skill_is_an_error_not_crash(self):  # HB-006: a cp1252 SKILL.md crashes with UnicodeDecodeError
         with tempfile.TemporaryDirectory() as t:
             skill(t, "s", GOOD_SKILL.replace("teams", "teams — squads"), encoding="cp1252")

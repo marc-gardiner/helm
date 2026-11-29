@@ -24,12 +24,14 @@ Usage:
 Exit code: 0 if there are no errors (and, with --strict, no warnings), 1
 otherwise. Every message carries a code so tests can match it:
 
-    E1  config can't be read or doesn't parse; unknown field or kind; missing required field; bad `today`
+    E1  config can't be read, isn't UTF-8 text, or doesn't parse; unknown field or
+        kind; missing required field; bad `today`
     E2  a file/glob/docs path or a context file doesn't exist or matches nothing
     E3  a skill names a key not in docs/SOURCES.md, or its "Data it reads" names
-        no keys at all (or is missing); a config key not in docs/SOURCES.md
+        no keys at all (or is missing); a config key not in docs/SOURCES.md; a
+        skill file isn't UTF-8 text
     E4  a docs/SOURCES.md key is missing from the config
-    E5  a skill or template still names a mock-data path
+    E5  a skill or template still names a mock-data path, or isn't UTF-8 text
     E6  output_dir is inside the repo but not git-ignored
     E7  helm.config.local.toml is not git-ignored, or git tracks it anyway
     W1  a command's `run`, or an mcp source's `server` or `notes`, contains a
@@ -245,6 +247,7 @@ class Checker:
         self.config_path = Path(config_path)
         self.errors, self.warnings = [], []
         self.config = None
+        self.unreadable = set()  # skill/template files that are not UTF-8 text
 
     def error(self, code, msg):
         self.errors.append(f"ERROR [{code}] {msg}")
@@ -272,6 +275,9 @@ class Checker:
             self.config = tomllib.loads(raw.decode("utf-8-sig"))
         except FileNotFoundError:
             self.error("E1", f"config not found: {self.config_path}")
+            return False
+        except UnicodeDecodeError as e:
+            self.error("E1", f"config is not UTF-8 text: {self.config_path}: {e.reason} at byte {e.start}")
             return False
         except OSError as e:  # a folder, or a file we may not read
             self.error("E1", f"config can't be read: {self.config_path}: {e.strerror or e}")
@@ -364,7 +370,12 @@ class Checker:
         self.table = []
         for f in skill_files():
             skill = f.parent.name
-            text = f.read_text(encoding="utf-8")
+            try:
+                text = f.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                self.unreadable.add(f)
+                self.error("E3", f"skill '{skill}': {shown(f)} is not UTF-8 text, so it can't be checked")
+                continue
             refs, unparsed = skill_refs(text)
             for b in unparsed:
                 self.error("E3", f"skill '{skill}': a 'Data it reads' bullet names no source key: {b[:80]}")
@@ -401,7 +412,14 @@ class Checker:
     def check_no_mock_paths(self):
         files = skill_files() + sorted(TEMPLATES_DIR.glob("*.md"))
         for f in files:
-            for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if f in self.unreadable:  # already reported as E3
+                continue
+            try:
+                text = f.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                self.error("E5", f"{shown(f)} is not UTF-8 text, so it can't be checked for mock-data/ paths")
+                continue
+            for n, line in enumerate(text.splitlines(), 1):
                 if re.search(r"mock-data[/\\]", line):
                     self.error("E5", f"{shown(f)}:{n} still names a mock-data/ path "
                                      f"- use a source key")

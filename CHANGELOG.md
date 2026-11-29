@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- `check-config.py` reports a coded error (E1 for the config, E3 for a skill, E5 for a template) instead of crashing when a config, skill or template isn't UTF-8 text (for example saved as cp1252 by PowerShell 5.1). (HB-006)
 - `check-config.py` E5 reports the leftover `mock-data/` path instead of crashing when `--skills` points at a folder outside the repo. (HB-011)
 - `check-config.py` accepts a config saved with a UTF-8 byte-order mark (Windows Notepad, PowerShell `Out-File`) instead of a false `E1 does not parse`. (HB-007)
 - `check-config.py` reports `E1 config can't be read` instead of crashing when `--config` / `HELM_CONFIG` names a folder or a file it can't open. (HB-008)

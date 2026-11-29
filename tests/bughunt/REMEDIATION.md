@@ -99,6 +99,7 @@ Line numbers are for `scripts/check-config.py` at commit `8954131`.
 - **Kind:** non-functional (resilience — bad encoding; operability — crash with no code).
 - **Fix:** in `load()`, read the bytes yourself, decode them (see HB-007 for `utf-8-sig`), and catch `UnicodeDecodeError` → `E1 "config is not UTF-8 text: <path>: <reason>"`; then `tomllib.loads(text)`. In `check_skills`, wrap the read: on `UnicodeDecodeError` report `E3 "skill '<name>': <path>/SKILL.md is not UTF-8 text"` and skip that skill. In `check_no_mock_paths`, do the same with `E5` for a template or skill it can't read (the file can't be checked for mock paths). Add both cases to the E1/E3/E5 lines of the docstring.
 - **Needs a ruling:** which code for an unreadable skill/template (E3 and E5 suggested). **Needs an owner decision:** no.
+- **Ruling (fixer):** E1 for the config, E3 for an unreadable skill, E5 for an unreadable template, as suggested. A skill that already got an E3 is skipped by the E5 pass, so one bad file gives one error line.
 - **Greps run:** `UnicodeDecode`, `encoding`, `utf-8`, `cp1252`, `load(` over the known sources and both logs. No hits.
 
 ### HB-007 · A valid config saved with a UTF-8 byte-order mark is rejected as "does not parse"
@@ -109,6 +110,7 @@ Line numbers are for `scripts/check-config.py` at commit `8954131`.
 - **Kind:** functional (false fail on valid input) — Windows-specific.
 - **Fix:** decode the config bytes with `"utf-8-sig"` (which drops a leading BOM if there is one and is otherwise the same as UTF-8) and parse with `tomllib.loads`. Do this in the same change as HB-006.
 - **Needs a ruling:** yes — the TOML spec doesn't say whether a BOM is allowed. Suggested ruling: accept it, because the owner's own shell writes it and no reader of the file is confused by it. **Needs an owner decision:** no.
+- **Ruling (fixer):** accept a leading BOM, as suggested (`utf-8-sig`). Not a config-schema change: the file's fields are unchanged.
 - **Greps run:** `BOM`, `utf-8`, `encoding`, `does not parse` over the known sources and both logs. No hits.
 
 ### HB-008 · `--config` (or `HELM_CONFIG`) naming a folder crashes with `PermissionError`

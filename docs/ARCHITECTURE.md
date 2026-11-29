@@ -106,7 +106,7 @@ No skill changes are needed to point Helm at a real department. Copy
 Each source must be able to supply the fields `docs/SOURCES.md` lists for its key.
 That list — not the fixture's exact JSON shape — is the interface. Run
 `python scripts/check-config.py` after each change; it catches missing paths,
-unknown kinds, keys left out, write words in commands, and an `output_dir` git
+unknown kinds, keys left out, write words in commands and MCP sources, and an `output_dir` git
 would pick up. `mock-data/` stays as the test data for every skill.
 
 ## What Helm is not

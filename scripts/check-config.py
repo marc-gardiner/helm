@@ -32,7 +32,8 @@ otherwise. Every message carries a code so tests can match it:
     E5  a skill or template still names a mock-data path
     E6  output_dir is inside the repo but not git-ignored
     E7  helm.config.local.toml is not git-ignored, or git tracks it anyway
-    W1  a command source contains a write word (create, update, delete, ...)
+    W1  a command's `run`, or an mcp source's `server` or `notes`, contains a
+        write word (create, update, delete, post, merge, rm, ...) or `--confirm`
     W2  a private path is inside the repo
     W3  every source a skill reads is none or missing, so it can't run
     W4  a docs/command/mcp source has no `notes`
@@ -69,11 +70,33 @@ KINDS = {
 }
 TOP_LEVEL = {"name", "today", "output_dir", "context", "private", "sources"}
 
-# Words that suggest a command changes something. A warning, not an error:
-# "create" can appear in a harmless flag name, so a person has to look.
-WRITE_VERBS = re.compile(
-    r"(--confirm\b|\b(create|update|delete|transition|push|send)\b)", re.IGNORECASE
-)
+# Words that suggest a command or MCP source changes something. A warning, not
+# an error: "create" can appear in a harmless flag name, so a person has to look.
+# The text is split into words first (on anything that isn't a letter, and at
+# camelCase humps), so `create_issue`, `updateCard` and `-X POST` are all seen.
+# Only whole words count, so `closed` and `--state=closed` stay quiet. Left out
+# on purpose: `write` (curl's read-only `--write-out`) and `comment` (in notes it
+# is nearly always the noun: "read each card's last comment").
+WRITE_WORDS = {
+    "create", "update", "delete", "transition", "push", "send",
+    "post", "put", "patch", "merge", "close", "rm", "del", "remove",
+    "commit", "apply", "edit", "move", "archive", "assign",
+}
+CONFIRM_FLAG = re.compile(r"--confirm\b", re.IGNORECASE)
+HARMLESS = re.compile(r"post-?mortems?", re.IGNORECASE)  # "post" here is not an HTTP POST
+WORD_PIECE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
+
+
+def write_word(text):
+    """The first write word in `text` (or `--confirm`), lower-cased; None if there is none."""
+    m = CONFIRM_FLAG.search(text)
+    if m:
+        return m.group(0)
+    for chunk in re.split(r"[^A-Za-z]+", HARMLESS.sub(" ", text)):
+        for piece in WORD_PIECE.findall(chunk):
+            if piece.lower() in WRITE_WORDS:
+                return piece.lower()
+    return None
 
 KEY_HEADING = re.compile(r"^### `([^`]+)`\s*$")
 KEY_TOKEN = re.compile(r"^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*(\.\*)?$")
@@ -303,10 +326,19 @@ class Checker:
             if kind in ("docs", "command", "mcp") and not src.get("notes"):
                 self.warn("W4", f"source '{key}': kind '{kind}' has no 'notes' saying where to look")
             if kind == "command" and "run" in src:
-                m = WRITE_VERBS.search(str(src["run"]))
-                if m:
-                    self.warn("W1", f"source '{key}': command contains a write word '{m.group(0)}' "
+                w = write_word(str(src["run"]))
+                if w:
+                    self.warn("W1", f"source '{key}': command contains a write word '{w}' "
                                     f"- sources must be read-only: {src['run']}")
+            if kind == "mcp":
+                # An mcp source has no command to scan; its notes tell the skill
+                # which operations to use, so they must not ask for a write.
+                for field in ("server", "notes"):
+                    w = write_word(str(src.get(field, "")))
+                    if w:
+                        self.warn("W1", f"source '{key}': mcp {field} contains a write word '{w}' "
+                                        f"- sources must be read-only: {src[field]}")
+                        break
         for key in keys:
             if key not in sources:
                 self.error("E4", f"key '{key}' (docs/SOURCES.md) is missing from the config "

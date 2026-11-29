@@ -56,6 +56,7 @@ Line numbers are for `scripts/check-config.py` at commit `8954131`.
 - **Kind:** functional (read-only rule — a false pass).
 - **Fix:** stop relying on `\b`. Split the `run` text into words first: split on anything that isn't a letter, then split camelCase humps (for example `re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", text)`), lower-case each piece, and warn if any piece is in a set of write words. Keep the separate `--confirm` check. Why it works: `create_issue` becomes `create`, `issue` and `updateCard` becomes `update`, `card`, so the listed verb is seen as a whole word. Do this together with HB-003 and HB-004 — they share the word set.
 - **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Status:** fixed. `WRITE_VERBS` regex replaced by `write_word()`: split on non-letters and camelCase humps, then look each lower-cased piece up in `WRITE_WORDS`; `--confirm` kept as its own check. Shared with HB-003 and HB-004.
 - **Greps run:** `write word`, `write verb`, `WRITE_VERBS`, `W1`, `camel`, `snake`, `read-only` over the known sources and both branches' logs. Only the original feature descriptions hit; no known bug.
 
 ### HB-003 · W1's word list misses commands that obviously write (`curl -X POST`, `gh pr merge`, `rm -rf`, `git commit`, `kubectl apply`, `gh issue close`)
@@ -66,6 +67,7 @@ Line numbers are for `scripts/check-config.py` at commit `8954131`.
 - **Kind:** functional (read-only rule — a false pass).
 - **Fix:** grow the write-word set (after HB-002's word splitting) with the common ones: HTTP methods `post`, `put`, `patch` (`delete` is already there), and `merge`, `close`, `rm`, `del`, `remove`, `commit`, `apply`, `edit`, `move`, `archive`, `assign`, `comment`, `write`. Match whole words only, so `closed` or `--state=closed` don't fire. Keep W1 a warning, not an error — the comment at `:72-73` explains why (a person has to look). Update the docstring's W1 line to say "(create, update, delete, post, merge, rm, ...)".
 - **Needs a ruling:** yes — which words go in the set. The rule ("obvious write verbs", `plans/config-sources.md:93`) is already stated; the fixer picks the list and records it here. **Needs an owner decision:** no.
+- **Status:** fixed. **Ruling (word list):** `create update delete transition push send` (the original seven minus `--confirm`, which stays separate) plus `post put patch merge close rm del remove commit apply edit move archive assign`. Left out: `write` — curl's `--write-out` is a common read-only flag; `comment` — in notes it is nearly always the noun. `post-mortem`/`postmortem` is blanked before the scan so incident notes don't fire. `TestW1QuietOnReadOnly` proves `gh pr list --state=closed`, `git log`, a curl GET with `--write-out`, `aws ce get-cost-and-usage` and two read-only mcp notes stay quiet. W1 stays a warning.
 - **Greps run:** as HB-002, plus `merge`, `POST`, `rm -rf` over the known sources. No hits.
 
 ### HB-004 · `mcp` sources get no read-only check at all
@@ -76,6 +78,7 @@ Line numbers are for `scripts/check-config.py` at commit `8954131`.
 - **Kind:** functional (read-only rule — a false pass).
 - **Fix:** run the same write-word scan (HB-002/HB-003) over an `mcp` source's `server` and `notes` text, and report W1 with the field name in the message (for example `source 'x': mcp notes contain a write word 'update' - sources must be read-only`). Optional and cheap: scan a `command` source's `notes` too, since a skill follows those as instructions. Update the docstring's W1 line to "a command or mcp source contains a write word". False alarms (a note that says "never update anything") are acceptable for a warning.
 - **Needs a ruling:** yes — whether to scan `notes` of `command` sources as well. The docs already say every kind is read-only, so warning on `mcp` is not a new rule. **Needs an owner decision:** no.
+- **Status:** fixed. **Ruling:** scan an `mcp` source's `server` and `notes` with the same `write_word()` (no schema change — those are the only fields it has); one W1 per source, naming the field. A `command` source's `notes` are not scanned (kept to the stated bug; a note like "never delete" would false-alarm).
 - **Greps run:** `mcp`, `read-only`, `read operations`, `W1`, `notes` over the known sources and both logs. Hits are only the feature descriptions; the backlog itself noted "`mcp` sources have no check at all". No known bug.
 
 ### HB-005 · `kind = ["file"]` (an array or table instead of a string) crashes with `TypeError: unhashable type`

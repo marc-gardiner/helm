@@ -77,7 +77,6 @@ class TestHB001(unittest.TestCase):
 
 
 class TestHB002(unittest.TestCase):
-    @bughunt
     def test_write_word_inside_an_identifier_warns_w1(self):  # HB-002: W1 misses create/update inside snake_case or camelCase names
         for cmd in ("python jira.py create_issue --summary x", "trello-cli updateCard --id 1 --list Done"):
             with self.subTest(cmd=cmd), tempfile.TemporaryDirectory() as t:
@@ -90,7 +89,6 @@ class TestHB002(unittest.TestCase):
 
 
 class TestHB003(unittest.TestCase):
-    @bughunt
     def test_common_write_commands_warn_w1(self):  # HB-003: W1 verb list misses commands that obviously write
         cmds = (
             "curl -X POST https://tickets.example.com/api/cards",
@@ -111,7 +109,6 @@ class TestHB003(unittest.TestCase):
 
 
 class TestHB004(unittest.TestCase):
-    @bughunt
     def test_mcp_source_that_says_to_write_warns_w1(self):  # HB-004: mcp sources get no read-only check at all
         entry = ('{ kind = "mcp", server = "trello", '
                  'notes = "list the cards on the Hiring board, then update each card and delete the old comment" }')
@@ -122,6 +119,25 @@ class TestHB004(unittest.TestCase):
             self.assertIn("WARN  [W1] source 'hiring.pipeline'", out, out)
             self.assertEqual(code, 1, out)
 
+
+
+class TestW1QuietOnReadOnly(unittest.TestCase):
+    def test_plainly_read_only_sources_stay_quiet(self):  # HB-002..HB-004: the wider W1 scan must not flag plain reads
+        entries = (
+            '{ kind = "command", run = "gh pr list --state=closed --json number,mergedAt", notes = "n" }',
+            '{ kind = "command", run = "git log --since=2026-06-01 --pretty=%H", notes = "n" }',
+            '{ kind = "command", run = "curl -s --write-out %{http_code} https://api.example.com/reqs", notes = "n" }',
+            '{ kind = "command", run = "aws ce get-cost-and-usage --granularity MONTHLY", notes = "n" }',
+            '{ kind = "mcp", server = "confluence", notes = "read the post-mortem pages and each closed ticket" }',
+            '{ kind = "mcp", server = "trello", notes = "list the cards on the Hiring board; read the last comment" }',
+        )
+        for entry in entries:
+            with self.subTest(entry=entry), tempfile.TemporaryDirectory() as t:
+                p = Path(t) / "c.toml"
+                p.write_text(example_with("hiring.pipeline", entry), encoding="utf-8")
+                code, out = check("--strict", "--config", str(p))
+                self.assertNotIn("[W1]", out, out)
+                self.assertEqual(code, 0, out)
 
 if __name__ == "__main__":
     unittest.main()

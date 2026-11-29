@@ -31,7 +31,7 @@ otherwise. Every message carries a code so tests can match it:
     E4  a docs/SOURCES.md key is missing from the config
     E5  a skill or template still names a mock-data path
     E6  output_dir is inside the repo but not git-ignored
-    E7  helm.config.local.toml is not git-ignored
+    E7  helm.config.local.toml is not git-ignored, or git tracks it anyway
     W1  a command source contains a write word (create, update, delete, ...)
     W2  a private path is inside the repo
     W3  every source a skill reads is none or missing, so it can't run
@@ -179,6 +179,18 @@ def git_ignored(path):
     """True/False if git can answer, None if git isn't available."""
     try:
         r = subprocess.run(["git", "check-ignore", "-q", "--no-index", str(path)],
+                           cwd=REPO, capture_output=True)
+    except FileNotFoundError:
+        return None
+    if r.returncode in (0, 1):
+        return r.returncode == 0
+    return None
+
+
+def git_tracked(path):
+    """True if git already tracks the file, False if not, None if git can't tell."""
+    try:
+        r = subprocess.run(["git", "ls-files", "--error-unmatch", "--", str(path)],
                            cwd=REPO, capture_output=True)
     except FileNotFoundError:
         return None
@@ -369,6 +381,10 @@ class Checker:
         ignored = git_ignored(LOCAL_CONFIG)
         if ignored is False:
             self.error("E7", "helm.config.local.toml is not in .gitignore")
+        elif git_tracked(LOCAL_CONFIG) is True:
+            # A .gitignore rule does not stop git committing a file it already tracks.
+            self.error("E7", "helm.config.local.toml is tracked by git even though it is ignored "
+                             "- run `git rm --cached helm.config.local.toml`")
 
     # W2 — private data should never live in the repo
     def check_private(self):

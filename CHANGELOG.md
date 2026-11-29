@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- `check-config.py` E7 now also fails when `helm.config.local.toml` is git-ignored but already tracked by git (the ignore rule alone doesn't stop it being committed). (HB-001)
+
 ## [v2.2.0] — 2026-11-29
 
 Skills now read **named sources** through a config file instead of hard-coded

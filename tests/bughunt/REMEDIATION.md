@@ -45,6 +45,7 @@ Line numbers are for `scripts/check-config.py` at commit `8954131`.
 - **Kind:** functional (privacy / repo boundary — a false pass).
 - **Fix:** add a helper `git_tracked(path)` that runs `git ls-files --error-unmatch -- <path>` in `REPO` (exit 0 = tracked, 1 = not tracked, anything else or `FileNotFoundError` = can't tell, return `None`). In `check_local_ignored`, after the existing ignore check, add: if `git_tracked(LOCAL_CONFIG)` is `True`, report `E7` with a message like "helm.config.local.toml is tracked by git even though it is ignored - run `git rm --cached helm.config.local.toml`". Leave `--no-index` alone in `git_ignored` (E6 probes a file that never exists, so it does no harm there). Why it works: `ls-files` answers the question that matters — "will git commit this file?" — instead of "does a pattern match its name?". Update the E7 line in the docstring to "is not git-ignored, or git tracks it anyway".
 - **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Status:** fixed. Added `git_tracked()` and the E7 tracked check as described; no ruling needed.
 - **Greps run:** `check-ignore`, `no-index`, `tracked`, `git_ignored`, `E7`, `check_local_ignored` over CHANGELOG.md, ROADMAP.md, tests/RESULTS.md, plans/config-sources.md, ledger.md, debrief.md, the 2026-11 smoke-test summary; `git log feat/config-sources|main --oneline -i --grep` for each. No hits about this bug.
 
 ### HB-002 · W1 misses write words inside snake_case and camelCase names (`create_issue`, `updateCard`)

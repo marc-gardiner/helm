@@ -38,7 +38,6 @@ def example_with(key, entry):
 
 
 class TestHB001(unittest.TestCase):
-    @bughunt
     def test_tracked_local_config_fails_e7(self):  # HB-001: E7 passes a local config that git already tracks
         if shutil.which("git") is None:
             self.skipTest("git not installed")

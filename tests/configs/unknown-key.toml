@@ -1,0 +1,47 @@
+# Test config: key not in docs/SOURCES.md -> E3
+# Built from helm.config.example.toml with one change. See tests/run-tests.py.
+
+name = "test-unknown-key"
+today = "2026-09-01"          # the date the data is "as of"; a local config omits it (= real today)
+output_dir = ".untracked/"    # where reports are written
+context = []                  # files read before any skill runs (team names, terms, rules)
+private = []                  # paths that may be read but never sent to an external tool
+
+[sources]
+"architecture.service-map"    = { kind = "file", path = "mock-data/architecture/service-map.json" }
+"calendar.business-events"    = { kind = "file", path = "mock-data/calendar/business-events.json" }
+"career.engineer-ladder"      = { kind = "file", path = "mock-data/career/engineer-ladder.md" }
+"career.engineers"            = { kind = "file", path = "mock-data/career/engineers.json" }
+"career.lead-ladder"          = { kind = "file", path = "mock-data/career/lead-ladder.md" }
+"career.lead-levels"          = { kind = "file", path = "mock-data/career/lead-levels.json" }
+"career.retention-signals"    = { kind = "file", path = "mock-data/career/retention-signals.json" }
+"finops.cloud-spend"          = { kind = "file", path = "mock-data/finops/cloud-spend.json" }
+"finops.commitments"          = { kind = "file", path = "mock-data/finops/commitments.json" }
+"finops.unit-economics"       = { kind = "file", path = "mock-data/finops/unit-economics.json" }
+"finops.waste"                = { kind = "file", path = "mock-data/finops/waste.json" }
+"hiring.pipeline"             = { kind = "file", path = "mock-data/hiring/pipeline.json" }
+"incidents.postmortems"       = { kind = "glob", path = "mock-data/incidents/INC-*.md" }
+"incidents.oncall-rota"       = { kind = "file", path = "mock-data/incidents/oncall-rota.json" }
+"initiatives"                 = { kind = "glob", path = "mock-data/initiatives/*.json" }
+"knowledge.ownership"         = { kind = "file", path = "mock-data/knowledge/ownership.json" }
+"leads.profiles"              = { kind = "glob", path = "mock-data/leads/*.md" }
+"meetings"                    = { kind = "file", path = "mock-data/meetings.json" }
+"metrics.dora"                = { kind = "file", path = "mock-data/metrics/dora.json" }
+"metrics.flow"                = { kind = "file", path = "mock-data/metrics/flow.json" }
+"metrics.standards"           = { kind = "file", path = "mock-data/metrics/standards.json" }
+"okrs"                        = { kind = "file", path = "mock-data/okrs/okrs.json" }
+"org"                         = { kind = "file", path = "mock-data/org.json" }
+"planning.capacity"           = { kind = "file", path = "mock-data/planning/capacity.json" }
+"planning.roadmap-candidates" = { kind = "file", path = "mock-data/planning/roadmap-candidates.json" }
+"quality.adr-log"             = { kind = "file", path = "mock-data/quality/adr-log.json" }
+"quality.quality-signals"     = { kind = "file", path = "mock-data/quality/quality-signals.json" }
+"quality.shift-left"          = { kind = "file", path = "mock-data/quality/shift-left.json" }
+"quality.tech-debt"           = { kind = "file", path = "mock-data/quality/tech-debt.json" }
+"retros"                      = { kind = "glob", path = "mock-data/retros/*.md" }
+"risks.register"              = { kind = "file", path = "mock-data/risks/register.json" }
+"runbooks"                    = { kind = "glob", path = "mock-data/runbooks/*.md" }
+"security.posture"            = { kind = "file", path = "mock-data/security/posture.json" }
+"support.tickets"             = { kind = "file", path = "mock-data/support/tickets.json" }
+"vendors.usage-history"       = { kind = "file", path = "mock-data/vendors/usage-history.json" }
+"vendors.vendors"             = { kind = "file", path = "mock-data/vendors/vendors.json" }
+"payroll.salaries"            = { kind = "none" }

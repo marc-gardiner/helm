@@ -6,15 +6,15 @@ description: >
   cause, score each cluster by impact (volume x severity x weighted customer tier x trend, adjusted
   for reopen rate and escalations) against fix effort, and produce a ranked "fix these" list with
   quick wins and strategic fixes called out separately. Cross-references incidents, initiatives, and
-  quality signals so fixes already in motion are not double-counted. Reads support/tickets.json
+  quality signals so fixes already in motion are not double-counted. Reads the support tickets source
   directly. Activate on "support triage", "/support-triage", "support backlog", "most impactful
-  fixes", "what should we fix from support", "ticket analysis". Produces a report in .untracked/.
+  fixes", "what should we fix from support", "ticket analysis". Produces a report in the configured output_dir.
 ---
 
 # support-triage
 
 Turns a support backlog into an engineering priority list ranked by customer
-impact per unit of effort. Saved to `.untracked/support-triage-<date>.md`.
+impact per unit of effort. Saved to `<output_dir>/support-triage-<date>.md`.
 
 ## Does / does not
 
@@ -32,15 +32,15 @@ it hands Marc and the leads the ranked list to pull from.
 - [ ] "Quick wins" — S-effort clusters with a meaningful score, called out even if not top-ranked.
 - [ ] "Strategic fixes" — clusters whose real fix is an initiative in flight, with the support-load reduction quantified.
 - [ ] "Not worth prioritising now" stated explicitly.
-- [ ] Report written to `.untracked/support-triage-<date>.md`.
+- [ ] Report written to `<output_dir>/support-triage-<date>.md`.
 
 ## Data it reads
 
-- `mock-data/support/tickets.json` — the clustered backlog, weights, per-cluster metadata
-- `mock-data/incidents/*` — incidents a cluster traces back to (e.g. TICK-MOB-01 ↔ INC-252)
-- `mock-data/initiatives/*.json` — initiatives that would close a cluster (e.g. TICK-CHK-01 ↔ Unified Checkout)
-- `mock-data/quality/quality-signals.json` — escaped-defect corroboration
-- `mock-data/metrics/dora.json` — CFR context for regression-driven clusters
+- `support.tickets` — the clustered backlog, weights, per-cluster metadata
+- `incidents.*` — incidents a cluster traces back to (e.g., in the mock data, TICK-MOB-01 ↔ INC-252)
+- `initiatives` — initiatives that would close a cluster (e.g., in the mock data, TICK-CHK-01 ↔ Unified Checkout)
+- `quality.quality-signals` — escaped-defect corroboration
+- `metrics.dora` — CFR context for regression-driven clusters
 
 ## The impact score
 
@@ -68,7 +68,7 @@ whole backlog.
 
 ### 1 — Score every cluster
 Apply the formula. Compute `tier_factor` from the per-tier counts and
-`tier_weights` in the fixture. Keep the long tail (`TICK-MISC`) out of the ranking
+`tier_weights` in the source. Keep the long tail (in the mock data, `TICK-MISC`) out of the ranking
 but report its size.
 
 ### 2 — Cross-reference what's already moving
@@ -89,8 +89,8 @@ worth.
 - **Not now:** low score / long tail — say so explicitly.
 
 ### 4 — Write the report
-Fill `templates/support-triage.md`. Save to
-`.untracked/support-triage-<date>.md`. End with the single fix to start this
+Fill `templates/support-triage.md` (start with its `Config:` line). Save to
+`<output_dir>/support-triage-<date>.md`. End with the single fix to start this
 sprint and the one strategic initiative the backlog most justifies.
 
 ## House rules

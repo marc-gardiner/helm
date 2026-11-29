@@ -1,9 +1,10 @@
 # mock-data — the fictional department Helm runs against
 
 Everything here is invented. It models one engineering department ("Helm
-Engineering") so every skill can be exercised end-to-end before real systems are
-connected. When a real connector lands, the skill reads that instead and this
-directory becomes fixtures for tests.
+Engineering") so every skill can be exercised end-to-end. It is Helm's **test data**:
+`helm.config.example.toml` points every source key at a file here (the key for each
+file is in `docs/SOURCES.md`). A real department is wired up in a git-ignored
+`helm.config.local.toml` instead; skills never read this folder directly.
 
 The data is deliberately **interconnected** — one root-cause story runs through all
 of it. Platform's slow release cadence is the critical-path risk on the Unified

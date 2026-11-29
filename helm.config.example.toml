@@ -1,0 +1,66 @@
+# Helm config — example / test config.
+#
+# Every source points at the fictional department in mock-data/. This is the
+# config Helm uses when there is no helm.config.local.toml, and the config the
+# tests run against.
+#
+# To point Helm at a real department, copy this file to helm.config.local.toml
+# (git-ignored), drop `today`, and change each source to where the real data
+# lives — or set it to { kind = "none" } until it exists. The local config, the
+# data it points at, and the reports it produces never enter this repo.
+#
+# Source kinds (full detail in docs/SOURCES.md):
+#   file    — path to one file in the fixture layout
+#   glob    — path pattern matching several files in the fixture layout
+#   docs    — path (file, folder or glob) to documents in some other layout,
+#             plus `notes` saying where to look; the skill pulls out the
+#             fields docs/SOURCES.md lists for that key
+#   command — `run`: a read-only CLI whose output is the data, plus `notes`
+#   mcp     — `server`: a connected MCP service, read operations only, plus `notes`
+#   none    — no data yet; skills say "no data for <key>" and skip what needs it
+#
+# Read-only is a rule for every kind: no entry may make a skill change a real system.
+
+name = "mock"
+today = "2026-09-01"          # the date the data is "as of"; a local config omits it (= real today)
+output_dir = ".untracked/"    # where reports are written
+context = []                  # files read before any skill runs (team names, terms, rules)
+private = []                  # paths that may be read but never sent to an external tool
+
+[sources]
+"architecture.service-map"    = { kind = "file", path = "mock-data/architecture/service-map.json" }
+"calendar.business-events"    = { kind = "file", path = "mock-data/calendar/business-events.json" }
+"career.engineer-ladder"      = { kind = "file", path = "mock-data/career/engineer-ladder.md" }
+"career.engineers"            = { kind = "file", path = "mock-data/career/engineers.json" }
+"career.lead-ladder"          = { kind = "file", path = "mock-data/career/lead-ladder.md" }
+"career.lead-levels"          = { kind = "file", path = "mock-data/career/lead-levels.json" }
+"career.retention-signals"    = { kind = "file", path = "mock-data/career/retention-signals.json" }
+"finops.cloud-spend"          = { kind = "file", path = "mock-data/finops/cloud-spend.json" }
+"finops.commitments"          = { kind = "file", path = "mock-data/finops/commitments.json" }
+"finops.unit-economics"       = { kind = "file", path = "mock-data/finops/unit-economics.json" }
+"finops.waste"                = { kind = "file", path = "mock-data/finops/waste.json" }
+"hiring.pipeline"             = { kind = "file", path = "mock-data/hiring/pipeline.json" }
+"incidents.postmortems"       = { kind = "glob", path = "mock-data/incidents/INC-*.md" }
+"incidents.oncall-rota"       = { kind = "file", path = "mock-data/incidents/oncall-rota.json" }
+"initiatives"                 = { kind = "glob", path = "mock-data/initiatives/*.json" }
+"knowledge.ownership"         = { kind = "file", path = "mock-data/knowledge/ownership.json" }
+"leads.profiles"              = { kind = "glob", path = "mock-data/leads/*.md" }
+"meetings"                    = { kind = "file", path = "mock-data/meetings.json" }
+"metrics.dora"                = { kind = "file", path = "mock-data/metrics/dora.json" }
+"metrics.flow"                = { kind = "file", path = "mock-data/metrics/flow.json" }
+"metrics.standards"           = { kind = "file", path = "mock-data/metrics/standards.json" }
+"okrs"                        = { kind = "file", path = "mock-data/okrs/okrs.json" }
+"org"                         = { kind = "file", path = "mock-data/org.json" }
+"planning.capacity"           = { kind = "file", path = "mock-data/planning/capacity.json" }
+"planning.roadmap-candidates" = { kind = "file", path = "mock-data/planning/roadmap-candidates.json" }
+"quality.adr-log"             = { kind = "file", path = "mock-data/quality/adr-log.json" }
+"quality.quality-signals"     = { kind = "file", path = "mock-data/quality/quality-signals.json" }
+"quality.shift-left"          = { kind = "file", path = "mock-data/quality/shift-left.json" }
+"quality.tech-debt"           = { kind = "file", path = "mock-data/quality/tech-debt.json" }
+"retros"                      = { kind = "glob", path = "mock-data/retros/*.md" }
+"risks.register"              = { kind = "file", path = "mock-data/risks/register.json" }
+"runbooks"                    = { kind = "glob", path = "mock-data/runbooks/*.md" }
+"security.posture"            = { kind = "file", path = "mock-data/security/posture.json" }
+"support.tickets"             = { kind = "file", path = "mock-data/support/tickets.json" }
+"vendors.usage-history"       = { kind = "file", path = "mock-data/vendors/usage-history.json" }
+"vendors.vendors"             = { kind = "file", path = "mock-data/vendors/vendors.json" }

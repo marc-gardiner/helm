@@ -5,10 +5,16 @@ Claude Code project: open a session in this directory and Claude acts as **Helm*
 an operational partner to the Director of Engineering, working across delivery,
 people, governance, and finance.
 
-It runs against a **mock department** (`mock-data/`) so every capability works
-end-to-end before any real system is connected. The fixtures are invented but
-interconnected — one root-cause story runs through the metrics, the initiative, the
-OKRs, the support backlog, and the cloud bill.
+Skills read **named sources** (`knowledge.ownership`, `finops.cloud-spend`), and a
+config file says where each one lives. Out of the box, `helm.config.example.toml`
+points every source at a **mock department** (`mock-data/`): invented but
+interconnected test data, with one root-cause story running through the metrics,
+the initiative, the OKRs, the support backlog, and the cloud bill.
+
+To run it on your own department, copy the example to `helm.config.local.toml`
+(git-ignored) and point each source at a real file, a folder of docs, a read-only
+CLI, or an MCP service — or `none` until it exists. See `docs/SOURCES.md` and
+`docs/ARCHITECTURE.md`. Check a config with `python scripts/check-config.py`.
 
 ## Use it
 
@@ -29,17 +35,21 @@ Start a session here and ask, or invoke a skill directly. A few of the 22:
 | "Is this the right team structure?" | `org-design` |
 
 Full list with triggers, inputs, and outputs: **`docs/FEATURES.md`**.
-Reports are written to `.untracked/`.
+Reports are written to the config's `output_dir` (`.untracked/` by default).
 
 ## Layout
 
 ```
-CLAUDE.md              Helm persona + pillars + data pointers (always on)
+CLAUDE.md              Helm persona + pillars + the source resolution rule (always on)
+helm.config.example.toml  every source -> mock-data/ (the default and the test config)
+helm.config.local.toml    your real sources (git-ignored; you create it)
 docs/FEATURES.md       the feature inventory — all 22 skills
-docs/ARCHITECTURE.md   how it's built; how to add a skill; the connector plan
-mock-data/             the fictional department — see mock-data/README.md
+docs/SOURCES.md        every source key and the fields skills rely on
+docs/ARCHITECTURE.md   how it's built; how to add a skill; going from mock to real
+mock-data/             the fictional test department — see mock-data/README.md
 templates/             report skeletons the skills fill in
-scripts/               check-fixtures.py — re-derives the fixtures' summary totals
+scripts/               check-config.py (config + skills), check-fixtures.py (fixture totals)
+tests/                 baseline reports, test configs, run-tests.py
 .claude/skills/        22 skills
 .untracked/            generated reports (git-ignored)
 ROADMAP.md             what's next (mostly: live connectors)
@@ -48,6 +58,7 @@ CHANGELOG.md           what's been done
 
 ## Status
 
-v2.1 — 22 skills across the four pillars, running against mock data. Live connectors
-(Trello/Jira, cloud billing, Google Calendar, vuln scanner, support tool, HRIS)
-are the remaining work — they need the real systems. See `ROADMAP.md`.
+v2.2 — 22 skills across the four pillars, reading named sources through a config.
+The example config runs everything on the mock department. Pointing a source at a
+real system (Trello/Jira, cloud billing, Google Calendar, vuln scanner, support
+tool, HRIS) is one local config entry per source. See `ROADMAP.md`.

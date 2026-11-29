@@ -6,13 +6,13 @@ description: >
   2-3 specific talking points from this period's squad data, a coaching framework for their active
   growth area, and (with --feedback) a growth-feedback draft in SBI form. Reads the lead profiles
   and squad metrics directly. Activate on "1:1 kit", "/one-on-one-kit", "prep my 1:1 with <lead>",
-  "coaching agenda", "growth feedback for <lead>", "1-1 prep". Produces a report in .untracked/.
+  "coaching agenda", "growth feedback for <lead>", "1-1 prep". Produces a report in the configured output_dir.
 ---
 
 # one-on-one-kit
 
 Everything Marc needs for a lead's next 1:1, on one page, grounded in what actually
-happened this fortnight. Saved to `.untracked/1-1-<lead>-<date>.md`.
+happened this fortnight. Saved to `<output_dir>/1-1-<lead>-<date>.md`.
 
 ## Does / does not
 
@@ -20,7 +20,7 @@ happened this fortnight. Saved to `.untracked/1-1-<lead>-<date>.md`.
 initiative stakes; produce an agenda, a coaching framework, and optionally a
 feedback draft.
 
-**Does not:** invent history not in the fixtures, write the lead's performance
+**Does not:** invent history not in the sources, write the lead's performance
 review (that is a separate future skill), or send anything.
 
 ## Definition of done
@@ -29,21 +29,21 @@ review (that is a separate future skill), or send anything.
 - [ ] 1:1 agenda from `templates/one-on-one-agenda.md`, with 2-3 talking points each tied to a specific metric / incident / initiative from this period.
 - [ ] Coaching framework from `templates/coaching-framework.md` for the active growth area, including Marc's part and a 2-week experiment.
 - [ ] With `--feedback`: an SBI (Situation-Behaviour-Impact) draft for one piece of growth feedback.
-- [ ] Report written to `.untracked/1-1-<lead>-<date>.md` (one file per lead if `all`).
+- [ ] Report written to `<output_dir>/1-1-<lead>-<date>.md` (one file per lead if `all`).
 
 ## Data it reads
 
-- `mock-data/leads/<lead-id>.md` — the profile (frontmatter + body)
-- `mock-data/org.json` — which squad the lead runs
-- `mock-data/metrics/*.json` — that squad's slice, current + trend
-- `mock-data/incidents/*` — any incident owned by that squad
-- `mock-data/initiatives/*.json` — any milestone owned by that squad
+- `leads.profiles` — the profile (frontmatter + body)
+- `org` — which squad the lead runs
+- `metrics.*` — that squad's slice, current + trend
+- `incidents.*` — any incident owned by that squad
+- `initiatives` — any milestone owned by that squad
 
 ## Phases
 
 ### 0 — Which lead
-Parse `$ARGUMENTS`. A lead id (e.g. `tomas-guerrero`) or a name → that lead.
-`all` → every lead, one report each. No argument → ask which, or list the four.
+Parse `$ARGUMENTS`. A lead id (e.g., in the mock data, `tomas-guerrero`) or a name → that lead.
+`all` → every lead, one report each. No argument → ask which, or list the leads.
 
 ### 1 — Profile forward
 Pull the frontmatter and body of the profile. State cadence and when the last 1:1
@@ -54,7 +54,7 @@ thread with its current status.
 From the squad's current-sprint metrics and any incidents / initiative milestones
 they own, pick the 2-3 things most worth a conversation. For each: the observation,
 the data point behind it, and — per the template — the *question to ask*, not the
-statement to make. Prefer specifics ("say/do dropped to 81% and WIP hit 17")
+statement to make. Prefer specifics (e.g., in the mock data, "say/do dropped to 81% and WIP hit 17")
 over themes ("focus").
 
 ### 3 — Agenda
@@ -73,7 +73,7 @@ One piece of growth feedback in SBI form: the specific Situation, the observable
 Behaviour, the Impact it had. Keep it to a paragraph Marc can say out loud.
 
 ### 6 — Write the report
-Save to `.untracked/1-1-<lead>-<date>.md`.
+Start with the `Config:` line, then save to `<output_dir>/1-1-<lead>-<date>.md`.
 
 ## House rules
 

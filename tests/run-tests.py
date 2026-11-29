@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Run Helm's mechanical tests and print pass/fail for each.
+
+    python tests/run-tests.py
+
+1. scripts/check-fixtures.py passes on mock-data/
+2. scripts/check-config.py passes on helm.config.example.toml
+3. Each test config in tests/configs/ gives the expected result: the negative
+   ones fail with the expected error code and message, the positive ones pass
+4. tests/test_equivalence.py: every skill reads the same files as before the
+   config change
+
+The skill-run tests (baseline vs after, `none`, `docs`, output_dir) need a model
+to run the skills; see tests/README.md. Exit code 0 only if everything passes.
+Standard library only.
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+PY = sys.executable
+
+# config file -> (extra args, expected exit code, text that must appear in the output)
+CONFIG_CASES = {
+    "bad-kind.toml": ([], 1, "ERROR [E1] source 'knowledge.ownership': unknown kind 'spreadsheet'"),
+    "missing-field.toml": ([], 1, "ERROR [E1] source 'knowledge.ownership': kind 'file' needs field 'path'"),
+    "bad-today.toml": ([], 1, "ERROR [E1] 'today' is not an ISO date"),
+    "missing-path.toml": ([], 1, "ERROR [E2] source 'knowledge.ownership': path mock-data/knowledge/no-such-file.json does not exist"),
+    "unknown-key.toml": ([], 1, "ERROR [E3] source 'payroll.salaries' is set in the config but not defined in docs/SOURCES.md"),
+    "missing-key.toml": ([], 1, "ERROR [E4] key 'career.retention-signals' (docs/SOURCES.md) is missing from the config"),
+    "outdir-not-ignored.toml": ([], 1, "ERROR [E6] output_dir reports/ is inside the repo but not git-ignored"),
+    "command-confirm.toml": (["--strict"], 1, "WARN  [W1] source 'hiring.pipeline': command contains a write word '--confirm'"),
+    "partial.toml": ([], 0, "0 error(s)"),
+    "docs-sample.toml": ([], 0, "0 error(s)"),
+    "outdir.toml": ([], 0, "0 error(s)"),
+}
+
+
+def run(args):
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    r = subprocess.run([PY, *args], cwd=REPO, capture_output=True, text=True, encoding="utf-8", env=env)
+    return r.returncode, r.stdout + r.stderr
+
+
+def main():
+    results = []
+
+    code, out = run(["scripts/check-fixtures.py"])
+    results.append(("check-fixtures.py on mock-data/", code == 0, out))
+
+    code, out = run(["scripts/check-config.py", "--quiet", "--config", "helm.config.example.toml", "--strict"])
+    results.append(("check-config.py on the example config (strict)", code == 0, out))
+
+    on_disk = sorted(p.name for p in (REPO / "tests" / "configs").glob("*.toml"))
+    for name in on_disk:
+        if name not in CONFIG_CASES:
+            results.append((f"tests/configs/{name}", False, "no expected result listed in run-tests.py"))
+            continue
+        extra, want_code, want_text = CONFIG_CASES[name]
+        code, out = run(["scripts/check-config.py", "--quiet", "--config", f"tests/configs/{name}", *extra])
+        errors = [l for l in out.splitlines() if l.startswith("ERROR")]
+        ok = code == want_code and want_text in out
+        if want_code == 1 and not extra:
+            ok = ok and len(errors) == 1  # the one planted fault, nothing else
+        results.append((f"tests/configs/{name} -> exit {want_code}", ok, out))
+    for name in sorted(set(CONFIG_CASES) - set(on_disk)):
+        results.append((f"tests/configs/{name}", False, "listed in run-tests.py but missing on disk"))
+
+    code, out = run(["tests/test_equivalence.py"])
+    results.append(("test_equivalence.py (all skills)", code == 0, out))
+
+    width = max(len(n) for n, _, _ in results)
+    for name, ok, out in results:
+        print(f"{'PASS' if ok else 'FAIL'}  {name}")
+        if not ok:
+            for line in out.strip().splitlines()[-12:]:
+                print(f"      {line}")
+    failed = sum(1 for _, ok, _ in results if not ok)
+    print()
+    print(f"{len(results) - failed}/{len(results)} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

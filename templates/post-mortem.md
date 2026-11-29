@@ -1,5 +1,7 @@
 # {INC-id} — {short title}
 
+Config: {config}
+
 - **Squad:** {squad}
 - **Severity:** {SEV-1 | SEV-2 | SEV-3}
 - **Date:** {YYYY-MM-DD}

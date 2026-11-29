@@ -1,5 +1,7 @@
 # Org change proposal — {change name} — {date}
 
+Config: {config}
+
 - **Change in one line:** {what moves, from where, to where}
 - **Teams affected:** {squads / leads / people}
 - **Decision needed by:** {date — tie to FY27 planning, a launch, or a renewal}

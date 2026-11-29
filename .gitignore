@@ -1,9 +1,15 @@
 # Generated reports — never committed
 .untracked/
 
+# A user's real data sources — never committed (see helm.config.example.toml)
+helm.config.local.toml
+
 # OS / editor
 .DS_Store
 Thumbs.db
 *.swp
 .idea/
 .vscode/
+
+# Python
+__pycache__/

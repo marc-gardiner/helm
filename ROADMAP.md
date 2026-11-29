@@ -2,26 +2,29 @@
 
 Forward-looking only. Completed work is in `CHANGELOG.md`.
 
-As of v2.1, 22 skills exist and run against mock data. What's left is the
-connectors (the one genuinely expensive part), a few extensions, and the product
-decision.
+As of v2.2, 22 skills exist and read named sources through a config; the example
+config points them all at the mock data. What's left is wiring real sources, a few
+extensions, and the product decision.
 
-## Live connectors (replace the mock fixtures)
+## Real sources (one local config entry per source)
 
-The one part of Helm that isn't cheap — each needs the real system and real
-credentials. Approach: build an adapter that emits the same shape as the fixture,
-then repoint the skill's "Data it reads". See `docs/ARCHITECTURE.md`.
+Skills no longer need changing to read real data. For each source below, write an
+entry in a git-ignored `helm.config.local.toml` (`file`, `docs`, a read-only
+`command`, or an `mcp` server) that can supply the fields `docs/SOURCES.md` lists
+for its key, then run `python scripts/check-config.py`. The expensive part is
+still access: each needs the real system and real credentials. See
+`docs/ARCHITECTURE.md`.
 
 - [ ] Trello / Jira — `flow-audit`, `capacity-plan` read real board state, WIP, cycle time
 - [ ] Cloud billing (AWS CUR / GCP billing export) — `finops-review`, `tech-debt`
-- [ ] Google Calendar — `ops-calendar` reads real events, writes renewal deadlines + prep blocks back
+- [ ] Google Calendar — `ops-calendar` reads real events (writing renewal deadlines and prep blocks back is a separate, write-capable feature; sources are read-only)
 - [ ] Vulnerability scanner + compliance tracker — `security-posture`
 - [ ] Support tool (Zendesk / Intercom) — `support-triage`
 - [ ] HRIS / comp data — `attrition-watch`, `growth-plan`, `hiring-kit`, `org-design` (team types, spans, reporting lines)
-- [ ] Service catalog / Backstage / IaC — `org-design` reads a real `architecture/service-map.json` (service ownership and dependency edges) instead of the fixture
+- [ ] Service catalog / Backstage / IaC — `architecture.service-map` (service ownership and dependency edges) for `org-design`
 - [ ] Gmail — stakeholder-comms context for `exec-brief`
 
-## Fixture data
+## Mock test data
 
 Open questions from the 2026-11 smoke test. `scripts/check-fixtures.py` passes; Kai's missing watch-list entry is its one remaining warning.
 

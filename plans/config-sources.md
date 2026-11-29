@@ -1,6 +1,6 @@
 # Plan: config-driven data sources
 
-Status: draft for review · Written 2026-11-29 · Branch to build on: `feat/config-sources`
+Status: implemented on `feat/config-sources` (v2.2.0) · Written 2026-11-29 · Branch to build on: `feat/config-sources`
 
 ## Intent
 

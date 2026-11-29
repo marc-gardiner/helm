@@ -1,5 +1,7 @@
 # OKR scorecard — {quarter} — as of {date}
 
+Config: {config}
+
 ## Scorecard
 
 | KR | Statement | Baseline → Current → Target | % to target | Owner conf. | Metric says | Status |

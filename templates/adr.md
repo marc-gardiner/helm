@@ -1,5 +1,7 @@
 # {ADR-id} — {title}
 
+Config: {config}
+
 - **Status:** proposed | accepted | superseded | deprecated
 - **Date:** {YYYY-MM-DD}
 - **Proposed by:** {name}
@@ -37,5 +39,5 @@ or metric that prompted it.}
 ## Shift-left gate
 
 {If this decision changes how a squad builds or releases, what quality gate does it
-add or require? e.g. "checkout-ui must have contract tests against payment-intents
-before the milestone is 'done'."}
+add or require? e.g., in the mock data, "checkout-ui must have contract tests against
+payment-intents before the milestone is 'done'."}

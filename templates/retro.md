@@ -1,5 +1,7 @@
 # Retro — {scope} — {date}
 
+Config: {config}
+
 Scope: {sprint / initiative / milestone / quarter}. Facilitator: {name}.
 Data window: {dates / sprints}.
 

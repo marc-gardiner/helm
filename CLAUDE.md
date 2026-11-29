@@ -36,12 +36,35 @@ for.
 
 ## Data
 
-The department Helm operates on is a set of fixtures in **`mock-data/`**. Read them
-directly — do not ask the user to paste data that is already there.
-`mock-data/README.md` is the data dictionary and explains the through-line that
-connects the files. Every skill names the fixtures it consumes. When real
-connectors (Trello/Jira, Google Calendar, cloud billing) are added, this section
-will point at them instead.
+Skills name the data they read as **source keys** (`knowledge.ownership`), not
+paths. A config file says where each key lives; `docs/SOURCES.md` lists every key
+and the fields skills rely on. Read the data directly — do not ask the user to
+paste data the config already points at.
+
+**Resolution rule — follow it at the start of every skill run:**
+
+1. Pick the config: `HELM_CONFIG=<path>` if set; else `helm.config.local.toml` if
+   it exists (a user's real sources, git-ignored); else `helm.config.example.toml`
+   (every source → the fictional department in `mock-data/`, which is test data).
+2. Read the config, then every file in its `context` list.
+3. Resolve each key in the skill's "Data it reads" through `[sources]`. A group
+   (`finops.*`) means every key with that prefix. `file`/`glob`: read the files.
+   `docs`: read them and pull out the fields `docs/SOURCES.md` lists, using
+   `notes`. `command`: run it (read-only). `mcp`: read operations only.
+4. `kind = "none"`, or a key missing from the config: write "no data for <key>"
+   in the report and skip what depends on it. Never fill the gap from memory or
+   from `mock-data/`.
+5. "Today" is the config's `today`, or the real date if it has none.
+6. Write reports to the config's `output_dir` (written `<output_dir>/...` in the
+   skills), not a hard-coded folder.
+7. Start every report with which config was used: `Config: example`, `Config:
+   local`, or the path when `HELM_CONFIG` is set.
+
+Sources are read-only, whatever the kind: no config entry makes a skill change a
+real system. Paths in `private` may be read but never sent to an external tool.
+`mock-data/README.md` is the data dictionary for the test department and explains
+the through-line that connects its files. Check a config with
+`python scripts/check-config.py`.
 
 ## Skills
 
@@ -79,8 +102,9 @@ reads the structural layer under `capacity-plan`, `knowledge-map`, and
 
 ## Output
 
-All skill reports are written to `.untracked/` (Markdown by default, HTML on
-request). Never commit `.untracked/`.
+All skill reports are written to the config's `output_dir` (`.untracked/` in the
+example config; Markdown by default, HTML on request). Never commit reports, a
+local config, or anything it points at.
 
 ## Conventions
 

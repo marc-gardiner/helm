@@ -89,7 +89,6 @@ class TestHB006(unittest.TestCase):
 
 
 class TestHB007(unittest.TestCase):
-    @bughunt
     def test_utf8_bom_config_passes(self):  # HB-007: a valid config saved with a UTF-8 BOM is rejected as "does not parse"
         with tempfile.TemporaryDirectory() as t:
             p = Path(t) / "c.toml"

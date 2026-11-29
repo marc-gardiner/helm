@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- `check-config.py` accepts a config saved with a UTF-8 byte-order mark (Windows Notepad, PowerShell `Out-File`) instead of a false `E1 does not parse`. (HB-007)
 - `check-config.py` reports `E1 config can't be read` instead of crashing when `--config` / `HELM_CONFIG` names a folder or a file it can't open. (HB-008)
 - `check-config.py` reports `E1 unknown kind` instead of crashing when a source's `kind` is a list or table. (HB-005)
 - `check-config.py` E7 now also fails when `helm.config.local.toml` is git-ignored but already tracked by git (the ignore rule alone doesn't stop it being committed). (HB-001)

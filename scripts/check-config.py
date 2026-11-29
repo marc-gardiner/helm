@@ -258,8 +258,10 @@ class Checker:
 
     def load(self):
         try:
-            with open(self.config_path, "rb") as f:
-                self.config = tomllib.load(f)
+            raw = Path(self.config_path).read_bytes()
+            # utf-8-sig drops a leading byte-order mark (Windows Notepad and
+            # PowerShell's Out-File write one) and is plain UTF-8 otherwise.
+            self.config = tomllib.loads(raw.decode("utf-8-sig"))
         except FileNotFoundError:
             self.error("E1", f"config not found: {self.config_path}")
             return False

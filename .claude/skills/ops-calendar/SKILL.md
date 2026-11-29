@@ -75,7 +75,7 @@ deadline, planning kickoff — whichever are in range), a checklist from the
 exec-brief --audience board").
 
 ### 5 — Write the report
-Start with the `Config:` line. Save to `<output_dir>/ops-calendar-<date>.md`. End with the single most
+Put the `Config:` line under the title. Save to `<output_dir>/ops-calendar-<date>.md`. End with the single most
 time-sensitive decision and its deadline.
 
 ## House rules

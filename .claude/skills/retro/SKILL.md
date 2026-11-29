@@ -79,7 +79,7 @@ List what should leave the retro: a new risk for `risk-scan`, a coaching thread 
 `one-on-one-kit`, an OKR confidence change for `okr-review`.
 
 ### 7 — Write the report
-Start with the `Config:` line, then the report. Save to `<output_dir>/retro-<scope>-<date>.md`. End with the single most important
+Put the `Config:` line under the title, then the report. Save to `<output_dir>/retro-<scope>-<date>.md`. End with the single most important
 learning and the one action that matters most.
 
 ## House rules

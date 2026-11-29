@@ -56,7 +56,7 @@ Rubrics, onboarding plans, pipeline health, and the headcount plan. Output to
    needs no further input). `rubric` without a req id → ask which req, listing
    the open ones from `hiring.pipeline`.
 1. **Do the mode** per the checklist above.
-2. **Write** — start with the `Config:` line, then save to the mode's path. End with the single most urgent hiring action.
+2. **Write** — put the `Config:` line under the title, then save to the mode's path. End with the single most urgent hiring action.
 
 ## House rules
 

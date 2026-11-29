@@ -15,7 +15,8 @@ python tests/run-tests.py
 | `scripts/check-fixtures.py` | The mock data's summary totals match its detail rows |
 | `scripts/check-config.py --strict` on the example config | Every key is set, every path exists, no skill or template names a `mock-data/` path, reports land somewhere git ignores |
 | Each file in `configs/` | The negative configs fail with the expected error, and only that error; the positive ones pass |
-| `test_equivalence.py` | Every skill reads exactly the files it read before the change (commit `49b3387`), resolved through the example config. The one deliberate widening is listed in the script |
+| `--skills tests/skills-bad` | Four broken skill files — an unknown key, no "Data it reads", an empty group in a `*` bullet, a Windows-style mock path — are each caught once (E3 x3, E5) |
+| `test_equivalence.py` | Every skill reads exactly the files it read before the change (commit `49b3387`), resolved through the example config, and no old single-file read has silently become a whole multi-file key. The deliberate widenings (`security-posture`, `operating-rhythm`) are listed in the script |
 
 ## Test configs (`configs/`)
 
@@ -36,7 +37,8 @@ Each is `helm.config.example.toml` with one change.
 | `outdir.toml` | `output_dir = "~/.helm-test-output/"` | passes; used by the output skill run |
 
 E7 (local config not git-ignored) is a property of `.gitignore`, not of a config,
-so no config file tests it.
+so no config file tests it. The full list of codes is in `scripts/check-config.py`'s
+docstring.
 
 ## Skill-run tests — need a model
 

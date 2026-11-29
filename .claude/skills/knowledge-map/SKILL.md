@@ -47,7 +47,7 @@ list and a transfer plan.
 2. **Rank** — hard bus-factor-1 on a critical system first; then effective-1; then "one departure away".
 3. **Transfer plan** — per top risk: the candidate (from `career.engineers`), the vehicle (a real change or an initiative from the roadmap — in the mock data, the CI overhaul is the vehicle for spreading pipeline ownership), and a rough duration.
 4. **Root-cause tie-in** — note which gaps are the same story as a delegation coaching thread or a retention risk. Fixing one fixes several.
-5. **Write** — start with the `Config:` line, then save the report. End with the single highest-risk system and the first concrete transfer step.
+5. **Write** — put the `Config:` line under the title, then save the report. End with the single highest-risk system and the first concrete transfer step.
 
 ## House rules
 

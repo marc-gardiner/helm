@@ -57,8 +57,8 @@ paste data the config already points at.
 5. "Today" is the config's `today`, or the real date if it has none.
 6. Write reports to the config's `output_dir` (written `<output_dir>/...` in the
    skills), not a hard-coded folder.
-7. Start every report with which config was used: `Config: example`, `Config:
-   local`, or the path when `HELM_CONFIG` is set.
+7. Put which config was used directly under the report's title: `Config: example`,
+   `Config: local`, or the path when `HELM_CONFIG` is set.
 
 Sources are read-only, whatever the kind: no config entry makes a skill change a
 real system. Paths in `private` may be read but never sent to an external tool.

@@ -50,7 +50,7 @@ score is a prompt to act.
 3. **Rank** — flight-risk level × impact. Not raw risk alone; a low-risk person on a critical single-threaded system may still need action.
 4. **Recommend** — per person: comp review, promotion case, scope change, formal role, knowledge transfer — with a by-when tied to the next calibration or review cycle.
 5. **Org picture** — tenure distribution, attrition YTD, the structural note (e.g., in the mock data, "no E5s, thin over-5-year band").
-6. **Write** — start with the `Config:` line, then save the report. End with the single person to talk to this week and why the window is closing.
+6. **Write** — put the `Config:` line under the title, then save the report. End with the single person to talk to this week and why the window is closing.
 
 ## House rules
 

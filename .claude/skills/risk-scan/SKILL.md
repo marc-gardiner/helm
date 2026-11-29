@@ -95,7 +95,7 @@ Fill `templates/risk-register.md`. Sort by exposure. Detail the top risks. Write
 "changes since last scan" and "this week".
 
 ### 5 — Write the report
-Start with the `Config:` line, then the report. Save to `<output_dir>/risk-scan-<scope>-<date>.md`. End with the single highest-
+Put the `Config:` line under the title, then the report. Save to `<output_dir>/risk-scan-<scope>-<date>.md`. End with the single highest-
 exposure risk and the decision it needs, with its date.
 
 ## House rules

@@ -77,7 +77,7 @@ Be concrete: not "improve Platform throughput" but (an example from the mock dat
 launch date, costs ~1 sprint of platform-tooling backlog."
 
 ### 5 — Write the report
-Start with the `Config:` line, then the report. Save to `<output_dir>/flow-audit-<date>.md`. End with a 3-line summary: the single
+Put the `Config:` line under the title, then the report. Save to `<output_dir>/flow-audit-<date>.md`. End with a 3-line summary: the single
 biggest flow problem, the initiative most at risk, and the one intervention to do
 this week.
 

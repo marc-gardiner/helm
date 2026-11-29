@@ -47,6 +47,34 @@ ALLOWED_WIDENING = {
     },  # was INC-247.md only; now `incidents.postmortems`
 }
 
+# The same deliberate change seen at the key level. A file-set comparison can't
+# see a widening when the mock glob happens to hold one file (initiatives/ has
+# only unified-checkout.json), so this also fails when an old single-file read
+# now maps to a multi-file (glob) key that the old text didn't already cover.
+ALLOWED_KEY_WIDENING = {
+    "security-posture": {"incidents.postmortems", "initiatives"},
+    "operating-rhythm": {"initiatives"},
+}
+
+
+def key_widenings(paths, config):
+    """Glob keys that an old single-file path now pulls in whole."""
+    single, globbed = [], set()
+    for p in paths:
+        p = p.replace("<lead-id>", "*")
+        if any(ch in p for ch in "*?[") or p.endswith("/"):
+            globbed |= expand_before([p])
+        else:
+            single.append((REPO / p).resolve())
+    out = set()
+    for k, src in config["sources"].items():
+        if not isinstance(src, dict) or src.get("kind") != "glob":
+            continue
+        files = set(cc.resolve_files(src))
+        if any(f in files for f in single) and not files <= globbed:
+            out.add(k)
+    return out
+
 TOKEN = re.compile(r"`([^`]+)`")
 
 
@@ -141,14 +169,25 @@ def main(argv=None):
         dropped = before - after
         widened = after - before - allowed
         unused = allowed - (after - before)
-        ok = not (dropped or widened or unused)
-        note = "ok" + (" (allowed widening)" if allowed and ok else "")
+        refs, _ = cc.skill_refs(new)
+        after_keys = {k for r in refs for k in cc.expand_ref(r, keys)}
+        old_paths = before_paths(old) + BEFORE_EXTRA.get(skill, [])
+        kw = key_widenings(old_paths, config) & after_keys
+        allowed_kw = ALLOWED_KEY_WIDENING.get(skill, set())
+        key_widened = kw - allowed_kw
+        key_unused = allowed_kw - kw
+        ok = not (dropped or widened or unused or key_widened or key_unused)
+        note = "ok" + (" (allowed widening)" if (allowed or allowed_kw) and ok else "")
         print(f"{skill:<22} {len(before):>6} {len(after):>6}  {note if ok else 'FAIL'}")
         if not ok:
             failures += 1
             for label, s in (("dropped", dropped), ("widened", widened), ("allowance not used", unused)):
                 for p in rel(s):
                     print(f"    {label}: {p}")
+            for k in sorted(key_widened):
+                print(f"    widened to whole key (old text named one file): {k}")
+            for k in sorted(key_unused):
+                print(f"    key allowance not used: {k}")
         elif args.verbose:
             for p in rel(after):
                 print(f"    {p}")

@@ -48,7 +48,7 @@ to the leads.
 3. **Overlaps** — adjacent purpose + shared attendees (e.g., in the mock data, incident review and department retro, both fortnightly).
 4. **Status-for-status** — e.g., in the mock data, the sprint review (60 min × ~32 people): mostly broadcast, a written update recovers most of it.
 5. **Propose** — the new rhythm: what's cut, merged, added (e.g., a weekly 15-min cross-squad delivery check), converted to async. Net hours change, for the department and for Marc.
-6. **Write** — start with the `Config:` line, then save. End with the single highest-value change (usually: add the missing decision-owning meeting, cut one status meeting to pay for it).
+6. **Write** — put the `Config:` line under the title, then save. End with the single highest-value change (usually: add the missing decision-owning meeting, cut one status meeting to pay for it).
 
 ## House rules
 

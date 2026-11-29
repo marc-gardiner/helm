@@ -227,14 +227,14 @@ a single path; review the rest by hand.
 
 ## Definition of done
 
-- [ ] No `mock-data/` left in any `SKILL.md` or template (check 5)
-- [ ] `check-config.py` and `check-fixtures.py` pass on the example config
-- [ ] Equivalence test passes for all 22 skills
-- [ ] Every negative config fails with the expected message
-- [ ] Baseline key numbers match after the change
-- [ ] `none`, `docs` and `output_dir` tests behave as described
-- [ ] `helm.config.local.toml` is git-ignored; `git status` is clean after every test run
-- [ ] Docs updated; `CHANGELOG.md` entry; Roadmap "Live connectors" reworded as "write a local config entry per source"
+- [x] No `mock-data/` left in any `SKILL.md` or template (check 5)
+- [x] `check-config.py` and `check-fixtures.py` pass on the example config
+- [x] Equivalence test passes for all 22 skills
+- [x] Every negative config fails with the expected message
+- [ ] Baseline key numbers match after the change — **not fully met**: 3 firm judgement items differed (see `tests/RESULTS.md`); none traces to the config change
+- [x] `none`, `docs` and `output_dir` tests behave as described
+- [x] `helm.config.local.toml` is git-ignored; `git status` is clean after every test run
+- [x] Docs updated; `CHANGELOG.md` entry; Roadmap "Live connectors" reworded as "write a local config entry per source"
 
 ## Open questions for Marc
 

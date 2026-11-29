@@ -1,7 +1,9 @@
 # Support triage — most impactful fixes — {date}
 
+Config: {config}
+
 Window: {start}–{end}. Backlog: {N} open tickets across {M} clusters.
-Sources: `support.tickets` (+ incidents, initiatives, quality signals). Config: {config}.
+Sources: `support.tickets` (+ incidents, initiatives, quality signals).
 
 ## Ranked clusters
 

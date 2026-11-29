@@ -89,7 +89,7 @@ worth.
 - **Not now:** low score / long tail — say so explicitly.
 
 ### 4 — Write the report
-Fill `templates/support-triage.md` (start with its `Config:` line). Save to
+Fill `templates/support-triage.md` (keep its `Config:` line under the title). Save to
 `<output_dir>/support-triage-<date>.md`. End with the single fix to start this
 sprint and the one strategic initiative the backlog most justifies.
 

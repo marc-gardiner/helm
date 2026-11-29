@@ -91,7 +91,7 @@ term with its business effect. (In the mock data: "auth-service-v2 is 70% done"
 without the jargon, it belongs in the appendix.
 
 ### 5 — Write the report
-Start the report with the `Config:` line. Save to `<output_dir>/exec-brief-<audience>-<date>.md`. If Marc asked for HTML, also
+Put the `Config:` line under the title. Save to `<output_dir>/exec-brief-<audience>-<date>.md`. If Marc asked for HTML, also
 write `<output_dir>/exec-brief-<audience>-<date>.html`.
 
 ## House rules

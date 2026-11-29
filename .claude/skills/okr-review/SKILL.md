@@ -61,7 +61,7 @@ target. `planning.roadmap-candidates` covers the `planning_horizon` in
 horizon, treat the must-dos as what this quarter has to *set up* (e.g., in the mock data, reach
 Unified Checkout GA, keep SOC 2 clean), and say so at the top of the draft. Add a one-level cascade suggestion: for each objective, the squad-level KR
 that rolls up to it. Then stop — the review phases below are for `review` mode.
-Start with the `Config:` line, then save to `<output_dir>/okr-draft-<quarter>-<date>.md`.
+Put the `Config:` line under the title, then save to `<output_dir>/okr-draft-<quarter>-<date>.md`.
 
 ### 1 — Score each KR
 For each KR: baseline, current, target. Compute % to target:
@@ -102,7 +102,7 @@ starting point but do your own read.
 it depends on. Plain language — this feeds `exec-brief --audience board`.
 
 ### 6 — Write the report
-Start with the `Config:` line, then save to `<output_dir>/okr-review-<quarter>-<date>.md`. End with the one KR most
+Put the `Config:` line under the title, then save to `<output_dir>/okr-review-<quarter>-<date>.md`. End with the one KR most
 likely to be a surprise at quarter end and what would change that.
 
 ## House rules

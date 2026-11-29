@@ -60,7 +60,7 @@ gives Marc the numbers and the decision to take into the room.
    The "hire" option must use realistic ramp and start dates from the pipeline.
 5. **Recommend** — the specific committed plan, the cuts, the headcount ask, and
    the single decision Product/VP must make at kickoff.
-6. **Write** — start with the `Config:` line, then the report. End with that one decision and its date.
+6. **Write** — put the `Config:` line under the title, then the report. End with that one decision and its date.
 
 ## House rules
 

@@ -73,7 +73,7 @@ One piece of growth feedback in SBI form: the specific Situation, the observable
 Behaviour, the Impact it had. Keep it to a paragraph Marc can say out loud.
 
 ### 6 — Write the report
-Start with the `Config:` line, then save to `<output_dir>/1-1-<lead>-<date>.md`.
+Put the `Config:` line under the title, then save to `<output_dir>/1-1-<lead>-<date>.md`.
 
 ## House rules
 

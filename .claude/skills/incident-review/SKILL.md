@@ -85,7 +85,7 @@ post-mortem is absent or deficient, the chase item is to write (or rewrite) it
 using `templates/post-mortem.md`.
 
 ### 5 — Write the report
-Start with the `Config:` line. Save to `<output_dir>/incident-review-<date>.md`. End with the single most important
+Put the `Config:` line under the title. Save to `<output_dir>/incident-review-<date>.md`. End with the single most important
 follow-up and why.
 
 ## House rules

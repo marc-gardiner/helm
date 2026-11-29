@@ -68,7 +68,7 @@ Parse `$ARGUMENTS`: `review` (default), `draft <slug>`, or `gate <initiative>`.
   posture, so Marc can pre-empt it at planning.
 
 ### 2 — Write the output
-Start with the `Config:` line, then save to the path for the mode (above). End every mode with the single most
+Put the `Config:` line under the title, then save to the path for the mode (above). End every mode with the single most
 time-sensitive item.
 
 ## House rules

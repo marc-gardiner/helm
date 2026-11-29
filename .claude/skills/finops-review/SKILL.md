@@ -81,7 +81,7 @@ One paragraph, plain language, for the board pack: the cost-vs-growth story plus
 the single biggest lever. No service names.
 
 ### 6 — Write the report
-Start with the `Config:` line, then save to `<output_dir>/finops-review-<date>.md`. End with the most time-sensitive
+Put the `Config:` line under the title, then save to `<output_dir>/finops-review-<date>.md`. End with the most time-sensitive
 decision and its deadline.
 
 ## House rules

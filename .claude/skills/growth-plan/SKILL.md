@@ -97,7 +97,7 @@ calibration, remove a blocker, model the behaviour. A plan that is all on the le
 usually fails.
 
 ### 7 — Write the report
-Start with the `Config:` line, then fill `templates/growth-plan.md` and save to `<output_dir>/growth-plan-<person>-<date>.md`. End with the readiness call and
+Put the `Config:` line under the title, then fill `templates/growth-plan.md` and save to `<output_dir>/growth-plan-<person>-<date>.md`. End with the readiness call and
 the single most important thing to happen this quarter.
 
 ## House rules

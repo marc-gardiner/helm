@@ -100,7 +100,7 @@ change would overload a lead still ramping (in the mock data, Tomás), say that 
 - **draft:** the recommendation with sequencing and a transition table.
 
 ### 5 — Write
-Start with the `Config:` line, then save to the path for the mode. End every run with the single most time-sensitive
+Put the `Config:` line under the title, then save to the path for the mode. End every run with the single most time-sensitive
 decision and its deadline.
 
 ## House rules

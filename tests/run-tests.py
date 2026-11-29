@@ -69,6 +69,18 @@ def main():
     for name in sorted(set(CONFIG_CASES) - set(on_disk)):
         results.append((f"tests/configs/{name}", False, "listed in run-tests.py but missing on disk"))
 
+    # Broken skill files: each must be caught once, and nothing else reported.
+    code, out = run(["scripts/check-config.py", "--quiet", "--skills", "tests/skills-bad"])
+    errors = [l for l in out.splitlines() if l.startswith("ERROR")]
+    want = [
+        "ERROR [E3] skill 'bad-key': source key 'knowledge.owners' is not defined",
+        "ERROR [E3] skill 'no-keys': names no source keys",
+        "ERROR [E3] skill 'star-bullet': source key 'okrs.*' is not defined",
+        "ERROR [E5] tests/skills-bad/mock-path/SKILL.md:14 still names a mock-data/ path",
+    ]
+    ok = code == 1 and len(errors) == len(want) and all(w in out for w in want)
+    results.append(("tests/skills-bad/ -> 4 expected skill errors (E3 x3, E5)", ok, out))
+
     code, out = run(["tests/test_equivalence.py"])
     results.append(("test_equivalence.py (all skills)", code == 0, out))
 

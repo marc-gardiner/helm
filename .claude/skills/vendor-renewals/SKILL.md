@@ -51,7 +51,7 @@ Marc takes into the renewal.
 4. **Build vs buy** — where an ADR is open (e.g., in the mock data, FeatureGate's experimentation module vs building experiment-wrapper; ephemeral runners vs GitFlow CI), state how the renewal decision and the ADR interact.
 5. **Leverage** — per renewal: what gives Marc negotiating power (multi-year, declining spend elsewhere, alternatives, end-of-quarter timing).
 6. **Recommend** — renew / right-size / consolidate / drop, with the deadline and the annual dollar effect. Total it.
-7. **Write** — start with the `Config:` line, then save the report. End with the most urgent decision (nearest notice deadline).
+7. **Write** — put the `Config:` line under the title, then save the report. End with the most urgent decision (nearest notice deadline).
 
 ## House rules
 

@@ -53,7 +53,7 @@ Marc what to fund, fix, and escalate.
 4. **Capacity** — pen test currency and security-review speed against its SLA (in the mock data, pen test overdue and unbudgeted; security review running 12 days against a 5-day SLA with no dedicated engineer).
 5. **Rank & budget** — risks by likelihood × business impact, revenue-gating weighted up. Flag which need a line in the FY27 budget (pen test, security engineer, tooling).
 6. **Audience cut** — for `board`, collapse to: compliance status, ARR at risk, the 3 decisions, one line on the vuln backlog. No repo names.
-7. **Write** — start with the `Config:` line, then save. End with the item whose deadline is nearest (in the mock data, the SOC 2 remediation, 2026-10-01).
+7. **Write** — put the `Config:` line under the title, then save. End with the item whose deadline is nearest (in the mock data, the SOC 2 remediation, 2026-10-01).
 
 ## House rules
 

@@ -19,9 +19,24 @@ Usage:
     python scripts/check-config.py --config FILE    # check another config
     python scripts/check-config.py --strict         # warnings also fail the run
     python scripts/check-config.py --quiet          # skip the skill table
+    python scripts/check-config.py --skills DIR     # check other skill files (tests)
 
 Exit code: 0 if there are no errors (and, with --strict, no warnings), 1
-otherwise. Every message carries a code (E1..E7, W1..W4) so tests can match it.
+otherwise. Every message carries a code so tests can match it:
+
+    E1  config doesn't parse; unknown field or kind; missing required field; bad `today`
+    E2  a file/glob/docs path or a context file doesn't exist or matches nothing
+    E3  a skill names a key not in docs/SOURCES.md, or its "Data it reads" names
+        no keys at all (or is missing); a config key not in docs/SOURCES.md
+    E4  a docs/SOURCES.md key is missing from the config
+    E5  a skill or template still names a mock-data path
+    E6  output_dir is inside the repo but not git-ignored
+    E7  helm.config.local.toml is not git-ignored
+    W1  a command source contains a write word (create, update, delete, ...)
+    W2  a private path is inside the repo
+    W3  every source a skill reads is none or missing, so it can't run
+    W4  a docs/command/mcp source has no `notes`
+    W5  git isn't available to confirm output_dir is ignored
 
 Standard library only (needs Python 3.11+ for tomllib).
 """
@@ -78,8 +93,8 @@ def load_source_keys(path=SOURCES_DOC):
     return keys
 
 
-def skill_files():
-    return sorted(SKILLS_DIR.glob("*/SKILL.md"))
+def skill_files(skills_dir=None):
+    return sorted(Path(skills_dir or SKILLS_DIR).glob("*/SKILL.md"))
 
 
 def data_section(text):
@@ -90,7 +105,7 @@ def data_section(text):
         if line.startswith("## "):
             if inside:
                 break
-            inside = line.strip().lower() == "## data it reads"
+            inside = line.strip().lower().startswith("## data it reads")
             continue
         if inside:
             out.append(line)
@@ -108,7 +123,7 @@ def skill_refs(text):
     refs, unparsed = [], []
     for line in data_section(text):
         s = line.strip()
-        if not s.startswith("- "):
+        if not s.startswith(("- ", "* ")):
             continue
         head = s.split(" — ", 1)[0] if " — " in s else s
         found = [t for t in BACKTICK.findall(head)]
@@ -233,6 +248,8 @@ class Checker:
                 pass
             else:
                 try:
+                    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(t)):
+                        raise ValueError
                     dt.date.fromisoformat(str(t))
                 except ValueError:
                     self.error("E1", f"'today' is not an ISO date (YYYY-MM-DD): {t!r}")
@@ -313,10 +330,13 @@ class Checker:
             states = {}
             for k in uniq:
                 src = sources.get(k)
-                states[k] = "missing" if src is None else ("none" if src.get("kind") == "none" else "resolved")
-            if not uniq:
-                self.warn("W3", f"skill '{skill}': names no source keys in 'Data it reads'")
-            elif all(s != "resolved" for s in states.values()):
+                if not isinstance(src, dict):
+                    states[k] = "missing"
+                else:
+                    states[k] = "none" if src.get("kind") == "none" else "resolved"
+            if not refs:
+                self.error("E3", f"skill '{skill}': names no source keys (no '## Data it reads' section, or no bullets with keys)")
+            elif uniq and all(s != "resolved" for s in states.values()):
                 self.warn("W3", f"skill '{skill}': every source it reads is none or missing - it can't run")
             self.table.append((skill, uniq, states))
 
@@ -325,7 +345,7 @@ class Checker:
         files = skill_files() + sorted(TEMPLATES_DIR.glob("*.md"))
         for f in files:
             for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
-                if "mock-data/" in line:
+                if re.search(r"mock-data[/\\]", line):
                     self.error("E5", f"{f.relative_to(REPO).as_posix()}:{n} still names a mock-data/ path "
                                      f"- use a source key")
 
@@ -339,7 +359,7 @@ class Checker:
             probe = path / "helm-report-probe.md"
             ignored = git_ignored(probe)
             if ignored is None:
-                self.warn("W2", f"output_dir {out} is inside the repo and git is not available to confirm it is ignored")
+                self.warn("W5", f"output_dir {out} is inside the repo and git is not available to confirm it is ignored")
             elif not ignored:
                 self.error("E6", f"output_dir {out} is inside the repo but not git-ignored "
                                  f"- reports would be committed")
@@ -374,8 +394,12 @@ def main(argv=None):
     ap.add_argument("--config", help="config file to check (default: see module docstring)")
     ap.add_argument("--strict", action="store_true", help="treat warnings as failures")
     ap.add_argument("--quiet", action="store_true", help="don't print the skill table")
+    ap.add_argument("--skills", help="folder of <skill>/SKILL.md to check instead of .claude/skills (for tests)")
     args = ap.parse_args(argv)
 
+    global SKILLS_DIR
+    if args.skills:
+        SKILLS_DIR = Path(args.skills).resolve()
     path, label = choose_config(args.config)
     try:
         shown = path.resolve().relative_to(REPO).as_posix()

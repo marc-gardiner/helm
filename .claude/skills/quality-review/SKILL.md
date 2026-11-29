@@ -81,7 +81,7 @@ gate — arrests the CFR climb — costs a hire and ~5% slower merges" not "impr
 Ledger quality".
 
 ### 6 — Write the report
-Start with the `Config:` line. Save to `<output_dir>/quality-review-<date>.md`. End with the single biggest quality
+Put the `Config:` line under the title. Save to `<output_dir>/quality-review-<date>.md`. End with the single biggest quality
 leak and the one fix to start this week.
 
 ## House rules

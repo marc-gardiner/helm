@@ -150,7 +150,6 @@ class TestHB009(unittest.TestCase):
 
 
 class TestHB010(unittest.TestCase):
-    @bughunt
     def test_file_and_docs_paths_with_brackets_exist(self):  # HB-010: a real path containing "[" is treated as a glob and fails E2
         with tempfile.TemporaryDirectory() as t:
             d = Path(t) / "Org data [2026]"

@@ -142,6 +142,7 @@ Line numbers are for `scripts/check-config.py` at commit `8954131`.
 - **Kind:** functional (false fail on valid input) — Windows-specific.
 - **Fix:** in `resolve_files`, check the literal path first: if `target.is_file()` return it; if it is a folder and the kind is `docs`, walk it. Only if the literal path doesn't exist and it contains `*?[`, treat it as a pattern. In `check_sources`, only raise the "takes one path, not a pattern" E1 when the literal path does not exist. Leave `glob` kind as pure pattern matching (a `glob` user who needs a literal `[` can write `[[]`). Why it works: a path that names a real file or folder is never second-guessed as a pattern.
 - **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Status:** fixed. Ruling: for `file` and `docs`, a path that exists (file, or folder for `docs`) wins over pattern reading; `glob` with a pattern stays a pure pattern (the hint and the fix text agree). The "takes one path, not a pattern" E1 now fires only when the literal file doesn't exist.
 - **Greps run:** `bracket`, `pattern`, `resolve_files`, `glob` over the known sources and both logs. The `glob` hits are the kind's description and `73eea76`'s glob-key widening check (a different thing). No known bug.
 
 ### HB-011 · E5 crashes with `ValueError` when `--skills` points at a folder outside the repo

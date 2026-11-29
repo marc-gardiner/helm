@@ -172,19 +172,30 @@ def resolve_path(p, base=REPO):
     return path if path.is_absolute() else (base / path)
 
 
+def _has_pattern(path):
+    return any(ch in str(path) for ch in "*?[")
+
+
 def resolve_files(source, base=REPO):
-    """The files a file/glob/docs source points at (empty list if none match)."""
+    """The files a file/glob/docs source points at (empty list if none match).
+
+    A path that really exists as a file (or, for docs, a folder) wins over pattern
+    reading, so a folder called 'Q3 [draft]' is a folder, not a character class. A
+    'glob' source with a pattern is always read as a pattern.
+    """
     kind = source.get("kind")
     if kind not in ("file", "glob", "docs") or "path" not in source:
         return []
     target = resolve_path(source["path"], base)
-    if any(ch in str(source["path"]) for ch in "*?["):
+    pattern = _has_pattern(source["path"])
+    if kind != "glob" or not pattern:
+        if target.is_file():
+            return [target.resolve()]
+        if target.is_dir() and kind == "docs":
+            return sorted(p.resolve() for p in target.rglob("*") if p.is_file())
+    if pattern:
         return sorted(Path(p).resolve() for p in globlib.glob(str(target), recursive=True)
                       if Path(p).is_file())
-    if target.is_file():
-        return [target.resolve()]
-    if target.is_dir() and kind == "docs":
-        return sorted(p.resolve() for p in target.rglob("*") if p.is_file())
     return []
 
 
@@ -340,7 +351,7 @@ class Checker:
                 if not resolve_files(src):
                     what = "matches no files" if kind == "glob" else "does not exist"
                     self.error("E2", f"source '{key}': path {src['path']} {what}")
-                elif kind == "file" and any(ch in src["path"] for ch in "*?["):
+                elif kind == "file" and _has_pattern(src["path"]) and not resolve_path(src["path"]).is_file():
                     self.error("E1", f"source '{key}': kind 'file' takes one path, not a pattern - use kind 'glob'")
             if kind in ("docs", "command", "mcp") and not src.get("notes"):
                 self.warn("W4", f"source '{key}': kind '{kind}' has no 'notes' saying where to look")

@@ -11,6 +11,8 @@ A **source key** is a name for one piece of department data, such as `knowledge.
 | `mcp` | `server`, `notes` | A connected MCP service, read operations only |
 | `none` | none | No data yet. The report says "no data for <key>" and skips what depends on it |
 
+A `file` or `docs` path that exists is used exactly as written, so a folder named `Q3 [draft]` works; only a path that doesn't exist, or a `glob` source, is read as a pattern (`*`, `?`, `[...]`).
+
 Every kind is read-only. No config entry can make a skill change anything in a real system. "Today" comes from the config's `today`; when it is absent, today is the real date.
 
 ## Groups

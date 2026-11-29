@@ -165,7 +165,6 @@ class TestHB010(unittest.TestCase):
 
 
 class TestHB011(unittest.TestCase):
-    @bughunt
     def test_mock_path_in_skill_outside_repo_is_e5_not_crash(self):  # HB-011: E5 crashes (ValueError) for --skills outside the repo
         with tempfile.TemporaryDirectory() as t:
             skill(t, "m", "---\nname: m\n---\n# M\n\n## Data it reads\n\n- `org` — teams\n\n"

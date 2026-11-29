@@ -230,6 +230,14 @@ def inside_repo(path):
         return False
 
 
+def shown(path):
+    """`path` relative to the repo (forward slashes) if it is inside it, else as given."""
+    try:
+        return Path(path).resolve().relative_to(REPO).as_posix()
+    except ValueError:
+        return str(path)
+
+
 # -- the checker -----------------------------------------------------------
 
 class Checker:
@@ -395,7 +403,7 @@ class Checker:
         for f in files:
             for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
                 if re.search(r"mock-data[/\\]", line):
-                    self.error("E5", f"{f.relative_to(REPO).as_posix()}:{n} still names a mock-data/ path "
+                    self.error("E5", f"{shown(f)}:{n} still names a mock-data/ path "
                                      f"- use a source key")
 
     # E6 — reports must not land where git will see them
@@ -454,11 +462,7 @@ def main(argv=None):
     if args.skills:
         SKILLS_DIR = Path(args.skills).resolve()
     path, label = choose_config(args.config)
-    try:
-        shown = path.resolve().relative_to(REPO).as_posix()
-    except ValueError:
-        shown = str(path)
-    print(f"Config: {shown} ({label})")
+    print(f"Config: {shown(path)} ({label})")
     c = Checker(path)
     c.run()
     if not args.quiet:

@@ -132,6 +132,7 @@ Line numbers are for `scripts/check-config.py` at commit `8954131`.
 - **Fix:** at the start of `main()`, make the output streams unable to crash on a character: `for s in (sys.stdout, sys.stderr): s.reconfigure(errors="backslashreplace")` (guard with `hasattr(s, "reconfigure")`). Why it works: a character the code page can't show is written as `\u2713` instead of raising. (Alternative: `reconfigure(encoding="utf-8")`; that shows the real characters but can look garbled in an old console. Either passes the test; record the choice.)
 - **Needs a ruling:** which of the two options (backslashreplace suggested). **Needs an owner decision:** no.
 - **Greps run:** `print`, `stdout`, `PYTHONIOENCODING`, `cp1252`, `encoding` over the known sources and both logs. The `print` hits are unrelated (sprint dates, a skill's printed table). No known bug.
+- **Fixed (ruling):** `main()` calls `reconfigure(errors="backslashreplace")` on stdout and stderr. Chose escapes over forcing UTF-8: it never changes how normal text looks, and an old console can't garble it. A third test checks the HB-011 `shown()` path inside an E5 line (HB-006 messages go through the same `print`).
 
 ### HB-010 · A real file or folder whose name contains `[` is treated as a glob pattern and fails E2 ("does not exist")
 

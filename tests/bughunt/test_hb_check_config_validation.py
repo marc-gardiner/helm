@@ -107,7 +107,6 @@ class TestHB008(unittest.TestCase):
 
 
 class TestHB009(unittest.TestCase):
-    @bughunt
     def test_valid_config_at_non_ascii_path_prints_on_a_cp1252_pipe(self):  # HB-009: printing crashes on a cp1252 stdout
         # On Windows, Python writes to a pipe (CI, Claude Code's shell, `| more`) in the ANSI code
         # page, cp1252. Pin that here so the test means the same thing on every platform.
@@ -123,7 +122,6 @@ class TestHB009(unittest.TestCase):
             self.assertIn("0 error(s), 0 warning(s)", out, out)
             self.assertEqual(code, 0, out)
 
-    @bughunt
     def test_warning_text_with_arrow_prints_on_a_cp1252_pipe(self):  # HB-009: a W1 line with "→" crashes instead of warning
         env = {**ENV, "PYTHONIOENCODING": "cp1252"}
         env.pop("PYTHONUTF8", None)
@@ -137,6 +135,18 @@ class TestHB009(unittest.TestCase):
             self.assertIn("WARN  [W1] source 'hiring.pipeline'", out, out)
             self.assertIn("0 error(s), 1 warning(s)", out, out)
             self.assertEqual(code, 0, out)
+
+    def test_e5_message_for_skill_in_non_cp1252_folder_prints_on_a_cp1252_pipe(self):  # HB-009 + HB-011: shown() path in an E5 line
+        env = {**ENV, "PYTHONIOENCODING": "cp1252"}
+        env.pop("PYTHONUTF8", None)
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t) / "Отчёт ✓"
+            skill(d, "m", "---\nname: m\n---\n# M\n\n## Data it reads\n\n- `org` — teams\n\n"
+                          "Read mock-data/org.json first.\n")
+            code, out = check("--skills", str(d), env=env)
+            self.assertNotIn("Traceback", out, out)
+            self.assertIn("ERROR [E5]", out, out)
+            self.assertEqual(code, 1, out)
 
 
 class TestHB010(unittest.TestCase):

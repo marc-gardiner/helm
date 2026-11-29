@@ -476,6 +476,12 @@ def main(argv=None):
     ap.add_argument("--skills", help="folder of <skill>/SKILL.md to check instead of .claude/skills (for tests)")
     args = ap.parse_args(argv)
 
+    # On Windows a pipe or file is written in the ANSI code page (cp1252), which can't hold every
+    # character in a path or message. Print such a character as an escape code instead of crashing.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+
     global SKILLS_DIR
     if args.skills:
         SKILLS_DIR = Path(args.skills).resolve()

@@ -54,7 +54,6 @@ GOOD_SKILL = "---\nname: s\n---\n# S\n\n## Data it reads\n\n- `org` — teams (c
 
 
 class TestHB005(unittest.TestCase):
-    @bughunt
     def test_list_kind_is_e1_not_crash(self):  # HB-005: kind = ["file"] crashes with TypeError: unhashable type
         for entry in ('{ kind = ["file"], path = "mock-data/org.json" }',
                       '{ kind = { name = "file" }, path = "mock-data/org.json" }'):

@@ -306,7 +306,7 @@ class Checker:
                 self.error("E1", f"source '{key}': must be a table like {{ kind = \"file\", path = \"...\" }}")
                 continue
             kind = src.get("kind")
-            if kind not in KINDS:
+            if not isinstance(kind, str) or kind not in KINDS:
                 self.error("E1", f"source '{key}': unknown kind {kind!r} "
                                  f"(expected one of: {', '.join(KINDS)})")
                 continue

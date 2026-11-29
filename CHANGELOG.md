@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- `check-config.py` reports `E1 unknown kind` instead of crashing when a source's `kind` is a list or table. (HB-005)
 - `check-config.py` E7 now also fails when `helm.config.local.toml` is git-ignored but already tracked by git (the ignore rule alone doesn't stop it being committed). (HB-001)
 - `check-config.py` W1 now finds write words inside names (`create_issue`, `updateCard`), knows more of them (`post`, `merge`, `rm`, `commit`, `apply`, `close`, ...), and checks `mcp` sources' `server` and `notes`, not just `command` sources. (HB-002, HB-003, HB-004)
 

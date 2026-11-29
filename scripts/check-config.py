@@ -24,7 +24,7 @@ Usage:
 Exit code: 0 if there are no errors (and, with --strict, no warnings), 1
 otherwise. Every message carries a code so tests can match it:
 
-    E1  config doesn't parse; unknown field or kind; missing required field; bad `today`
+    E1  config can't be read or doesn't parse; unknown field or kind; missing required field; bad `today`
     E2  a file/glob/docs path or a context file doesn't exist or matches nothing
     E3  a skill names a key not in docs/SOURCES.md, or its "Data it reads" names
         no keys at all (or is missing); a config key not in docs/SOURCES.md
@@ -262,6 +262,9 @@ class Checker:
                 self.config = tomllib.load(f)
         except FileNotFoundError:
             self.error("E1", f"config not found: {self.config_path}")
+            return False
+        except OSError as e:  # a folder, or a file we may not read
+            self.error("E1", f"config can't be read: {self.config_path}: {e.strerror or e}")
             return False
         except tomllib.TOMLDecodeError as e:
             self.error("E1", f"config does not parse: {self.config_path}: {e}")

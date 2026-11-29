@@ -101,7 +101,6 @@ class TestHB007(unittest.TestCase):
 
 
 class TestHB008(unittest.TestCase):
-    @bughunt
     def test_config_path_that_is_a_folder_is_e1_not_crash(self):  # HB-008: --config/HELM_CONFIG naming a folder crashes
         with tempfile.TemporaryDirectory() as t:
             code, out = check("--config", t)

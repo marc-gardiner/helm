@@ -163,6 +163,7 @@ Line numbers are for `scripts/check-config.py` at commit `8954131`.
 - **Kind:** non-functional (unbounded work).
 - **Fix:** add `has_files(source)` that returns `True` at the first file it finds: for a `docs` folder, `any(p.is_file() for p in target.rglob("*"))` — `any` stops at the first hit — or an `os.walk` loop that returns as soon as a folder has a file; for a pattern, loop over `glob.iglob(..., recursive=True)` and return at the first file. Use it in `check_sources` at `:286`. Keep `resolve_files` as it is — `tests/test_equivalence.py` needs the full sorted list. Why it works: the check only ever asks "is there one?", so it stops as soon as it has one. Do this after HB-010 so both use the same literal-path-first rule.
 - **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Status:** fixed. `iter_files()` yields files one at a time (same literal-path-first rule as HB-010); `resolve_files` is `sorted(iter_files(...))` so it still returns every file; new `has_files` returns at the first file and E2 uses it.
 - **Greps run:** `rglob`, `docs folder`, `unbounded`, `resolve_files` over the known sources and both logs. No hits.
 
 ---

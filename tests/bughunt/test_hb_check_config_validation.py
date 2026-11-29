@@ -184,7 +184,6 @@ class TestHB011(unittest.TestCase):
 
 
 class TestHB012(unittest.TestCase):
-    @bughunt
     def test_docs_folder_check_stops_at_the_first_file(self):  # HB-012: E2 walks a whole docs tree to learn it isn't empty
         spec = importlib.util.spec_from_file_location("check_config_hb012", SCRIPT)
         cc = importlib.util.module_from_spec(spec)

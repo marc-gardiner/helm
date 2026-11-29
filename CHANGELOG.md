@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- `check-config.py` E2 stops at the first file it finds in a `docs` folder or pattern instead of walking the whole tree to learn it isn't empty; `resolve_files` still returns every file for the equivalence test. (HB-012)
 - `check-config.py` no longer gives a false `E2 does not exist` for a real file or docs folder whose path has a `[` (for example `Q3 [draft]`): a path that exists is used as it is, and only a `glob` source (or a path that doesn't exist) is read as a pattern. (HB-010)
 - `check-config.py` no longer crashes when its output goes to a Windows pipe or file and a path or message holds a character outside cp1252 (Cyrillic, a tick, an arrow); such a character is printed as an escape code. (HB-009)
 - `check-config.py` reports a coded error (E1 for the config, E3 for a skill, E5 for a template) instead of crashing when a config, skill or template isn't UTF-8 text (for example saved as cp1252 by PowerShell 5.1). (HB-006)

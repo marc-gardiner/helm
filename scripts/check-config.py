@@ -176,8 +176,8 @@ def _has_pattern(path):
     return any(ch in str(path) for ch in "*?[")
 
 
-def resolve_files(source, base=REPO):
-    """The files a file/glob/docs source points at (empty list if none match).
+def iter_files(source, base=REPO):
+    """Yield the files a file/glob/docs source points at, one at a time, in no set order.
 
     A path that really exists as a file (or, for docs, a folder) wins over pattern
     reading, so a folder called 'Q3 [draft]' is a folder, not a character class. A
@@ -185,18 +185,32 @@ def resolve_files(source, base=REPO):
     """
     kind = source.get("kind")
     if kind not in ("file", "glob", "docs") or "path" not in source:
-        return []
+        return
     target = resolve_path(source["path"], base)
     pattern = _has_pattern(source["path"])
     if kind != "glob" or not pattern:
         if target.is_file():
-            return [target.resolve()]
+            yield target.resolve()
+            return
         if target.is_dir() and kind == "docs":
-            return sorted(p.resolve() for p in target.rglob("*") if p.is_file())
+            for p in target.rglob("*"):
+                if p.is_file():
+                    yield p.resolve()
+            return
     if pattern:
-        return sorted(Path(p).resolve() for p in globlib.glob(str(target), recursive=True)
-                      if Path(p).is_file())
-    return []
+        for p in globlib.iglob(str(target), recursive=True):
+            if Path(p).is_file():
+                yield Path(p).resolve()
+
+
+def resolve_files(source, base=REPO):
+    """The files a file/glob/docs source points at (empty list if none match)."""
+    return sorted(iter_files(source, base))
+
+
+def has_files(source, base=REPO):
+    """True if the source points at at least one file. Stops at the first one found."""
+    return next(iter_files(source, base), None) is not None
 
 
 def choose_config(cli_path=None):
@@ -348,7 +362,7 @@ class Checker:
             if key not in keys:
                 self.error("E3", f"source '{key}' is set in the config but not defined in docs/SOURCES.md")
             if kind in ("file", "glob", "docs") and "path" in src:
-                if not resolve_files(src):
+                if not has_files(src):
                     what = "matches no files" if kind == "glob" else "does not exist"
                     self.error("E2", f"source '{key}': path {src['path']} {what}")
                 elif kind == "file" and _has_pattern(src["path"]) and not resolve_path(src["path"]).is_file():

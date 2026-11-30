@@ -24,8 +24,11 @@ Bug-bankruptcy rules (every backlog ticket lands in exactly one bucket):
                from a decision), or idle 30-89 days
   keep         idle < 30 days
 
-Proposals: close = auto-close; merge = each duplicate pair (keep the one with
-acceptance criteria, else the older); split = backlog tickets of 13+ points.
+Proposals: close = auto-close; merge = duplicates grouped into clusters (pairs that
+share a ticket join one cluster): each cluster keeps one ticket (one with acceptance
+criteria, else the oldest) and every other ticket in it is merged into that one, once;
+split = backlog tickets of 13+ points. The duplicate rule counts tickets (each once);
+`backlog.duplicate-pairs` counts the alike pairs.
 
 Score for Product (backlog tickets, minus auto-close and merged-away duplicates):
   score = (priority value + risk boost) / size
@@ -98,6 +101,33 @@ def home_teams(tickets):
     return out
 
 
+def clusters(pairs):
+    """Alike pairs joined into groups: two pairs that share a ticket are one group. Each group is
+    a list of tickets in first-seen order; groups in the order their first ticket was seen."""
+    parent, order = {}, []
+
+    def find(k):
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+
+    by_key = {}
+    for a, b, _ in pairs:
+        for t in (a, b):
+            if t["key"] not in parent:
+                parent[t["key"]] = t["key"]
+                order.append(t["key"])
+                by_key[t["key"]] = t
+        ra, rb = find(a["key"]), find(b["key"])
+        if ra != rb:
+            parent[rb] = ra
+    groups = {}
+    for k in order:
+        groups.setdefault(find(k), []).append(by_key[k])
+    return list(groups.values())
+
+
 def decision_links(decisions):
     if ft.no_data(decisions):
         return set()
@@ -149,7 +179,9 @@ def compute(cfg, args):
                 if r > SIMILARITY:
                     pairs.append((a, b, round(r, 2)))
     for a, b, _ in pairs:
-        hits["duplicate"] += [a["key"], b["key"]]
+        for k in (a["key"], b["key"]):
+            if k not in hits["duplicate"]:
+                hits["duplicate"].append(k)
 
     bucket = {}
     for t in backlog:
@@ -163,14 +195,15 @@ def compute(cfg, args):
     buckets = {name: [k for k, b in bucket.items() if b == name] for name, _ in BUCKETS}
 
     merges = []
-    for a, b, r in pairs:
-        keep, drop = (a, b)
-        if a.get("has_acceptance_criteria") is not b.get("has_acceptance_criteria"):
-            keep, drop = (a, b) if a.get("has_acceptance_criteria") else (b, a)
-        elif a["created"] > b["created"]:
-            keep, drop = b, a
-        merges.append({"merge": drop["key"], "into": keep["key"], "similarity": r,
-                       "component": sorted(set(a["components"]) & set(b["components"]))})
+    for group in clusters(pairs):
+        # Keeper: has acceptance criteria, then the oldest, then the first seen.
+        keep = min(group, key=lambda t: (not t.get("has_acceptance_criteria"), t["created"]))
+        for t in group:
+            if t is keep:
+                continue
+            merges.append({"merge": t["key"], "into": keep["key"],
+                           "similarity": round(similarity(t["summary"], keep["summary"]), 2),
+                           "component": sorted(set(t.get("components", [])) & set(keep.get("components", [])))})
     splits = [t["key"] for t in backlog if (t.get("story_points") or 0) >= SPLIT_POINTS]
     merged_away = {m["merge"] for m in merges}
 

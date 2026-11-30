@@ -83,7 +83,6 @@ class TestHB327(unittest.TestCase):
     """backlog-health: three alike tickets: the duplicate rule counts 6 for 3 tickets, and one ticket is
     merged into two others, or into a ticket that is itself merged away."""
 
-    @bughunt
     def test_three_alike_tickets_count_once_and_merge_once(self):  # HB-327: duplicate count 6, merges chained
         def add_third(data):
             t = next(x for x in data["tickets"] if x["key"] == "GRW-316")

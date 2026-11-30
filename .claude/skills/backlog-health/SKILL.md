@@ -32,7 +32,7 @@ from another team", so the report can go to Product.
 - [ ] Header and summary from `templates/_header.md`; then the sections of `templates/backlog-health.md`.
 - [ ] Counts per rule table, every count from `scripts/backlog-health.py`, each in the Figures table with its `--fact` Check.
 - [ ] Rule table: rule, definition, count, sample keys — six hygiene rules and the three bankruptcy buckets.
-- [ ] Every duplicate pair found, with the merge direction (keep the one with acceptance criteria, else the older).
+- [ ] Every duplicate pair found, with the merge direction. Alike tickets form one cluster (pairs that share a ticket join up); each cluster keeps one ticket (the one with acceptance criteria, else the oldest) and every other ticket in it merges into that one, once.
 - [ ] Proposed actions by key: close (auto-close bucket), revalidate, merge, split — and nothing is closed.
 - [ ] Ranked backlog for Product: rank, key, team, priority, value, boost, size, score, ready — the inputs visible.
 - [ ] `python scripts/claims-check.py <report>` passes; no person id or name in the report (`python scripts/leak-check.py <report>` passes).

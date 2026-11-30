@@ -92,7 +92,6 @@ class TestHB330(unittest.TestCase):
     """release-readiness: with release.checklists none, a per-release, freeze or rollout fact prints the
     no-data text and then crashes with a KeyError."""
 
-    @bughunt
     def test_per_release_fact_with_no_checklists_is_no_data_exit_0(self):  # HB-330: prints text, then KeyError
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d, {"release.checklists": NONE})

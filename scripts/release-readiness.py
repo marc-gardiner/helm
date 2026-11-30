@@ -315,6 +315,7 @@ def main(argv=None):
     if args.fact:
         if args.fact not in result["facts"] and no_data_fact(result, args.fact):
             print(no_data_fact(result, args.fact))
+            return 0
         elif args.fact not in result["facts"]:
             print(f"release-readiness: no fact {args.fact} (freeze.* needs --freeze, rollout.* needs --rollout)",
                   file=sys.stderr)

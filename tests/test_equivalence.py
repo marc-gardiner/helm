@@ -62,6 +62,8 @@ ALLOWED_WIDENING = {
         "mock-data/incidents/oncall-rota.json",
         "mock-data/org.json",
     },
+    # E7: bus-factor.py takes who is a squad lead (counts 0.5) from org.
+    "knowledge-map": {"mock-data/org.json"},
 }
 
 # The same deliberate change seen at the key level. A file-set comparison can't

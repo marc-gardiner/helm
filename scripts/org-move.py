@@ -35,11 +35,14 @@ run (exit 1, naming the file and the first error). A key with no data (`none`, m
 not readable as JSON) is never read as 0: every fact counted from it reads "no data for
 <key>" (net-sprints: planning.capacity; waits-on, dependencies, serves, high-friction-*,
 misplaced, cross-team-waits: architecture.service-map; co-change-out: code.activity;
-holders.*: knowledge.ownership).
+holders.*: knowledge.ownership). With no data for `org` there are no teams: every
+per-team fact (`<team>.<metric>.before|after|change`), `misplaced.*` and `cross-team-waits.*` reads "no data for
+org", the human output says so, and a move stops with "no data for org" (exit 1).
 Read-only. Standard library only.
 """
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -203,6 +206,8 @@ def analyse(cfg, unit=None, to=None, frm=None, people=(), snapshot=None, modules
         result["before"] = team_state(org, smap, capacity, activity, snap, owner_before, mod_before, [])
         result["misplaced_before"] = misplaced(org, smap, owner_before)
         return result
+    if "org" in missing:
+        raise MoveError("no data for org: there are no teams to move a unit between")
     if to not in squads:
         raise MoveError(f"--to {to!r} is not a team in org")
     u = find_unit(snap, unit)
@@ -303,14 +308,21 @@ def facts(r):
         metric = parts[1] if len(parts) == 3 else parts[0]
         if DEPENDS.get(metric) in missing:
             f[k] = kit.no_data_text([DEPENDS[metric]])
+    if "org" in missing:  # no teams: nothing counted over the team list is a count
+        for k in f:
+            if k.startswith(("misplaced.", "cross-team-waits.")):
+                f[k] = kit.no_data_text(["org"])
     return f
 
 
 def no_data_lines(r):
     missing = r.get("no_data") or []
     hit = [k for k in dict.fromkeys(DEPENDS.values()) if k in missing]
-    return [kit.no_data_text([k]) + ": " + ", ".join(m for m, d in DEPENDS.items() if d == k) + " not counted"
-            for k in hit]
+    lines = [kit.no_data_text([k]) + ": " + ", ".join(m for m, d in DEPENDS.items() if d == k) + " not counted"
+             for k in hit]
+    if "org" in missing:
+        lines.insert(0, kit.no_data_text(["org"]) + ": the teams, misplaced and cross-team-waits are not counted")
+    return lines
 
 
 def human(r):
@@ -367,7 +379,12 @@ def main(argv=None):
         print(f"org-move: {e}", file=sys.stderr)
         return 1
     if args.fact:
-        return kit.print_fact(facts(r), args.fact)
+        f = facts(r)
+        m = re.fullmatch(r"[^.]+\.([a-z-]+)\.(before|after|change)", args.fact)
+        if "org" in (r.get("no_data") or []) and args.fact not in f and m and m.group(1) in METRICS:
+            print(kit.no_data_text(["org"]))
+            return 0
+        return kit.print_fact(f, args.fact)
     if args.json:
         kit.print_json(r)
     else:

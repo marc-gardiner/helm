@@ -202,7 +202,6 @@ class TestHB334(unittest.TestCase):
     """org-move: with `org` none and a saved snapshot, misplaced and cross-team waits read 0 and nothing
     says "no data for org"."""
 
-    @bughunt
     def test_org_none_is_no_data_not_zero(self):  # HB-334: misplaced.before 0 (true 3), no note
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "out"

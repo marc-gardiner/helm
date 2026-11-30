@@ -18,7 +18,9 @@ or more citations written `<file name>:<n>` in backticks:
     or above it, which is how chat exports stamp a message).
 
 The check fails (exit 1) for a row with no citation, a file it can't find, a
-line that doesn't exist or is blank, or a time that doesn't match. It prints
+line that doesn't exist or is blank, a time that doesn't match, or a cited file
+it can't read as UTF-8 (a UTF-16 export: one FAIL line naming it); a --source
+path that isn't a file exits 1 with a message. It prints
 each cited line so a reader can see what each entry rests on. Files are found
 through the config (--config, else HELM_CONFIG, local, example): every file of
 `meetings.transcripts` and `incidents.postmortems`, plus each --source FILE.
@@ -96,7 +98,12 @@ def check_citation(name, n, want, files, check_time=True):
     if name not in files:
         return False, f"{name}: not a file of meetings.transcripts or incidents.postmortems"
     path, transcript = files[name]
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    try:  # a UTF-16 / cp1252 export or an unreadable path is a FAIL line, never a traceback (HB-220)
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except UnicodeDecodeError as e:
+        return False, f"{name}: not UTF-8 text ({e.reason}); save the export as UTF-8"
+    except OSError as e:
+        return False, f"{name}: can't read {path}: {e.strerror or e}"
     if transcript:
         for line in lines:
             m = UTTERANCE.match(line)
@@ -163,6 +170,10 @@ def main(argv=None):
     if not Path(args.report).is_file():
         print(f"timeline-check: no such report: {args.report}")
         return 1
+    for f in args.source:
+        if not Path(f).is_file():  # a mistyped --source path (HB-220)
+            print(f"timeline-check: no such --source file: {f}")
+            return 1
     try:
         n, problems, oks = check(args.report, args.config, args.source)
     except ls.SourceError as e:

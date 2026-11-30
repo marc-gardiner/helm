@@ -35,7 +35,6 @@ def run(*args):
 
 
 class TestHB220(unittest.TestCase):
-    @bughunt
     def test_a_source_it_cannot_read_gives_a_message_not_a_traceback(self):  # HB-220: a UTF-16 or missing --source file crashes timeline-check
         with tempfile.TemporaryDirectory() as t:
             ok = Path(t) / "chat.txt"

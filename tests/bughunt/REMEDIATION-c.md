@@ -121,6 +121,7 @@ each section. No match was a report of the same fault; the only near miss is not
 - **Ruling needed:** no. **Owner decision:** no.
 - **Near miss (not a duplicate):** round-1 backlog lead "`today = 2026-09-01T10:00:00+05:00` (a TOML datetime) passes E1" is about check-config accepting a datetime; this bug is script_kit rejecting a plain date check-config accepts.
 - **Greps:** `script_kit`, `today`, `TOML date`, `date literal`, `isinstance(t, str)`; git log `script_kit`, `today`.
+- **Fixed:** `script_kit.today` returns a `datetime.date` as is (and the day of a `datetime`), as `fact_tool.today` does.
 
 ### HB-306 · world-model silently drops recorded answers when the hand-edited snapshot doesn't parse, then overwrites it
 

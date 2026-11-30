@@ -52,7 +52,6 @@ def import_script(name):
 
 
 class TestHB305(unittest.TestCase):
-    @bughunt
     def test_toml_date_today_is_used(self):  # HB-305: script_kit.today ignores `today = 2001-02-03` and uses the real date
         kit = import_script("script_kit")
         ft = import_script("fact_tool")
@@ -60,7 +59,6 @@ class TestHB305(unittest.TestCase):
         self.assertEqual(ft.today(cfg), dt.date(2001, 2, 3))  # the other shared helper gets it right
         self.assertEqual(kit.today(cfg), dt.date(2001, 2, 3))
 
-    @bughunt
     def test_world_model_as_of_follows_a_toml_date(self):  # HB-305: end to end, the snapshot's as_of and file name
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "out"

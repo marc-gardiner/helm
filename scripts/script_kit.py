@@ -43,6 +43,10 @@ def config_label(path=None):
 
 def today(cfg):
     t = cfg.get("today")
+    if isinstance(t, dt.datetime):  # a datetime is a date too; keep only the day
+        return t.date()
+    if isinstance(t, dt.date):  # an unquoted TOML date (2026-09-01) comes through as a date
+        return t
     return dt.date.fromisoformat(t) if isinstance(t, str) else dt.date.today()
 
 

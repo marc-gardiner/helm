@@ -226,7 +226,6 @@ class TestHB335(unittest.TestCase):
              ("risk-signals", "risk.escalations.total"), ("backlog-health", "backlog.stale"),
              ("ramp-tracker", "ramp.done"), ("manager-insights", "mgr.escalations"))
 
-    @bughunt
     def test_datetime_today_gives_the_same_figures_as_its_date(self):  # HB-335: six scripts crash
         with tempfile.TemporaryDirectory() as d:
             plain = config(d, today="2026-09-01")

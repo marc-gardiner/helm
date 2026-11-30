@@ -56,10 +56,15 @@ def load(key, cfg):
 
 
 def today(cfg):
-    """The config's `today`, or the real date."""
+    """The config's `today` as a plain date, or the real date. A TOML date-time (`today = 2026-09-01T09:00:00`,
+    which check-config accepts) means its day, as in script_kit.today; a string is read by its first ten characters."""
     t = cfg.get("today")
+    if isinstance(t, dt.datetime):
+        return t.date()
+    if isinstance(t, dt.date):
+        return t
     if t:
-        return t if isinstance(t, dt.date) else dt.date.fromisoformat(str(t))
+        return dt.date.fromisoformat(str(t)[:10])
     return dt.date.today()
 
 

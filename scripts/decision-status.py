@@ -54,8 +54,7 @@ STALE_DAYS = 90
 
 
 def today_of(cfg):
-    t = cfg.get("today")
-    return date.fromisoformat(str(t)) if t else date.today()
+    return ft.today(cfg)
 
 
 def reconcile(decisions, tickets, today, stale_days=STALE_DAYS):

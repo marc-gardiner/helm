@@ -6,13 +6,17 @@ plans/helm-ui.md, "Phase 2: running a skill". One run at a time. A run is planne
     claude -p "/<skill> <args>" --output-format stream-json --verbose --permission-mode dontAsk
       --permission-prompts none --setting-sources project --strict-mcp-config
       --allowedTools Read Glob Grep "Bash(python scripts/*)" [Bash(<run>) ...] "Edit(<output_dir rule>/**)"
-      --disallowedTools WebFetch WebSearch --max-budget-usd <cap> --session-id <uuid> --model <model>
-      [--add-dir <output_dir>]
+      --disallowedTools WebFetch WebSearch PowerShell "Edit(<output_dir rule>/.helm-ui/**)"
+      --max-budget-usd <cap> --session-id <uuid> --model <model> [--add-dir <output_dir>]
 
 (each flag checked against Claude Code 2.1.332 in task 2.0), appends every stream-json
 event to <output_dir>/.helm-ui/runs/<id>.jsonl, finds the reports it wrote by diffing an
 output_dir snapshot, and runs claims-check and drift-check on each (share-check too when
 the arguments had --share). The record is <output_dir>/.helm-ui/runs/<id>.json.
+
+The run's processes live in a Windows Job Object (kill-on-close) or, elsewhere, their own
+process group, so Cancel, the time limit and the end of the run kill everything it
+started. A pid is trusted only together with its creation time (pids are reused).
 
 HELM_UI_CLAUDE=<path to a Python script> replaces `claude` (the tests' fake). The
 prompt is only "/<skill> <args>": never a `private` path or anything else.
@@ -21,7 +25,9 @@ Standard library only.
 
 import ctypes
 import datetime as dt
+import hashlib
 import json
+import math
 import os
 import re
 import shlex
@@ -35,6 +41,7 @@ import tomllib
 import uuid
 from pathlib import Path
 
+from . import core
 from .core import REPO, UI, HttpError, Stream, cc, route
 
 FAKE_ENV = "HELM_UI_CLAUDE"
@@ -48,7 +55,10 @@ RUN_RULES = ("You are running non-interactively, started from the Helm UI. Only 
 DEFAULTS = {"budget_usd": 3.0, "model": "opus", "timeout_minutes": 20}
 SKILL_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-\[\]]*$")
+# An argument hint's placeholder left in the arguments: <slug|id>, [team|all], [start end]
+PLACEHOLDER = re.compile(r"<[^<>]*>|\[[^\[\]]*\]")
 PLAN_TTL = 15 * 60
+READER_GRACE = 10  # seconds to wait for the output readers once every process of the run is gone
 WIN = os.name == "nt"
 
 _lock = threading.Lock()
@@ -58,15 +68,60 @@ _active = {}  # run id -> Run (at most one running)
 
 # -- settings and claude -------------------------------------------------------
 
-def settings(ctx):
-    """[runs] from ui/home.toml (committed defaults), then .helm-ui/settings.json "runs" (Marc's own)."""
-    out = dict(DEFAULTS)
+def _num(x):
+    """x as a finite float, or None (a bool, a word, NaN or infinity is not a number here)."""
+    if isinstance(x, bool) or x is None:
+        return None
     try:
-        out.update(tomllib.loads((UI / "home.toml").read_text(encoding="utf-8")).get("runs") or {})
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def _valid(key, value):
+    """The setting's value if it is usable, else None."""
+    if key == "budget_usd":
+        v = _num(value)
+        return v if v is not None and 0 < v <= 50 else None
+    if key == "timeout_minutes":
+        v = _num(value)
+        return (int(v) if v == int(v) else v) if v is not None and v > 0 else None
+    if key == "model":
+        return value.strip() if isinstance(value, str) and MODEL_NAME.match(value.strip()) else None
+    return None
+
+
+def settings(ctx):
+    """[runs] from ui/home.toml (committed defaults), then .helm-ui/settings.json "runs" (Marc's own).
+    Each value is checked when read: one that isn't usable is ignored, with a line in "notes"."""
+    out, notes = dict(DEFAULTS), []
+    layers = []
+    try:
+        layers.append(("ui/home.toml [runs]", tomllib.loads((UI / "home.toml").read_text(encoding="utf-8")).get("runs")))
     except (OSError, tomllib.TOMLDecodeError):
         pass
-    own = ctx.read_state("settings.json", {}) or {}
-    out.update(own.get("runs") or {})
+    own = ctx.read_state("settings.json", {})
+    if own is not None and not isinstance(own, dict):
+        notes.append(".helm-ui/settings.json is not a JSON object: ignored")
+    elif own:
+        layers.append((".helm-ui/settings.json \"runs\"", own.get("runs")))
+    for where, layer in layers:
+        if layer is None:
+            continue
+        if not isinstance(layer, dict):
+            notes.append(f"{where} is not a table: ignored")
+            continue
+        for key in DEFAULTS:
+            if key not in layer:
+                continue
+            v = _valid(key, layer[key])
+            if v is None:
+                notes.append(f"{where}: {key} = {json.dumps(layer[key], default=str)} is not usable; "
+                             f"using {out[key]}")
+            else:
+                out[key] = v
+    out["notes"] = notes
     return out
 
 
@@ -103,6 +158,57 @@ def claude_status(ctx):
     return out
 
 
+# -- the config file, as it is now ------------------------------------------------
+
+def config_now(ctx):
+    """(sha256 of the config file's bytes, the parsed config or None, an error or None), read now.
+    The server's ctx.config is its start-up copy; `claude` and check-config read the file itself."""
+    try:
+        data = Path(ctx.config_path).read_bytes()
+    except OSError as e:
+        return None, None, f"can't read the config: {e}"
+    sha = hashlib.sha256(data).hexdigest()
+    try:
+        cfg = tomllib.loads(data.decode("utf-8-sig"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        return sha, None, f"can't read the config: {e}"
+    return sha, cfg, None
+
+
+def config_checks(ctx, keys, cfg, err):
+    """Reasons to refuse a run of a skill reading `keys`, against the config file as it is now
+    (cfg, err from config_now): MCP sources, check-config errors, W1 on a key it reads, a moved output_dir."""
+    reasons = []
+    if ctx.config_error:
+        reasons.append(ctx.config_error)
+    if err:
+        reasons.append(err)
+    cfg = cfg if isinstance(cfg, dict) else {}
+    sources = cfg.get("sources") if isinstance(cfg.get("sources"), dict) else {}
+    kinds = {k: ((sources.get(k) or {}).get("kind") if isinstance(sources.get(k), dict) else None) or "none"
+             for k in keys}
+    mcp = [k for k, kind in kinds.items() if kind == "mcp"]
+    if mcp:
+        reasons.append(f"it reads MCP sources ({', '.join(mcp)}): run it in a terminal session (decision 5)")
+    errors, w1 = check_config(ctx)
+    if errors:
+        reasons.append(f"check-config has {len(errors)} error(s): "
+                       + "; ".join(f"[{e.get('code')}] {e.get('message')}" for e in errors[:5]))
+    hit = [w for w in w1 if w.get("key") in keys]
+    if hit:
+        reasons.append("check-config W1 (a write word in a command) on a source this skill reads: "
+                       + "; ".join(str(w.get("message", "")) for w in hit))
+    if cfg and not err:
+        try:
+            out_now = cc.resolve_path(cfg.get("output_dir") or ".untracked/").resolve()
+        except (TypeError, ValueError, OSError):
+            out_now = None
+        if out_now is None or os.path.normcase(str(out_now)) != os.path.normcase(str(ctx.output_dir)):
+            reasons.append(f"output_dir in the config changed since the UI started (it was {cc.shown(ctx.output_dir)}): "
+                           "restart the UI so it watches the folder the run will write to")
+    return reasons, kinds, sources
+
+
 # -- planning -------------------------------------------------------------------
 
 def skill_keys(skill):
@@ -126,40 +232,58 @@ def check_config(ctx):
     try:
         data = json.loads(r.stdout)
     except json.JSONDecodeError:
+        data = None
+    if not isinstance(data, dict):
         return [{"code": "UI", "key": None, "message": f"check-config gave no JSON: {(r.stderr or r.stdout)[-300:]}"}], []
-    return data.get("errors") or [], [w for w in data.get("warnings") or [] if w.get("code") == "W1"]
+    errors = [e for e in data.get("errors") or [] if isinstance(e, dict)]
+    return errors, [w for w in data.get("warnings") or [] if isinstance(w, dict) and w.get("code") == "W1"]
 
 
-def edit_rule(ctx):
-    """The Edit(...) permission rule that lets a run write only inside output_dir (task 2.0)."""
+def _rule_root(ctx):
+    """output_dir as a permission-rule path: (/rel inside the repo, or //c/abs outside, outside?)."""
     out = ctx.output_dir
     try:
         rel = out.relative_to(REPO.resolve()).as_posix()
-        return f"Edit(/{rel}/**)", False
+        return f"/{rel}", False
     except ValueError:
         pass
     p = out.as_posix()
     if WIN and len(p) > 1 and p[1] == ":":
         p = "/" + p[0].lower() + p[2:]
-    return f"Edit(/{p}/**)", True
+    return f"/{p}", True
 
 
-def build_command(ctx, skill, args, model, budget, session_id, keys):
-    """The argv for one run. The prompt is only /<skill> <args>."""
+def edit_rule(ctx):
+    """The Edit(...) permission rule that lets a run write only inside output_dir (task 2.0)."""
+    root, outside = _rule_root(ctx)
+    return f"Edit({root}/**)", outside
+
+
+def state_rule(ctx):
+    """The Edit(...) deny rule for the UI's own state under output_dir/.helm-ui/ (deny wins over allow)."""
+    root, _ = _rule_root(ctx)
+    return f"Edit({root}/.helm-ui/**)"
+
+
+def build_command(ctx, skill, args, model, budget, session_id, keys, sources=None):
+    """The argv for one run. The prompt is only /<skill> <args>. `sources` is the config's [sources]
+    as checked (default: the server's start-up copy)."""
     argv = claude_argv() or ["claude"]
     rule, outside = edit_rule(ctx)
     allowed = ["Read", "Glob", "Grep", "Bash(python scripts/*)"]
-    sources = ctx.config.get("sources") or {}
+    if sources is None:
+        sources = ctx.config.get("sources") or {}
     for k in keys:
         src = sources.get(k) or {}
-        if isinstance(src, dict) and src.get("kind") == "command" and src.get("run"):
+        if isinstance(src, dict) and src.get("kind") == "command" and isinstance(src.get("run"), str) and src["run"]:
             allowed.append(f"Bash({src['run']})")
     allowed.append(rule)
     prompt = f"/{skill} {args}".strip()
     cmd = [*argv, "-p", prompt, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "dontAsk", "--permission-prompts", "none",
            "--setting-sources", "project", "--strict-mcp-config",
-           "--allowedTools", *allowed, "--disallowedTools", "WebFetch", "WebSearch", "PowerShell",
+           "--allowedTools", *allowed,
+           "--disallowedTools", "WebFetch", "WebSearch", "PowerShell", state_rule(ctx),
            "--append-system-prompt", RUN_RULES,
            "--max-budget-usd", f"{float(budget):g}", "--session-id", session_id, "--model", model]
     if outside:
@@ -186,28 +310,19 @@ def plan(ctx, skill, args="", model=None, budget=None):
         raise HttpError(400, "budget must be a number of dollars") from None
     if not 0 < budget <= 50:
         raise HttpError(400, "budget must be more than $0 and at most $50")
+    if PLACEHOLDER.search(args):
+        reasons.append("the arguments still hold placeholder syntax from the skill's hint (<…> or […]): "
+                       "put real values in their place")
     status = claude_status(ctx)
     if not status.get("available"):
         reasons.append(status.get("reason"))
-    if running():
+    other = running() or live_orphan(ctx)
+    if other:
         reasons.append("another run is going: one run at a time")
-    if ctx.config_error:
-        reasons.append(ctx.config_error)
     keys = skill_keys(skill)
-    sources = ctx.config.get("sources") or {}
-    kinds = {k: ((sources.get(k) or {}).get("kind") if isinstance(sources.get(k), dict) else None) or "none"
-             for k in keys}
-    mcp = [k for k, kind in kinds.items() if kind == "mcp"]
-    if mcp:
-        reasons.append(f"it reads MCP sources ({', '.join(mcp)}): run it in a terminal session (decision 5)")
-    errors, w1 = check_config(ctx)
-    if errors:
-        reasons.append(f"check-config has {len(errors)} error(s): "
-                       + "; ".join(f"[{e.get('code')}] {e.get('message')}" for e in errors[:5]))
-    hit = [w for w in w1 if w.get("key") in keys]
-    if hit:
-        reasons.append("check-config W1 (a write word in a command) on a source this skill reads: "
-                       + "; ".join(w.get("message", "") for w in hit))
+    sha, cfg, err = config_now(ctx)
+    found, kinds, sources = config_checks(ctx, keys, cfg, err)
+    reasons += found
     try:
         ctx.state_dir.mkdir(parents=True, exist_ok=True)
         probe = ctx.state_dir / f".probe-{uuid.uuid4().hex}"
@@ -219,10 +334,10 @@ def plan(ctx, skill, args="", model=None, budget=None):
     read = [k for k in keys if kinds[k] != "none"]
     tier = cc.strictest_tier([(meta.get(k) or {}).get("tier") or "private" for k in read]) if read else None
     session_id = str(uuid.uuid4())
-    cmd = build_command(ctx, skill, args, model, budget, session_id, keys)
+    cmd = build_command(ctx, skill, args, model, budget, session_id, keys, sources)
     card = {"skill": skill, "args": args, "config": ctx.label, "config_path": cc.shown(ctx.config_path),
-            "tier": tier, "keys": keys, "budget_usd": budget, "model": model,
-            "timeout_minutes": s["timeout_minutes"], "session_id": session_id,
+            "config_sha256": sha, "tier": tier, "keys": keys, "budget_usd": budget, "model": model,
+            "timeout_minutes": s["timeout_minutes"], "settings_notes": s["notes"], "session_id": session_id,
             "command": [Path(cmd[0]).name, *cmd[1:]] if not os.environ.get(FAKE_ENV) else ["(fake claude)", *cmd[2:]],
             "note": "This calls the model through Claude Code: what the skill reads is sent to the model, "
                     "as when you run the skill in a terminal session."}
@@ -241,10 +356,101 @@ def _prune_plans():
         del _plans[k]
 
 
-# -- process tree ----------------------------------------------------------------
+# -- processes --------------------------------------------------------------------
+
+def _pid(x):
+    """x as a pid, or None when it can't be one (a word, a bool, a huge number)."""
+    if isinstance(x, bool) or not isinstance(x, int):
+        return None
+    return x if 0 < x < 2 ** 31 else None
+
+
+if WIN:
+    from ctypes import wintypes
+
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)  # its own copy: argtypes don't leak to other modules
+    _k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    _k32.OpenProcess.restype = wintypes.HANDLE
+    _k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    _k32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+    _k32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
+    _k32.CreateJobObjectW.restype = wintypes.HANDLE
+    _k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    _k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    _k32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+
+    class _IoCounters(ctypes.Structure):
+        _fields_ = [(n, ctypes.c_ulonglong) for n in ("ReadOperationCount", "WriteOperationCount",
+                                                      "OtherOperationCount", "ReadTransferCount",
+                                                      "WriteTransferCount", "OtherTransferCount")]
+
+    class _BasicLimits(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class _ExtendedLimits(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", _BasicLimits), ("IoInfo", _IoCounters),
+                    ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    _QUERY_LIMITED = 0x1000          # PROCESS_QUERY_LIMITED_INFORMATION
+    _SET_QUOTA_TERMINATE = 0x0101    # PROCESS_SET_QUOTA | PROCESS_TERMINATE
+    _KILL_ON_JOB_CLOSE = 0x2000      # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    _EXTENDED_LIMIT_INFO = 9         # JobObjectExtendedLimitInformation
+
+
+class Job:
+    """Every process of one run, so they can be killed together, even one whose parent has exited
+    (taskkill /T follows parent pids and misses it). Windows: a Job Object with kill-on-close, so
+    closing it (or the server dying) kills what is left. Elsewhere: the run's process group."""
+
+    def __init__(self, proc):
+        self.pid = proc.pid
+        self.handle = None
+        if not WIN:
+            return
+        h = _k32.CreateJobObjectW(None, None)
+        if not h:
+            raise ctypes.WinError(ctypes.get_last_error())
+        info = _ExtendedLimits()
+        info.BasicLimitInformation.LimitFlags = _KILL_ON_JOB_CLOSE
+        ok = _k32.SetInformationJobObject(h, _EXTENDED_LIMIT_INFO, ctypes.byref(info), ctypes.sizeof(info))
+        ph = _k32.OpenProcess(_SET_QUOTA_TERMINATE, False, proc.pid) if ok else None
+        if not ok or not ph or not _k32.AssignProcessToJobObject(h, ph):
+            err = ctypes.get_last_error()
+            if ph:
+                _k32.CloseHandle(ph)
+            _k32.CloseHandle(h)
+            raise ctypes.WinError(err)
+        _k32.CloseHandle(ph)
+        self.handle = h
+
+    def kill(self):
+        if WIN:
+            if self.handle:
+                _k32.TerminateJobObject(self.handle, 1)
+            return
+        try:
+            os.killpg(self.pid, signal.SIGKILL)  # start_new_session: the group id is the first pid
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+
+    def close(self):
+        if WIN and self.handle:
+            _k32.CloseHandle(self.handle)  # kill-on-close: anything still in the job dies here
+            self.handle = None
+
 
 def kill_tree(pid):
-    """Kill a process and everything it started: taskkill /T on Windows, the process group on POSIX."""
+    """Kill a process and everything it started: taskkill /T on Windows, the process group on POSIX.
+    The fallback when a run has no Job, and the way to stop an orphan (checked with same_process first)."""
+    pid = _pid(pid)
+    if not pid:
+        return
     if WIN:
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
         return
@@ -257,27 +463,66 @@ def kill_tree(pid):
 
 
 def pid_alive(pid):
+    pid = _pid(pid)
     if not pid:
         return False
     if WIN:
-        k32 = ctypes.windll.kernel32
-        h = k32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        h = _k32.OpenProcess(_QUERY_LIMITED, False, pid)
         if not h:
             return False
-        code = ctypes.c_ulong()
-        ok = k32.GetExitCodeProcess(h, ctypes.byref(code))
-        k32.CloseHandle(h)
+        code = wintypes.DWORD()
+        ok = _k32.GetExitCodeProcess(h, ctypes.byref(code))
+        _k32.CloseHandle(h)
         return bool(ok) and code.value == 259  # STILL_ACTIVE
     try:
-        os.kill(int(pid), 0)
+        os.kill(pid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:
         return True
+    except OSError:
+        return False
     return True
 
 
-# -- snapshot ---------------------------------------------------------------------
+def process_created(pid):
+    """When the process with this pid started, as an opaque number (Windows: FILETIME ticks; Linux:
+    clock ticks after boot; elsewhere `ps` lstart text), or None. With the pid it names one process:
+    a pid can be reused, a (pid, created) pair can't."""
+    pid = _pid(pid)
+    if not pid:
+        return None
+    if WIN:
+        h = _k32.OpenProcess(_QUERY_LIMITED, False, pid)
+        if not h:
+            return None
+        try:
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if not _k32.GetProcessTimes(h, *[ctypes.byref(t) for t in times]):
+                return None
+            return (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+        finally:
+            _k32.CloseHandle(h)
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        return int(stat.rsplit(")", 1)[1].split()[19])
+    except (OSError, IndexError, ValueError):
+        pass
+    try:
+        r = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() or None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def same_process(pid, created):
+    """Is `pid` alive and still the process that started at `created`? No creation time: not provable, so no."""
+    if created is None or not pid_alive(pid):
+        return False
+    return process_created(pid) == created
+
+
+# -- snapshots --------------------------------------------------------------------
 
 def snapshot(ctx):
     """path -> (mtime_ns, size) for every .md under output_dir except .helm-ui/."""
@@ -295,40 +540,83 @@ def snapshot(ctx):
     return out
 
 
+def state_snapshot(ctx):
+    """rel path -> (mtime_ns, size) for every file under output_dir/.helm-ui/."""
+    out = {}
+    if not ctx.state_dir.is_dir():
+        return out
+    for p in ctx.state_dir.rglob("*"):
+        try:
+            if p.is_file():
+                st = p.stat()
+                out[p.relative_to(ctx.state_dir).as_posix()] = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            continue
+    return out
+
+
 def changed(before, after):
     return sorted(k for k, v in after.items() if before.get(k) != v)
 
 
 # -- events -----------------------------------------------------------------------
 
+def _short(x, n=300):
+    try:
+        text = x if isinstance(x, str) else json.dumps(x, ensure_ascii=False, default=str)
+    except (TypeError, ValueError):
+        text = repr(x)
+    return text[:n]
+
+
 def summarise(event):
-    """A short, display-ready line for one stream-json event (None to skip it)."""
+    """A short, display-ready line for one stream-json event (None to skip it). Never raises: a line
+    of an unexpected shape comes back as raw text."""
+    try:
+        return _summarise(event)
+    except Exception:  # noqa: BLE001 - an odd line must never stop the reader or the run page
+        return {"kind": "raw", "text": _short(event)}
+
+
+def _summarise(event):
+    if not isinstance(event, dict):
+        return {"kind": "raw", "text": _short(event)}
     t = event.get("type")
+    if t == "raw":
+        return {"kind": "raw", "text": _short(event.get("text", ""))}
     if t == "system" and event.get("subtype") == "init":
-        return {"kind": "start", "text": f"Claude Code {event.get('claude_code_version', '')} · {event.get('model', '')}"
-                                         f" · {event.get('permissionMode', '')}"}
+        return {"kind": "start", "text": f"Claude Code {_short(event.get('claude_code_version', ''), 40)}"
+                                         f" · {_short(event.get('model', ''), 80)}"
+                                         f" · {_short(event.get('permissionMode', ''), 40)}"}
     if t == "assistant":
         out = []
-        for c in (event.get("message") or {}).get("content") or []:
-            if c.get("type") == "text" and c.get("text", "").strip():
+        msg = event.get("message")
+        content = msg.get("content") if isinstance(msg, dict) else None
+        for c in content if isinstance(content, list) else []:
+            if isinstance(c, str):
+                if c.strip():
+                    out.append({"kind": "text", "text": c.strip()[:2000]})
+            elif not isinstance(c, dict):
+                continue
+            elif c.get("type") == "text" and isinstance(c.get("text"), str) and c["text"].strip():
                 out.append({"kind": "text", "text": c["text"].strip()[:2000]})
             elif c.get("type") == "tool_use":
-                inp = c.get("input") or {}
+                inp = c.get("input") if isinstance(c.get("input"), dict) else {}
                 what = inp.get("command") or inp.get("file_path") or inp.get("pattern") or inp.get("skill") or ""
-                out.append({"kind": "tool", "tool": c.get("name"), "text": str(what)[:300]})
+                out.append({"kind": "tool", "tool": _short(c.get("name") or "", 80), "text": _short(what)})
         return out or None
     if t == "user":
         out = []
-        content = (event.get("message") or {}).get("content")
+        msg = event.get("message")
+        content = msg.get("content") if isinstance(msg, dict) else None
         for c in content if isinstance(content, list) else []:
-            if c.get("type") == "tool_result" and c.get("is_error"):
-                text = c.get("content")
-                text = text if isinstance(text, str) else json.dumps(text)[:300]
-                out.append({"kind": "denied" if "denied" in text else "tool-error", "text": text[:300]})
+            if isinstance(c, dict) and c.get("type") == "tool_result" and c.get("is_error"):
+                text = _short(c.get("content"))
+                out.append({"kind": "denied" if "denied" in text else "tool-error", "text": text})
         return out or None
     if t == "result":
-        return {"kind": "result", "text": f"{event.get('subtype')} · ${event.get('total_cost_usd') or 0:.4f}"
-                                          f" · {event.get('terminal_reason', '')}"}
+        return {"kind": "result", "text": f"{_short(event.get('subtype') or '', 60)} · ${_num(event.get('total_cost_usd')) or 0:.4f}"
+                                          f" · {_short(event.get('terminal_reason') or '', 60)}"}
     return None
 
 
@@ -344,20 +632,27 @@ class Run:
         self.id = dt.datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         self.events = []       # summarised lines for the progress view
         self.cond = threading.Condition()
-        self.result = None     # the final stream-json result event
+        self.result = None     # the final stream-json result event (a dict)
         self.stopped = None    # "cancelled" / "timed out" when the UI stopped it
         self.stderr = []
+        self.proc = None
+        self.job = None
+        self.readers = []
+        self.done = False
+        self.config_sha = p.get("config_sha256")
         self.record = {
             "id": self.id, "skill": p["skill"], "args": p["args"], "config": p["config"],
-            "config_path": p["config_path"], "model": p["model"], "budget_usd": p["budget_usd"],
-            "timeout_minutes": p["timeout_minutes"], "session_id": p["session_id"],
+            "config_path": p["config_path"], "config_sha256": self.config_sha, "model": p["model"],
+            "budget_usd": p["budget_usd"], "timeout_minutes": p["timeout_minutes"], "session_id": p["session_id"],
             "command": p["command"], "tier": p["tier"], "status": "running", "started": now_iso(),
-            "ended": None, "pid": None, "exit_code": None, "cost_usd": None, "terminal_reason": None,
-            "denials": [], "files": [], "checks": {}, "last_text": "", "stderr_tail": "",
+            "ended": None, "pid": None, "pid_created": None, "exit_code": None, "cost_usd": None,
+            "terminal_reason": None, "denials": [], "files": [], "checks": {}, "last_text": "", "stderr_tail": "",
+            "warnings": [], "state_changed": [], "config_changed": False,
             "resume": f"claude --resume {p['session_id']}",
         }
         self.cmd = p["cmd"]
         self.before = snapshot(ctx)
+        self.before_state = state_snapshot(ctx)
 
     def save(self):
         self.ctx.write_state(f"runs/{self.id}.json", self.record)
@@ -367,11 +662,23 @@ class Run:
             self.events.append(item)
             self.cond.notify_all()
 
+    def warn(self, text):
+        self.record["warnings"].append(text)
+        self.push({"kind": "warning", "text": text})
+
     def start(self):
         kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WIN else {"start_new_session": True}
         self.proc = subprocess.Popen(self.cmd, cwd=REPO, env=self.ctx.env(), stdin=subprocess.DEVNULL,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
+        try:
+            self.job = Job(self.proc)
+        except OSError as e:
+            self.job = None
+            self.warn(f"could not put the run in a job object ({e}); Cancel falls back to taskkill /T")
         self.record["pid"] = self.proc.pid
+        self.record["pid_created"] = process_created(self.proc.pid)
+        if self.stopped:  # cancelled while it was starting
+            self.kill_all()
         self.save()
         self.readers = [threading.Thread(target=self._read_err, daemon=True),
                         threading.Thread(target=self._read_out, daemon=True)]
@@ -380,70 +687,201 @@ class Run:
         threading.Thread(target=self._watch, daemon=True).start()
 
     def _read_err(self):
-        for raw in self.proc.stderr:
-            self.stderr.append(raw.decode("utf-8", "replace").rstrip())
-            del self.stderr[:-40]
+        try:
+            for raw in self.proc.stderr:
+                self.stderr.append(raw.decode("utf-8", "replace").rstrip())
+                del self.stderr[:-40]
+        except (OSError, ValueError):
+            pass
 
     def _read_out(self):
-        for raw in self.proc.stdout:
-            line = raw.decode("utf-8", "replace").strip()
-            if not line:
-                continue
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                event = {"type": "raw", "text": line[:2000]}
-            self.ctx.append_state(f"runs/{self.id}.jsonl", event)
-            if event.get("type") == "result":
-                self.result = event
-            s = summarise(event)
-            for item in s if isinstance(s, list) else [s] if s else []:
-                if item["kind"] == "text":
-                    self.record["last_text"] = item["text"]
-                self.push(item)
+        try:
+            for raw in self.proc.stdout:
+                try:
+                    self._line(raw)
+                except Exception as e:  # noqa: BLE001 - keep reading whatever one line does
+                    self.push({"kind": "raw", "text": f"(a line the UI could not handle: {e})"})
+        except (OSError, ValueError):
+            pass
+
+    def _line(self, raw):
+        line = raw.decode("utf-8", "replace").strip()
+        if not line:
+            return
+        try:
+            event = json.loads(line)
+        except ValueError:
+            event = {"type": "raw", "text": line[:2000]}
+        self.ctx.append_state(f"runs/{self.id}.jsonl", event)
+        if isinstance(event, dict) and event.get("type") == "result":
+            self.result = event
+        s = summarise(event)
+        for item in s if isinstance(s, list) else [s] if s else []:
+            if item["kind"] == "text":
+                self.record["last_text"] = item["text"]
+            self.push(item)
 
     def _watch(self):
-        limit = float(self.record["timeout_minutes"]) * 60
+        code = None
         try:
-            code = self.proc.wait(timeout=limit)
-        except subprocess.TimeoutExpired:
-            self.stop("timed out")
-            code = self.proc.wait()
-        for th in self.readers:  # let the readers drain what the process wrote
-            th.join(timeout=10)
-        for pipe in (self.proc.stdout, self.proc.stderr):
+            limit = (_num(self.record.get("timeout_minutes")) or DEFAULTS["timeout_minutes"]) * 60
+            deadline = time.monotonic() + limit
+            while True:
+                try:
+                    code = self.proc.wait(timeout=max(0.05, min(1.0, deadline - time.monotonic())))
+                    break
+                except subprocess.TimeoutExpired:
+                    if time.monotonic() >= deadline and not self.stopped:
+                        self.stop("timed out")
+            # `claude` has exited. Anything it left behind (a background command, a grandchild) goes now:
+            # it could hold stdout open, and the readers, and so the run, would never end.
+            self.kill_all()
+            end = time.monotonic() + READER_GRACE
+            for th in self.readers:
+                th.join(timeout=max(0.0, end - time.monotonic()))
+            for th, pipe in zip(self.readers, (self.proc.stderr, self.proc.stdout)):
+                if th.is_alive():  # closing a pipe a thread is reading would block: leave it to the daemon
+                    self.warn("the run's output was still open after every process had ended; stopped reading it")
+                    continue
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
+        except Exception as e:  # noqa: BLE001 - the run must still end
+            self.warn(f"the UI hit an error while watching the run: {e!r}")
             try:
-                pipe.close()
+                self.kill_all()
+            except Exception:  # noqa: BLE001
+                pass
+        finally:
+            self.finish(code)
+
+    def kill_all(self):
+        """Kill every process this run started (the job), whether or not `claude` itself is still there."""
+        if self.job:
+            try:
+                self.job.kill()
+                return
             except OSError:
                 pass
-        self.finish(code)
-
-    def stop(self, why):
-        if self.proc.poll() is None:
-            self.stopped = why
-            self.push({"kind": "stop", "text": why})
+        if self.proc is not None and self.proc.poll() is None:
             kill_tree(self.proc.pid)
 
+    def stop(self, why):
+        if self.done:
+            return
+        if self.proc is None or self.proc.poll() is None:
+            if not self.stopped:
+                self.stopped = why
+                self.push({"kind": "stop", "text": why})
+        if self.proc is not None:
+            self.kill_all()
+
     def finish(self, code):
-        rec, res = self.record, self.result or {}
+        """Wrap the run up. Whatever fails here, the run ends with a status and leaves _active."""
+        rec = self.record
+        try:
+            self._wrap_up(code)
+        except Exception as e:  # noqa: BLE001
+            self.warn(f"the UI hit an error while wrapping up the run: {e}")
+            rec["status"] = "failed"
+        finally:
+            if rec.get("status") == "running":
+                rec["status"] = "failed"
+            rec["ended"] = rec.get("ended") or now_iso()
+            self.done = True
+            if self.job:
+                try:
+                    self.job.close()
+                except OSError:
+                    pass
+            try:
+                self.save()
+            except Exception as e:  # noqa: BLE001 - leave _active even when the record can't be written
+                print(f"helm-ui: could not save run record {self.id}: {e}", file=sys.stderr)
+            self.push({"kind": "done", "text": rec["status"]})
+            with _lock:
+                _active.pop(self.id, None)
+            with self.cond:
+                self.cond.notify_all()
+
+    def _wrap_up(self, code):
+        rec = self.record
+        res = self.result if isinstance(self.result, dict) else {}
         rec["exit_code"] = code
         rec["ended"] = now_iso()
-        rec["cost_usd"] = res.get("total_cost_usd")
-        rec["terminal_reason"] = res.get("terminal_reason")
-        rec["denials"] = [{"tool": d.get("tool_name"),
-                           "input": str((d.get("tool_input") or {}).get("file_path")
-                                        or (d.get("tool_input") or {}).get("command") or "")[:300]}
-                          for d in res.get("permission_denials") or []]
+        for step in (self._check_state, self._check_config):  # each on its own: one failing doesn't skip the other
+            try:
+                step()
+            except Exception as e:  # noqa: BLE001
+                self.warn(f"the UI could not finish a safety check: {e}")
+        rec["cost_usd"] = _num(res.get("total_cost_usd"))
+        reason = res.get("terminal_reason")
+        rec["terminal_reason"] = reason if isinstance(reason, str) else None
+        rec["denials"] = denials(res.get("permission_denials"))
         if res.get("result") and isinstance(res.get("result"), str):
             rec["last_text"] = res["result"][:2000]
         rec["stderr_tail"] = "\n".join(self.stderr[-15:])
         rec["files"] = changed(self.before, snapshot(self.ctx))
-        rec["checks"] = {f: check_report(self.ctx, f, rec["args"]) for f in rec["files"]}
+        checks = {}
+        for f in rec["files"]:
+            try:
+                checks[f] = check_report(self.ctx, f, rec["args"])
+            except Exception as e:  # noqa: BLE001
+                bad = {"ok": False, "exit": None, "output": f"the check could not run: {e}"}
+                checks[f] = {"claims": bad, "drift": dict(bad)}
+        rec["checks"] = checks
         rec["status"] = status_of(rec, res, self.stopped)
-        self.save()
-        self.push({"kind": "done", "text": rec["status"]})
-        with _lock:
-            _active.pop(self.id, None)
+
+    def _check_state(self):
+        """security.md #2: the run may not write the UI's own state (share passes, claims caches, run
+        records). The command denies it; this catches what got through. A file under .helm-ui/ that
+        changed during the run and that the UI didn't write itself is listed; a cache one is deleted
+        (the UI works it out again), anything else (settings.json, another run's record) is kept and flagged."""
+        mine = {f"runs/{self.id}.json", f"runs/{self.id}.jsonl"}
+        suspects = []
+        for rel, st in state_snapshot(self.ctx).items():
+            if rel in mine or rel.endswith(".tmp") or self.before_state.get(rel) == st:
+                continue
+            if core.own_write((self.ctx.state_dir / rel).resolve()) == st:
+                continue
+            suspects.append(rel)
+        removed = []
+        for rel in suspects:
+            if rel.split("/", 1)[0] in ("share", "cache"):
+                try:
+                    (self.ctx.state_dir / rel).unlink()
+                    removed.append(rel)
+                except OSError:
+                    pass
+        self.record["state_changed"] = sorted(suspects)
+        if suspects:
+            kept = [r for r in suspects if r not in removed]
+            self.warn("files under .helm-ui/ changed during the run and the UI did not write them: "
+                      + ", ".join(sorted(suspects))
+                      + (f". Deleted the cached ones ({', '.join(sorted(removed))}); they are worked out again"
+                         if removed else "")
+                      + (f". Kept, check them by hand: {', '.join(sorted(kept))}" if kept else ""))
+
+    def _check_config(self):
+        sha, _, _ = config_now(self.ctx)
+        if self.config_sha and sha != self.config_sha:
+            self.record["config_changed"] = True
+            self.warn("the config file changed while the run was going: the run may have read the new "
+                      "version, not the one that was checked; plan it again to be sure")
+
+
+def denials(items):
+    """result.permission_denials as [{tool, input}], whatever shape the items have."""
+    out = []
+    for d in items if isinstance(items, list) else []:
+        if isinstance(d, dict):
+            inp = d.get("tool_input")
+            what = (inp.get("file_path") or inp.get("command") or "") if isinstance(inp, dict) else (inp or "")
+            out.append({"tool": _short(d.get("tool_name") or "", 80), "input": _short(what)})
+        else:
+            out.append({"tool": _short(d, 80), "input": ""})
+    return out
 
 
 def share_audience(args):
@@ -497,50 +935,102 @@ def status_of(rec, res, stopped):
 
 
 def running():
+    """The run this server is running, or None (see live_orphan for one from before a restart)."""
     with _lock:
         return next(iter(_active.values()), None)
 
 
+def live_orphan(ctx):
+    """The record of a run from before a server restart whose process is still alive (checked by pid
+    and creation time), or None. It counts as running: one run at a time."""
+    for rec in records(ctx):
+        if rec.get("orphaned"):
+            return rec
+    return None
+
+
 def start(ctx, plan_id):
+    if not isinstance(plan_id, str):
+        plan_id = ""
     with _lock:
         _prune_plans()
-        p = _plans.pop(plan_id or "", None)
+        p = _plans.get(plan_id)
         if p is None:
             raise HttpError(404, "no such plan (plans expire after 15 minutes): plan the run again")
         if _active:
+            raise HttpError(409, "another run is going: one run at a time")
+    if live_orphan(ctx):
+        raise HttpError(409, "another run is going (one started before the UI restarted): cancel it first")
+    sha, cfg, err = config_now(ctx)
+    if sha != p.get("config_sha256"):
+        with _lock:
+            _plans.pop(plan_id, None)
+        raise HttpError(409, "the config changed since this plan: plan the run again")
+    found, _, _ = config_checks(ctx, p["keys"], cfg, err)
+    if found:
+        with _lock:
+            _plans.pop(plan_id, None)
+        raise HttpError(409, "the config no longer passes the checks: " + "; ".join(found))
+    with _lock:
+        p = _plans.pop(plan_id, None)
+        if p is None:
+            raise HttpError(404, "no such plan (plans expire after 15 minutes): plan the run again")
+        if _active:
+            _plans[plan_id] = p
             raise HttpError(409, "another run is going: one run at a time")
         run = Run(ctx, p)
         _active[run.id] = run
     try:
         run.start()
-    except OSError as e:
-        with _lock:
-            _active.pop(run.id, None)
+    except Exception as e:  # noqa: BLE001 - a run that can't start must not stay in _active
+        run.kill_all()
+        run.done = True
+        if run.job:
+            run.job.close()
         run.record.update(status="failed", ended=now_iso(), last_text=f"could not start claude: {e}")
-        run.save()
+        try:
+            run.save()
+        finally:
+            with _lock:
+                _active.pop(run.id, None)
     return run.record
 
 
 # -- records ----------------------------------------------------------------------
 
+_UNREADABLE = object()
+
+
 def records(ctx):
-    """Every run record, newest first. A `running` record no live run owns becomes `interrupted`
-    when its pid is gone (a server restart); with the pid still alive it is marked `orphaned`."""
+    """Every run record, newest first. A `running` record no live run owns is `orphaned` when its
+    process is still alive and is the same process (pid and creation time); otherwise it becomes
+    `interrupted` (written once). A record that can't be read is listed as `broken`; it never
+    stops the list loading."""
     folder = ctx.state_dir / "runs"
     out = []
     live = {r.id for r in list(_active.values())}
     for f in sorted(folder.glob("*.json"), reverse=True) if folder.is_dir() else []:
-        rec = ctx.read_state(f"runs/{f.name}")
-        if not isinstance(rec, dict):
-            continue
-        if rec.get("status") == "running" and rec.get("id") not in live:
-            if pid_alive(rec.get("pid")):
-                rec["orphaned"] = True
-            else:
-                rec["status"] = "interrupted"
-                rec["ended"] = rec.get("ended") or now_iso()
-                ctx.write_state(f"runs/{f.name}", rec)
-        out.append(rec)
+        try:
+            rec = ctx.read_state(f"runs/{f.name}", _UNREADABLE)
+            if not isinstance(rec, dict):
+                out.append({"id": f.stem, "status": "broken", "skill": None, "args": "",
+                            "broken": "the record can't be read as a JSON object"})
+                continue
+            if rec.get("status") == "running" and rec.get("id") not in live:
+                if same_process(rec.get("pid"), rec.get("pid_created")):
+                    rec["orphaned"] = True
+                else:
+                    rec["status"] = "interrupted"
+                    rec["ended"] = rec.get("ended") or now_iso()
+                    rec.pop("orphaned", None)
+                    try:
+                        ctx.write_state(f"runs/{f.name}", rec)
+                    except (OSError, ValueError):
+                        pass  # shown as interrupted anyway; written next time
+            out.append(rec)
+        except Exception as e:  # noqa: BLE001
+            out.append({"id": f.stem, "status": "broken", "skill": None, "args": "",
+                        "broken": f"{type(e).__name__}: {e}"})
     return out
 
 
@@ -554,16 +1044,18 @@ def record(ctx, run_id):
 
 
 def event_log(ctx, run_id, limit=2000):
-    """The summarised events of a finished run, read back from its .jsonl."""
+    """The summarised events of a finished run, read back from its .jsonl. A line that isn't JSON is
+    skipped; one of an unexpected shape is shown as raw text."""
     path = ctx.state_dir / "runs" / f"{run_id}.jsonl"
     out = []
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 try:
-                    s = summarise(json.loads(line))
-                except json.JSONDecodeError:
+                    event = json.loads(line)
+                except ValueError:
                     continue
+                s = summarise(event)
                 out.extend(s if isinstance(s, list) else [s] if s else [])
     except OSError:
         pass
@@ -575,7 +1067,8 @@ def event_log(ctx, run_id, limit=2000):
 @route("GET", "/api/runs/status")
 def api_status(ctx, req):
     r = running()
-    return {"claude": claude_status(ctx), "settings": settings(ctx), "running": r.record if r else None}
+    return {"claude": claude_status(ctx), "settings": settings(ctx),
+            "running": r.record if r else live_orphan(ctx)}
 
 
 @route("POST", "/api/runs/plan")
@@ -615,12 +1108,17 @@ def api_cancel(ctx, req):
         live.stop("cancelled")
         return {"ok": True}
     rec = record(ctx, rid)
-    if rec.get("orphaned") and pid_alive(rec.get("pid")):
-        kill_tree(rec["pid"])
-        rec.update(status="cancelled", ended=now_iso())
+    if rec.get("orphaned"):
+        if same_process(rec.get("pid"), rec.get("pid_created")):  # checked again just before the kill
+            kill_tree(rec["pid"])
+            rec.update(status="cancelled", ended=now_iso())
+            rec.pop("orphaned", None)
+            ctx.write_state(f"runs/{rid}.json", rec)
+            return {"ok": True}
+        rec.update(status="interrupted", ended=rec.get("ended") or now_iso())
         rec.pop("orphaned", None)
         ctx.write_state(f"runs/{rid}.json", rec)
-        return {"ok": True}
+        raise HttpError(409, "that run's process is gone: marked interrupted")
     raise HttpError(409, "that run is not running")
 
 

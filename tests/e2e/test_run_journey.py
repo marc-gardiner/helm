@@ -67,6 +67,36 @@ class RunJourney(unittest.TestCase):
             proc.terminate()
             proc.wait(timeout=30)
 
+    def test_mode_buttons_fill_only_literal_words(self):
+        """usability.md U6: a mode button puts no placeholder syntax in the arguments, and a plan with
+        placeholder syntax left in is refused, saying why."""
+        proc, url, _ = serve("success", self.tmp)
+        args = "input[aria-label='Arguments']"
+        try:
+            with Browser() as b:
+                b.go(url)
+                b.hash("#/run/new/capacity-plan")
+                b.wait_text("Check and show approval")
+                mode = "hours [start end] [--move person:<id>=<team> | duty:<id>=<team>]"
+                b.wait_text(mode)
+                b.click_text(mode, "button")
+                self.assertEqual(b.js(f"document.querySelector({args!r}).value"), "hours ")
+                self.assertEqual(b.js(f"document.querySelector({args!r}).placeholder"), mode)
+                b.hash("#/run/new/backlog-health")
+                b.wait_text("[team|all]")
+                b.click_text("[team|all]", "button")
+                self.assertEqual(b.js(f"document.querySelector({args!r}).value"), "")
+                self.assertEqual(b.js(f"document.querySelector({args!r}).placeholder"), "[team|all]")
+                b.fill(args, "[team|all]")
+                b.click_text("Check and show approval", "button")
+                b.wait_text("Refused", timeout=120)
+                self.assertIn("placeholder", b.text("main"))
+                self.assertNotIn("Approve and run", b.text("main"))
+                self.assertEqual(b.errors, [])
+        finally:
+            proc.terminate()
+            proc.wait(timeout=30)
+
     def test_signed_out_offers_no_run(self):
         proc, url, _ = serve("signed-out", self.tmp)
         try:

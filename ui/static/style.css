@@ -152,3 +152,10 @@ section.share { margin-top: 18px; }
 .share-row { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .share-row pre { margin: 6px 0 0; }
 textarea.copy-fallback { display: block; width: 100%; margin-top: 6px; font-family: var(--mono); font-size: 12px; }
+
+/* lane A: runs */
+.run-warnings, .run-notes { background: var(--internal-soft); color: var(--warn); padding: 8px 12px; border-radius: 6px; margin: 8px 0; }
+.run-warnings ul, .run-notes ul { margin: 4px 0 0; padding-left: 18px; }
+.status-broken, .status-interrupted { background: var(--grey-soft); color: var(--grey); }
+.runlog li.ev-warning { color: var(--warn); }
+.runlog li.ev-raw { color: var(--muted); }

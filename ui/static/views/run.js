@@ -27,11 +27,20 @@ async function form(main, skill, app) {
     !claude.available ? el("div.error", claude.reason || "Claude Code is not available") : null,
     status.running ? el("div.error", "Another run is going: ", el("a", { href: href("run", status.running.id) }, "see it")) : null,
     modes.length ? el("div.toolbar", el("span.muted", "Modes:"),
-      modes.map(m => el("button", { onclick: () => { argsBox.value = m; } }, m))) : null,
+      modes.map(m => el("button", { onclick: () => useMode(m) }, m))) : null,
+    settingsNotes(status.settings),
     el("div.toolbar", el("label", "Arguments ", argsBox)),
     el("div.toolbar", el("label", "Model ", model), el("label", "Budget $ ", budget), planBtn),
     card,
   );
+
+  // A mode is an argument hint ("draft <slug|id>", "hours [start end]", "[team|all]"): fill in only its
+  // literal leading words and show the whole hint as the box's placeholder, so no syntax gets approved.
+  function useMode(m) {
+    argsBox.value = modeLiteral(m);
+    argsBox.placeholder = m;
+    argsBox.focus();
+  }
 
   async function doPlan() {
     planBtn.disabled = true;
@@ -42,6 +51,25 @@ async function form(main, skill, app) {
     } catch (e) { clear(card, errorBox(e)); }
     planBtn.disabled = false;
   }
+}
+
+// The literal words a mode starts with, up to its first placeholder: "draft <slug|id>" -> "draft ",
+// "hours [start end] [...]" -> "hours ", "[team|all]" -> "", "review" -> "review".
+export function modeLiteral(m) {
+  const words = [];
+  for (const w of String(m).trim().split(/\s+/)) {
+    if (!w || /^[<[({]/.test(w) || /[|<>[\]]/.test(w)) break;
+    words.push(w);
+  }
+  const all = String(m).trim().split(/\s+/).length;
+  return words.length ? words.join(" ") + (words.length < all ? " " : "") : "";
+}
+
+const PLACEHOLDER = /<[^<>]*>|\[[^[\]]*\]/;
+
+function settingsNotes(settings) {
+  const notes = (settings && settings.notes) || [];
+  return notes.length ? el("div.run-notes", el("strong", "Settings ignored: "), el("ul", notes.map(n => el("li", n)))) : null;
 }
 
 function approval(p) {
@@ -55,6 +83,8 @@ function approval(p) {
     el("span.muted", "Session"), el("code", p.session_id),
   );
   const box = el("div.panel", el("h2", p.refused ? "Refused" : "Approve this run"), kv,
+    PLACEHOLDER.test(p.args || "") ? el("div.error", "The arguments still hold placeholder syntax (<…> or […]) from the skill's hint: put real values in their place.") : null,
+    settingsNotes({ notes: p.settings_notes }),
     el("p", p.note),
     el("details", el("summary", "Command"), el("pre", p.command.join(" "))));
   if (p.refused) {
@@ -83,8 +113,15 @@ async function progress(main, id) {
   const result = el("div");
   clear(main, head, el("h2", "Progress"), log, result);
   const show = rec => {
+    if (rec.broken) {
+      clear(head, el("h1", `Run ${rec.id} `, statusBadge(rec.status)),
+        el("div.error", `This run's record can't be read: ${rec.broken}`));
+      return;
+    }
+    const warnings = rec.warnings || [];
     clear(head,
-      el("h1", `/${rec.skill} ${rec.args}`.trim(), " ", statusBadge(rec.status)),
+      el("h1", `/${rec.skill} ${rec.args || ""}`.trim(), " ", statusBadge(rec.status)),
+      warnings.length ? el("div.run-warnings", el("strong", "Warnings"), el("ul", warnings.map(w => el("li", w)))) : null,
       el("div.kv",
         el("span.muted", "Started"), el("span", when(rec.started)),
         el("span.muted", "Ended"), el("span", rec.ended ? when(rec.ended) : "running…"),
@@ -100,8 +137,11 @@ async function progress(main, id) {
     );
     if (rec.status !== "running") clear(result, outcome(rec));
   };
-  const line = item => log.append(el(`li.ev-${item.kind}`,
-    el("span.badge", item.tool || item.kind), " ", item.text || ""));
+  const line = item => {
+    if (!item || typeof item !== "object") return;
+    log.append(el(`li.ev-${String(item.kind || "raw").replace(/[^a-z-]/gi, "")}`,
+      el("span.badge", String(item.tool || item.kind || "raw")), " ", String(item.text ?? "")));
+  };
   show(data.record);
   data.events.forEach(line);
   if (!data.live) return;
@@ -123,7 +163,7 @@ function outcome(rec) {
       "no report": "The run wrote no report. Its last text is below.",
       "report has check failures": "A written report fails claims-check or drift-check.",
       "not shareable": "The --share version failed share-check; it must not be shared.",
-      "interrupted": "The server stopped while this run was going.",
+      "interrupted": "The server stopped while this run was going (a run's processes stop with the server), or its process can no longer be shown to be the one the run started.",
       "failed": "The run failed. Its last text and error output are below.",
     }[rec.status];
     if (why) box.append(el("p", why));

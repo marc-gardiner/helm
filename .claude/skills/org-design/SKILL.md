@@ -1,6 +1,6 @@
 ---
 name: org-design
-argument-hint: "review | draft <change>"
+argument-hint: "review | draft <change> | move <unit> <team> [--people <ids>]"
 description: >
   Audit whether the department's team shape is right, and design changes to it. review = the
   current-state map (teams by type, span, cognitive load, cost), the seams and misplaced
@@ -10,8 +10,10 @@ description: >
   cost, and the decision for the VP. Reads the org structure, service map, knowledge ownership,
   initiatives, capacity, and lead levels directly. Activate on "org design", "/org-design",
   "is this the right team structure", "org review", "team topology", "should we reorg",
-  "Conway's law check", "team boundaries", "who should own <service>". Produces a report or
-  proposal in the configured output_dir.
+  "Conway's law check", "team boundaries", "who should own <service>", "should this become a
+  platform team", "what if we move <service> to <team>". move <unit> <team> = the autonomy and
+  capacity effect of one ownership move, every number from a script, ownership from the
+  world-model snapshot. Produces a report or proposal in the configured output_dir.
 ---
 
 # org-design
@@ -41,6 +43,12 @@ transition.
 - [ ] Lead fit: where a structural change lines up with a lead's growth gap or retention risk (`career.lead-levels`) — a move that fixes structure and a career at once.
 - [ ] 2-3 target shapes, each with what it fixes, disruption (low/med/high), and the $ delta from `monthly_people_cost_usd`.
 - [ ] A recommendation that names the one decision, its owner, and its deadline (tie to the next planning date where it fits — e.g., in the mock data, FY27 planning on 2026-09-30).
+- [ ] Ownership from the world-model snapshot: units in dispute or unowned are named as such, never given an owner by this skill.
+- [ ] Platform-team question: for each platform-shaped service held by a stream team, whether it should move to a platform team, stay with a service contract, or seed a new platform team — with the `move` numbers for the move option.
+- [ ] Co-change domains: the cross-team co-change pairs from `code.activity` (code that changes together but sits with different teams), each with the boundary move that would make it internal and that move's numbers.
+- [ ] Team composition vs the AI roadmap, where `tools.ai-adoption` has data: which teams the AI tools reach by SDLC stage, and any team shape the roadmap needs that no team has. "No data for tools.ai-adoption" when it has none.
+- [ ] Job descriptions and skill rubrics for a new or reshaped team are handed to `hiring-kit rubric` with the team's remit, not written here.
+- [ ] Report opens with `templates/_header.md` and ends with a Figures table; every move number has a `python scripts/org-move.py ... --fact <id>` Check; `claims-check.py` and `drift-check.py` pass.
 - [ ] Report → `<output_dir>/org-design-review-<date>.md`.
 
 ### `draft <change>`
@@ -48,7 +56,17 @@ transition.
 - [ ] The dollar delta is real — computed from squad `monthly_people_cost_usd` and headcount, not hand-waved.
 - [ ] Every affected named person from `career.engineers` / `career.lead-levels` gets a line: what changes for them and whether it helps or hurts their trajectory.
 - [ ] Reversibility called: one-way or two-way door.
+- [ ] When the change moves a unit (system, repo or path), the "Move effect" section of the template filled from `python scripts/org-move.py` for each option that moves something.
 - [ ] Proposal → `<output_dir>/org-change-<slug>-<date>.md`.
+
+### `move <unit> <team> [--people <ids>]`
+- [ ] The unit's current owner from the world-model snapshot (latest `world-model-*.json` in `<output_dir>`; with none, the script rebuilds it and the report says "no snapshot; rebuilt"). A unit in dispute is not costed until Marc names the current owner (`--from`) or records an answer.
+- [ ] Autonomy effect per team, before and after: other teams it waits on, services it consumes from other teams, consumer pairs it serves, high-friction edges in and out, cross-team co-change commits.
+- [ ] Capacity effect per team, before and after: engineers, net feature sprints (`planning.capacity`), headcount and monthly cost — moved with the people named in `--people` at the losing team's average; with no people, the receiving team takes the serving load on the same capacity, and the report says so.
+- [ ] Knowledge effect: primary and secondary holders of the moved system in the receiving team after the move; a move that leaves 0 primary holders strands the knowledge.
+- [ ] Department effect: platform-shaped services held by non-platform teams, before and after.
+- [ ] Every number from `scripts/org-move.py`, each in the Figures table with its `--fact` Check.
+- [ ] Report → `<output_dir>/org-move-<unit-slug>-<team>-<date>.md`.
 
 ## Data it reads
 
@@ -59,11 +77,21 @@ transition.
 - `planning.capacity` + `planning.roadmap-candidates` — the binding constraint and the FY27 demand the shape has to serve
 - `career.lead-levels` + `leads.profiles` — lead growth gaps and retention risk, for the lead-fit read
 - `career.engineers` — who a move would relocate, and their level and focus
+- `org.ownership-claims` + `repos.settings` + `people.names` — the ownership claims the world-model snapshot is built from, when the script has to rebuild it (`people.names` only checks ids; no name is shown)
+- `code.activity` — code that changes together (co-change), for the domain-fit question and a move's co-change effect
+- `tools.ai-adoption` — which teams the AI tools reach, by SDLC stage, for team composition vs the AI roadmap
 
 ## Phases
 
 ### 0 — Mode
-Parse `$ARGUMENTS`: `review` (default) or `draft <change>`.
+Parse `$ARGUMENTS`: `review` (default), `draft <change>`, or `move <unit> <team>
+[--people <ids>]`.
+
+### 0b — Ownership
+Read the latest `<output_dir>/world-model-*.json` (the `world-model` skill writes
+it). If there is none, `scripts/org-move.py` rebuilds it in memory; say "no
+snapshot; rebuilt from the ownership claims" in the report. Use its owners as the
+current shape; list its conflicts and unowned units that touch a team you discuss.
 
 ### 1 — Map the current shape
 Build the current-state table from `org`. For each squad state its type,
@@ -85,6 +113,27 @@ pressure — in the mock data it is load breadth, not span.
   without moving people, (B) extract or transfer ownership, (C) rebalance remits.
   Cost each in dollars and in disruption.
 
+### 2b — Move numbers (review, draft, move)
+For every move you put forward (a target shape, a draft option, or the `move` mode
+itself), run `python scripts/org-move.py --unit <unit> --to <team> [--people <ids>]`
+(add `--from <team>` only when Marc has said who owns a disputed unit). With no
+arguments it prints the current per-team shape. Copy its before / after numbers;
+do not compute any yourself. Read them as:
+- **Autonomy:** fewer teams waited on and fewer high-friction edges out = more
+  autonomy for that team. A move usually moves dependence rather than removing it:
+  say who gains and who now waits.
+- **Capacity:** serving load (consumer pairs, high-friction edges in) landing on a
+  team whose net sprints don't change is the capacity cost. In the mock data,
+  Platform is the binding constraint, so any move onto it without people is a
+  capacity question first.
+- **Knowledge:** 0 primary holders in the receiving team strands the system — pair
+  the move with a transfer plan (`knowledge-map`) or move a holder.
+- **Co-change:** a cross-team co-change pair that becomes internal is a boundary
+  the code already wants (e.g., in the mock data, the analytics SDK path that
+  changes with experimentation assignment).
+Run each option separately (e.g., with and without the people who would move) so
+the proposal compares them on the same numbers.
+
 ### 3 — Lead fit
 Cross the structural options with `career.lead-levels`. Where a change gives a lead
 the scope their next level needs (e.g., in the mock data, Priya wants staff-shaped
@@ -100,8 +149,12 @@ change would overload a lead still ramping (in the mock data, Tomás), say that 
 - **draft:** the recommendation with sequencing and a transition table.
 
 ### 5 — Write
-Put the `Config:` line under the title, then save to the path for the mode. End every run with the single most time-sensitive
-decision and its deadline.
+Open with `templates/_header.md` (Config, As of, Tier — private, since it reads the
+lead levels and roster — Sources, Summary), then save to the path for the mode. End
+with the Figures table: one row per number from `org-move.py`, fact ids
+`org-move.<unit-slug>.<team>.<metric>.<before|after>`, Check
+`python scripts/org-move.py --unit <unit> --to <team> [--people <ids>] --fact <team>.<metric>.<before|after>`.
+End every run with the single most time-sensitive decision and its deadline.
 
 ## House rules
 
@@ -122,3 +175,5 @@ decision and its deadline.
   2026-09-22).
 - **Tie the timing to a real gate** — the next planning cycle (in the mock data,
   FY27 planning on 2026-09-30), a launch, or a renewal. A structural change with no forcing date does not happen.
+- **Don't settle ownership here.** A unit the world-model snapshot has in dispute is costed only after its owner is named; org-design never picks the owner of a conflict.
+- **A move moves dependence.** Report who stops waiting and who starts, not just the team that looks better.

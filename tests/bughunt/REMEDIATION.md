@@ -251,6 +251,7 @@ Line numbers are for commit `dbfc105`.
 - **Kind:** functional (false pass).
 - **Fix:** run command-confirm twice. Without `--strict`: expect exit 0, the W1 text, and no `ERROR` lines. With `--strict`: expect exit 1, the W1 text, and still no `ERROR` lines. The simplest way: apply the "no other errors" rule to every case (`len(errors) == 0` for a case whose expected text is a `WARN`, `== 1` for an `ERROR` case), and add the non-strict run for any `WARN` case. Why it works: the case then proves the planted fault is a warning and is the only fault.
 - **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Status:** fixed. Every config case now checks the error count: exactly one `ERROR` for an `ERROR` case, none for a `WARN` or a passing case. A `WARN` case run with `--strict` is also run without it, and must exit 0 with the warning text and no `ERROR`. The `run-tests.py` docstring says so. With the stand-in checker that adds an `ERROR` to command-confirm, the copy now prints `FAIL  tests/configs/command-confirm.toml` and exits 1; the correct stand-in still passes.
 - **Greps run:** `command-confirm`, `--strict`, `extra`, `run-tests` over the known sources and both logs. No hits about this.
 
 ### HB-017 · Adding a fixture file fails the equivalence test, because the allowed widening lists today's files

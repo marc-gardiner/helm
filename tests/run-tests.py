@@ -6,7 +6,8 @@
 1. scripts/check-fixtures.py passes on mock-data/
 2. scripts/check-config.py passes on helm.config.example.toml
 3. Each test config in tests/configs/ gives the expected result: the negative
-   ones fail with the expected error code and message, the positive ones pass
+   ones fail with the expected error code and message and no other error, the
+   positive ones pass, and a warning case passes without --strict and fails with it
 4. tests/test_equivalence.py: every skill reads the same files as before the
    config change
 5. tests/bughunt/ regression tests, and tests/features/ (one file per feature
@@ -71,8 +72,15 @@ def main():
         code, out = run(["scripts/check-config.py", "--quiet", "--config", f"tests/configs/{name}", *extra])
         errors = [l for l in out.splitlines() if l.startswith("ERROR")]
         ok = code == want_code and want_text in out
-        if want_code == 1 and not extra:
-            ok = ok and len(errors) == 1  # the one planted fault, nothing else
+        # The one planted fault, nothing else: one ERROR for an error case, none otherwise.
+        ok = ok and len(errors) == (1 if want_text.startswith("ERROR") else 0)
+        if want_text.startswith("WARN") and "--strict" in extra:
+            # A warning must not fail on its own: without --strict the config passes.
+            plain = [a for a in extra if a != "--strict"]
+            code2, out2 = run(["scripts/check-config.py", "--quiet", "--config", f"tests/configs/{name}", *plain])
+            errors2 = [l for l in out2.splitlines() if l.startswith("ERROR")]
+            ok = ok and code2 == 0 and want_text in out2 and not errors2
+            out += "\n(without --strict)\n" + out2
         results.append((f"tests/configs/{name} -> exit {want_code}", ok, out))
     for name in sorted(set(CONFIG_CASES) - set(on_disk)):
         results.append((f"tests/configs/{name}", False, "listed in run-tests.py but missing on disk"))

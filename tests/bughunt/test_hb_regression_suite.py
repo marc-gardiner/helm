@@ -153,7 +153,6 @@ class TestHB016(unittest.TestCase):
         (root / "scripts" / "check-fixtures.py").write_text("print('0 failed')\n", encoding="utf-8")
         (root / "tests" / "test_equivalence.py").write_text("print('22/22 skills match')\n", encoding="utf-8")
 
-    @bughunt
     def test_command_confirm_case_fails_when_the_config_has_an_error(self):  # HB-016: command-confirm only checks "fails with --strict", not "warns only"
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)

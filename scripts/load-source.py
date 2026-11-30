@@ -96,16 +96,19 @@ def apply_fields(data, fields):
 
     When a dict has both `source_name` and a field already called `helm_name`, the
     renamed field wins and the original `helm_name` field is not passed on, whatever
-    order the two appear in (HB-107): the config's map says what `helm_name` means."""
+    order the two appear in (HB-107): the config's map says what `helm_name` means.
+    Two Helm names for one source field each get a copy of it (HB-119)."""
     if not fields:
         return data
-    back = {source: helm for helm, source in fields.items()}
+    back = {}
+    for helm, source in fields.items():
+        back.setdefault(source, []).append(helm)
     if isinstance(data, dict):
         out = {k: apply_fields(v, fields) for k, v in data.items()
                if k not in back and not (k in fields and fields[k] in data)}
         for k, v in data.items():
-            if k in back:
-                out[back[k]] = apply_fields(v, fields)
+            for helm in back.get(k, ()):
+                out[helm] = apply_fields(v, fields)
         return out
     if isinstance(data, list):
         return [apply_fields(v, fields) for v in data]

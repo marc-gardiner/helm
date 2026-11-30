@@ -61,7 +61,6 @@ class TestHB118(unittest.TestCase):
 
 
 class TestHB119(unittest.TestCase):
-    @bughunt
     def test_two_helm_names_for_one_source_field_both_arrive(self):  # HB-119: apply_fields' reverse map keeps only the last Helm name
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)

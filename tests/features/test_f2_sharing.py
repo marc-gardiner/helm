@@ -28,7 +28,15 @@ class SharingTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def share(self, report, audience="leads", cfg=None):
-        return run_script("share-check", report, "--share", audience, "--config", cfg or self.cfg)
+        """share-check with a temp config; the report (copied when it is a fixture) names
+        that config, as a report built with it would (a mismatch fails, HB-114)."""
+        cfg = cfg or self.cfg
+        report = Path(report)
+        if report.parent != Path(self.tmp.name):
+            report = self.report(report.read_text(encoding="utf-8"), name=report.name)
+        report.write_text(report.read_text(encoding="utf-8").replace(
+            "Config: example", f"Config: {Path(cfg).as_posix()}"), encoding="utf-8")
+        return run_script("share-check", report, "--share", audience, "--config", cfg)
 
     def report(self, text, name="r.md"):
         p = Path(self.tmp.name) / name
@@ -99,6 +107,15 @@ class TestShareCheck(SharingTest):
         self.assertEqual(code, 1, out + err)
         self.assertIn("no 'Tier:'", out)
         self.assertIn("no 'Sources:' keys", out)
+
+    def test_report_built_with_another_config_fails(self):
+        for header in ("Config: example", "Config: local", "Config: elsewhere/real.toml", ""):
+            with self.subTest(header=header or "no Config line"):
+                text = (REPORTS / "share-ok.md").read_text(encoding="utf-8").replace("Config: example", header)
+                p = self.report(text, name="other.md")
+                code, out, err = run_script("share-check", p, "--share", "leads", "--config", self.cfg)
+                self.assertEqual(code, 1, out + err)
+                self.assertIn("Config:" if not header else "the report was built with config", out)
 
     def test_no_leak_check_configured_fails(self):
         cfg = write_config(self.tmp.name, {"people.names": LEAK_SOURCES["people.names"]}, name="noleak.toml")

@@ -46,16 +46,6 @@ Open questions from the 2026-11 smoke test. `scripts/check-fixtures.py` passes; 
 
 - [ ] Judgement calls to settle: lead-score scale vs readiness labels, Kai missing from the watch list, the Datawatch saving ($60k vs $93.6k linear), the Savings Plan saving baseline, whether the observability passthrough is Datawatch, three (not two) platform capabilities in stream teams, debt-paydown candidates counted in demand, and per-squad sizes for roadmap candidates
 
-## Proven bugs not yet fixed (bug loop 2026-11-29, batch 2)
-
-Each has a gated failing repro in `tests/bughunt/` (run with `HELM_BUGHUNT=1`) and fix instructions in `tests/bughunt/REMEDIATION.md`. Fixing one = make its repro pass, drop the gate.
-
-- [ ] HB-013 + HB-014 — `okr-review` draft mode uses `planning.capacity` without declaring it, and the equivalence test misses the dropped input
-- [ ] HB-015 + HB-016 — `run-tests.py`: the skills-bad case uses the active config (false fail under `HELM_CONFIG` or a local config); `command-confirm.toml` passes even when it also has an error
-- [ ] HB-017 — `test_equivalence.py`'s widening allowance lists today's fixture files, so adding a valid post-mortem or initiative fails the suite
-- [ ] HB-018 + HB-019 — `check-fixtures.py`: attrition-rate tolerance too loose; `check_meetings` mishandles quarterly cadence, a 1:1 in hours, and a monthly 1:1
-- [ ] HB-020 — W1 misses SQL `DROP`/`INSERT`/`TRUNCATE`, `curl -d/-F/-T`, `gh api -f`, `gh issue comment`, `gh secret set`
-
 ## Extensions to existing skills
 
 - [ ] `growth-plan` — full performance-review drafting (not just the development plan)

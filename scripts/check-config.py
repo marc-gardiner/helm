@@ -36,16 +36,29 @@ otherwise. Every message carries a code so tests can match it:
     E4  a docs/SOURCES.md key is missing from the config
     E5  a skill or template still names a mock-data path, or isn't UTF-8 text
     E6  output_dir is inside the repo but not git-ignored
-    E7  helm.config.local.toml is not git-ignored, or git tracks it anyway
+    E7  helm.config.local.toml is not git-ignored, or git tracks it anyway; or
+        the config in force sits inside the repo under another name (outside
+        tests/ and mock-data/, where configs are test fixtures), reads real data
+        (as E9 defines it), and is not git-ignored or is tracked
     E8  a docs/SOURCES.md key has no valid `Tier:` line (private / internal /
-        shareable), or its `Drop fields:` line is missing or malformed
+        shareable), or its `Drop fields:` line is missing or malformed, or the
+        key has two sections (the loader and share-check then refuse it)
     E9  a config that reads real data has its output_dir inside the repo, even
         a git-ignored one. Real = the file is helm.config.local.toml, or any
         command or mcp source (other than `python scripts/...`, Helm's own
-        checks), or any file/glob/docs path outside the repo's mock-data/ and
-        tests/ folders
+        checks), or any file/glob/docs path or `context` file outside the
+        repo's mock-data/ and tests/ folders (links followed: a link inside
+        mock-data/ to a folder elsewhere is outside)
     W1  a command's `run`, or an mcp source's `server` or `notes`, contains a
-        write word (create, update, delete, post, merge, rm, ...) or `--confirm`
+        write word (create, update, delete, post, merge, rm, drop, insert, ...)
+        or `--confirm`; a `run` also warns on `comment` and `set`, and on curl
+        sending a body (-d, --data*, --json, -F, --form*, -T, unless -G) or
+        `gh api` sending a field (-f, -F, --field, --raw-field, --input, unless
+        the method is GET or it is a GraphQL query, not a mutation), and on a
+        write to a file: a `>` / `>>` redirect (not to /dev/null or nul, not
+        2>&1), `tee`, or a `--write`, `--write-*` (not curl's `--write-out`) or
+        `--save` flag. The loader refuses the same commands, and claims-check
+        refuses a Check that has one
     W2  a private path is inside the repo
     W3  every source a skill reads is none or missing, so it can't run
     W4  a docs/command/mcp source has no `notes`
@@ -59,6 +72,7 @@ import datetime as dt
 import glob as globlib
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -94,7 +108,18 @@ WRITE_WORDS = {
     "create", "update", "delete", "transition", "push", "send",
     "post", "put", "patch", "merge", "close", "rm", "del", "remove",
     "commit", "apply", "edit", "move", "archive", "assign",
+    "drop", "insert", "truncate", "upsert",  # SQL that changes or destroys data
 }
+# Verbs in a command that are usually nouns in prose (notes), so only a `run` is
+# scanned for them: `gh issue comment`, `gh secret set`.
+COMMAND_WRITE_WORDS = {"comment", "set"}
+# Flags that make a tool write with no verb in sight: curl sends a POST with a body
+# (-d, --data*, --json, -F, --form*) or a PUT with -T, unless -G/--get turns the data
+# into a query string; `gh api` sends a POST with a field or input, unless the method is GET.
+CURL_BODY_LONG = re.compile(r"--(data(-[a-z]+)?|json|form(-string)?|upload-file)$")
+CURL_NO_ARG = set("sSLkivfg#G")  # short flags that may sit in front of -d/-F/-T in a cluster
+GH_FIELD_LONG = {"--field", "--raw-field", "--input"}
+NULL_DEVICES = {"/dev/null", "nul"}  # a redirect here writes nothing
 CONFIRM_FLAG = re.compile(r"--confirm\b", re.IGNORECASE)
 HARMLESS = re.compile(r"post-?mortems?", re.IGNORECASE)  # "post" here is not an HTTP POST
 WORD_PIECE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
@@ -110,6 +135,102 @@ def write_word(text):
             if piece.lower() in WRITE_WORDS:
                 return piece.lower()
     return None
+
+
+def _write_flag(tokens):
+    """The curl or `gh api` flag in one command segment that makes it write; None if none."""
+    names = [Path(t).name.lower().removesuffix(".exe") for t in tokens]
+    if "curl" in names:
+        args = tokens[names.index("curl") + 1:]
+        if any(a in ("-G", "--get") or (a[:1] == "-" and a[1:2] != "-" and "G" in a) for a in args):
+            return None
+        for a in args:
+            if a.startswith("--"):
+                if CURL_BODY_LONG.match(a.split("=", 1)[0]):
+                    return a.split("=", 1)[0]
+            elif a.startswith("-") and len(a) > 1:
+                for ch in a[1:]:
+                    if ch in "dFT":
+                        return "-" + ch
+                    if ch not in CURL_NO_ARG:
+                        break  # an option that takes a value: the rest is its value
+    for i in range(len(names) - 1):
+        if names[i] == "gh" and names[i + 1] == "api":
+            args = tokens[i + 2:]
+            if args[:1] == ["graphql"] and "mutation" not in " ".join(args).lower():
+                return None  # a GraphQL query is sent as a POST but only reads
+            joined = " ".join(args).upper()
+            if re.search(r"(--METHOD[ =]|-X ?)GET\b", joined):
+                return None
+            for a in args:
+                name = a.split("=", 1)[0]
+                if name in GH_FIELD_LONG:
+                    return name
+                if a[:2] in ("-f", "-F") and not a.startswith("--"):
+                    return a[:2]
+    return None
+
+
+def _shell_tokens(run):
+    """`run` as shell tokens, with `>`, `>>`, `|`, `&&`, `;` ... as their own tokens
+    (quoted text stays one token, so `python -c "print(1>0)"` has no redirect)."""
+    try:
+        lx = shlex.shlex(run, posix=True, punctuation_chars=True)
+        lx.whitespace_split = True
+        return list(lx)
+    except ValueError:  # unbalanced quotes: split crudely, so a `>` is still seen
+        return re.findall(r"[();<>|&]+|[^\s();<>|&]+", run)
+
+
+def command_file_write(run):
+    """A shell redirect into a file, `tee`, or a `--write*` / `--save` flag in `run`
+    (HB-111); None if there is none. A redirect to a null device (/dev/null, nul)
+    and a descriptor copy (2>&1) don't write; curl's `--write-out` only prints.
+    A shortened flag counts too (`--wr`, `--sav`), since argparse accepts one.
+    claims-check uses this part alone: a Check runs a Helm script with no shell, and
+    its fact ids are full of verbs (`commit-done`, `update-gap`) that write nothing."""
+    tokens = _shell_tokens(run)
+    start = True
+    for i, t in enumerate(tokens):
+        if t and set(t) <= set("();<>|&"):
+            if ">" in t:
+                target = tokens[i + 1] if i + 1 < len(tokens) else ""
+                if t.endswith("&") and (target.isdigit() or target == "-"):
+                    pass  # 2>&1: one stream into another
+                elif target.lower().rstrip(":") not in NULL_DEVICES:
+                    return ">>" if ">>" in t else ">"
+            start = any(c in t for c in "|;&") and ">" not in t
+            continue
+        if start and Path(t).name.lower().removesuffix(".exe") == "tee":
+            return "tee"
+        start = False
+        name = t.split("=", 1)[0].lower()
+        if (len(name) > 2 and ("--save".startswith(name) or "--write".startswith(name))) or (
+                name.startswith("--write-") and name != "--write-out"):
+            return name
+    return None
+
+
+def command_write_word(run):
+    """write_word() for a command's `run`, plus the command-only verbs, the
+    curl / `gh api` flags that write, and a write to a file (a `>` / `>>`
+    redirect, `tee`, `--write*`, `--save`). None if the command looks read-only.
+    The loader refuses what this finds, and so does claims-check for a Check."""
+    w = write_word(run)
+    if w:
+        return w
+    for chunk in re.split(r"[^A-Za-z]+", run):
+        if chunk.lower() in COMMAND_WRITE_WORDS:
+            return chunk.lower()
+    for seg in re.split(r"\|\|?|;|&&", run):
+        try:
+            tokens = shlex.split(seg)
+        except ValueError:
+            tokens = seg.split()
+        f = _write_flag(tokens)
+        if f:
+            return f
+    return command_file_write(run)
 
 KEY_HEADING = re.compile(r"^### `([^`]+)`\s*$")
 TIER_LINE = re.compile(r"^Tier:\s*(.*?)\s*$")
@@ -140,13 +261,21 @@ def load_source_meta(path=None):
 
     `tier` is one of TIERS, or None when the section has no valid `Tier:` line.
     `drop_fields` is a list of field names ([] for `none`), or None when the
-    `Drop fields:` line is missing or malformed. `errors` says what is wrong.
+    `Drop fields:` line is missing or malformed. A key with two sections has both
+    None, whatever either says (HB-118). `errors` says what is wrong.
     """
     meta, key, seen = {}, None, {}
     for line in Path(path or SOURCES_DOC).read_text(encoding="utf-8").splitlines():
         m = KEY_HEADING.match(line)
         if m:
             key = m.group(1)
+            if key in meta:  # a second section for the same key: trust neither copy (HB-118)
+                meta[key].update(tier=None, drop_fields=None)
+                meta[key]["errors"].append("defined twice in docs/SOURCES.md, so neither copy's "
+                                           "Tier or Drop fields line can be trusted; keep one section")
+                seen[key] |= {"tier", "drop"}
+                key = None  # the second section's lines are not read
+                continue
             meta[key] = {"tier": None, "drop_fields": None, "errors": []}
             seen[key] = set()
             continue
@@ -335,13 +464,27 @@ def shown(path):
 
 
 def is_test_path(path, base=REPO):
-    """True if a source path (a pattern or not) is inside the repo's mock-data/ or tests/."""
-    p = os.path.normcase(os.path.abspath(resolve_path(path, base)))
-    for folder in ("mock-data", "tests"):
-        root = os.path.normcase(os.path.abspath(base / folder))
-        if p == root or p.startswith(root + os.sep):
-            return True
-    return False
+    """True if a source path (a pattern or not) is inside the repo's mock-data/ or tests/.
+
+    Links are followed first (HB-120): a symlink or junction under mock-data/ that
+    points at a folder outside it is not test data. For a pattern, the folder before
+    the first wildcard is followed, and so is every file the pattern matches now."""
+    target = resolve_path(path, base)
+    roots = [os.path.normcase(str(Path(base / folder).resolve())) for folder in ("mock-data", "tests")]
+
+    def inside(p):
+        q = os.path.normcase(str(Path(p).resolve()))
+        return any(q == root or q.startswith(root.rstrip(os.sep) + os.sep) for root in roots)
+
+    reached = [target] if target.exists() else []
+    if _has_pattern(path):
+        parts = target.parts
+        cut = next((i for i, part in enumerate(parts) if _has_pattern(part)), len(parts))
+        reached.append(Path(*parts[:cut]) if cut else target)
+        reached += [Path(m) for m in globlib.iglob(str(target), recursive=True)]
+    else:
+        reached.append(target)
+    return all(inside(p) for p in reached)
 
 
 def real_data_reasons(config, config_path):
@@ -361,6 +504,10 @@ def real_data_reasons(config, config_path):
         elif kind in ("file", "glob", "docs") and isinstance(src.get("path"), str) \
                 and not is_test_path(src["path"]):
             reasons.append(f"source '{key}' reads {src['path']}, outside mock-data/ and tests/")
+    context = config.get("context") if isinstance(config.get("context"), list) else []
+    for p in context:  # every skill reads these first (CLAUDE.md rule 2), so they are data too (HB-121)
+        if isinstance(p, str) and not is_test_path(p):
+            reasons.append(f"context file {p} is outside mock-data/ and tests/")
     return reasons
 
 
@@ -474,7 +621,7 @@ class Checker:
             if kind in ("docs", "command", "mcp") and not src.get("notes"):
                 self.warn("W4", f"source '{key}': kind '{kind}' has no 'notes' saying where to look")
             if kind == "command" and "run" in src:
-                w = write_word(str(src["run"]))
+                w = command_write_word(str(src["run"]))
                 if w:
                     self.warn("W1", f"source '{key}': command contains a write word '{w}' "
                                     f"- sources must be read-only: {src['run']}")
@@ -611,6 +758,23 @@ class Checker:
             # A .gitignore rule does not stop git committing a file it already tracks.
             self.error("E7", "helm.config.local.toml is tracked by git even though it is ignored "
                              "- run `git rm --cached helm.config.local.toml`")
+        # The config in force, under another name inside the repo, that reads real data (HB-122):
+        # real configs come only through a git-ignored file (plan principle 2). A config in
+        # tests/ or mock-data/ is a test fixture (the line E9 draws for data paths).
+        here = Path(self.config_path)
+        same = lambda p: os.path.normcase(str(Path(p).resolve()))  # noqa: E731
+        if not inside_repo(here) or same(here) == same(LOCAL_CONFIG) or is_test_path(here):
+            return
+        reasons = real_data_reasons(self.config, here)
+        if not reasons:
+            return
+        why = f"it reads real data ({reasons[0]}{', and more' if len(reasons) > 1 else ''})"
+        if git_ignored(here) is False:
+            self.error("E7", f"config {shown(here)} is inside the repo and not git-ignored, but {why} "
+                             "- `git add .` would commit it; move it outside the repo or use helm.config.local.toml")
+        elif git_tracked(here) is True:
+            self.error("E7", f"config {shown(here)} is tracked by git, but {why} "
+                             f"- run `git rm --cached {shown(here)}` and move it outside the repo")
 
     # W2 — private data should never live in the repo
     def check_private(self):

@@ -66,6 +66,20 @@ def type_ok(value, want):
     raise ValueError(want)
 
 
+def _in(value, group):
+    """`value in group`, False for a value that can't be a member (a list or object
+    where a name should be: the shape check has already listed it, HB-115)."""
+    try:
+        return value in group
+    except TypeError:
+        return False
+
+
+def _names(items, field):
+    """The string values of `field` across the objects in `items`."""
+    return {x.get(field) for x in items if isinstance(x, dict) and isinstance(x.get(field), str)}
+
+
 def check(snap):
     """Every problem with a snapshot, as a list of strings (empty when it is valid)."""
     errors = []
@@ -91,31 +105,33 @@ def check(snap):
                 elif not type_ok(item[field], want):
                     errors.append(f"{where}.{field} should be {want}: {item[field]!r}")
             key = item.get("id", item.get("unit"))
-            if name != "conflicts" and key in ids:
+            if name != "conflicts" and _in(key, ids):
                 errors.append(f"{where}: duplicate id {key!r}")
-            ids.add(key)
-    teams = {t.get("id") for t in snap["teams"] if isinstance(t, dict)}
-    people = {p.get("id") for p in snap["people"] if isinstance(p, dict)}
+            if isinstance(key, str):
+                ids.add(key)
+    teams = _names(snap["teams"], "id")
+    people = _names(snap["people"], "id")
     for i, t in enumerate(x for x in snap["teams"] if isinstance(x, dict)):
-        if t.get("type") not in TEAM_TYPES:
+        if not _in(t.get("type"), TEAM_TYPES):
             errors.append(f"teams[{i}] ({t.get('id')}): type {t.get('type')!r} is not one of {', '.join(sorted(TEAM_TYPES))}")
-        if t.get("lead_id") and t["lead_id"] not in people:
+        if t.get("lead_id") and not _in(t["lead_id"], people):
             errors.append(f"teams[{i}] ({t.get('id')}): lead_id {t['lead_id']!r} is not in people")
     for i, p in enumerate(x for x in snap["people"] if isinstance(x, dict)):
-        if p.get("team") not in teams:
+        if not _in(p.get("team"), teams):
             errors.append(f"people[{i}] ({p.get('id')}): team {p.get('team')!r} is not in teams")
     for name in ("repos", "workstreams"):
         for i, r in enumerate(x for x in snap[name] if isinstance(x, dict)):
-            if r.get("owner_team") is not None and r.get("owner_team") not in teams:
+            if r.get("owner_team") is not None and not _in(r.get("owner_team"), teams):
                 errors.append(f"{name}[{i}] ({r.get('id')}): owner_team {r.get('owner_team')!r} is not in teams")
-    in_conflict = {c.get("unit") for c in snap["conflicts"] if isinstance(c, dict)}
+    in_conflict = _names(snap["conflicts"], "unit")
     unit_ids = set()
     for i, u in enumerate(snap["units"]):
         if not isinstance(u, dict):
             continue
         where = f"units[{i}] ({u.get('id')})"
-        unit_ids.add(u.get("id"))
-        if u.get("kind") not in UNIT_KINDS:
+        if isinstance(u.get("id"), str):
+            unit_ids.add(u.get("id"))
+        if not _in(u.get("kind"), UNIT_KINDS):
             errors.append(f"{where}: kind {u.get('kind')!r} is not one of {', '.join(sorted(UNIT_KINDS))}")
         claims = u.get("claims") if isinstance(u.get("claims"), list) else []
         claimed = set()
@@ -130,28 +146,28 @@ def check(snap):
                     and type_ok(answer.get("source"), "str") and is_date(answer.get("date"))):
                 errors.append(f"{where}: answer must be {{owner_team, source, date}} with an ISO date")
                 answer = None
-        if owner is not None and owner not in teams:
+        if owner is not None and not _in(owner, teams):
             errors.append(f"{where}: owner_team {owner!r} is not in teams")
         if answer is not None:
             if owner != answer["owner_team"]:
                 errors.append(f"{where}: an answer says {answer['owner_team']!r}, but owner_team is {owner!r}")
-            if u.get("id") in in_conflict:
+            if _in(u.get("id"), in_conflict):
                 errors.append(f"{where}: answered, but still listed in conflicts")
         elif len(claimed) > 1:
             if owner is not None:
                 errors.append(f"{where}: claims disagree ({', '.join(sorted(claimed))}), so owner_team must be null, not {owner!r}")
-            if u.get("id") not in in_conflict:
+            if not _in(u.get("id"), in_conflict):
                 errors.append(f"{where}: claims disagree ({', '.join(sorted(claimed))}), but the unit is not in conflicts")
         elif len(claimed) == 1:
             agreed = next(iter(claimed))
             if owner != agreed:
                 errors.append(f"{where}: every claim says {agreed!r}, so owner_team must be {agreed!r}, not {owner!r}")
-            if u.get("id") in in_conflict:
+            if _in(u.get("id"), in_conflict):
                 errors.append(f"{where}: every claim agrees, but the unit is listed in conflicts")
         elif owner is not None:
             errors.append(f"{where}: no claims and no answer, so owner_team must be null, not {owner!r}")
     for i, c in enumerate(x for x in snap["conflicts"] if isinstance(x, dict)):
-        if c.get("unit") not in unit_ids:
+        if not _in(c.get("unit"), unit_ids):
             errors.append(f"conflicts[{i}]: unit {c.get('unit')!r} is not in units")
     return errors
 

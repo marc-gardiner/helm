@@ -10,13 +10,15 @@ answers they gave when they read `mock-data/` paths directly.
 python tests/run-tests.py
 ```
 
+Every check names its own config, so the result is the same whatever config is active: the config checks pass `--config`, and `HELM_CONFIG` is removed from every step's environment.
+
 | Check | What it proves |
 |---|---|
 | `scripts/check-fixtures.py` | The mock data's summary totals match its detail rows |
 | `scripts/check-config.py --strict` on the example config | Every key is set, every path exists, no skill or template names a `mock-data/` path, reports land somewhere git ignores |
 | Each file in `configs/` | The negative configs fail with the expected error, and only that error; the positive ones pass |
 | `--skills tests/skills-bad` | Four broken skill files — an unknown key, no "Data it reads", an empty group in a `*` bullet, a Windows-style mock path — are each caught once (E3 x3, E5) |
-| `test_equivalence.py` | Every skill reads exactly the files it read before the change (commit `49b3387`), resolved through the example config, and no old single-file read has silently become a whole multi-file key. The deliberate widenings (`security-posture`, `operating-rhythm`) are listed in the script |
+| `test_equivalence.py` | Every skill reads exactly the files it read before the change (commit `49b3387`), resolved through the example config, and no old single-file read has silently become a whole multi-file key. The deliberate widenings are listed in the script by source key (plus keys the Riva TODO plan added), so a new fixture file under an allowed key is not a widening |
 
 ## Test configs (`configs/`)
 
@@ -42,8 +44,10 @@ Each is `helm.config.example.toml` with one change.
 | `outdir.toml` | `output_dir = "~/.helm-test-output/"` | passes; used by the output skill run |
 
 E7 (local config not git-ignored, or tracked by git anyway) is a property of the repo, not of a config,
-so no config file tests it; `tests/bughunt/test_hb_check_config_gates.py` (HB-001) does. E8 (a key in
-`docs/SOURCES.md` with no valid `Tier:` or `Drop fields:` line) is a property of that file, so
+so no config file tests it; `tests/bughunt/test_hb_check_config_gates.py` (HB-001) does. E7's other
+half (a real config saved in the repo under another name) skips configs in `tests/` and `mock-data/`, so
+the configs here may model real ones; `tests/bughunt/test_hb_a_config.py` (HB-122) tests it. E8 (a key in
+`docs/SOURCES.md` with no valid `Tier:` or `Drop fields:` line, or defined twice) is a property of that file, so
 `features/test_change_b.py` tests it with altered copies passed through `--sources`. The full list of
 codes is in `scripts/check-config.py`'s docstring.
 

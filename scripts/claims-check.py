@@ -7,12 +7,17 @@ Each row of the report's `## Figures` table (Fact id | Figure | Value | Source |
 Check) whose Check is set is run from the repo root, and what it prints is
 compared with the row's Value: as text after trimming, or numerically when both
 are numbers (12 == 12.0). A Check must start `python scripts/` and name a script
-in scripts/; anything else is refused, never run. Checks run with HELM_CONFIG set
+in scripts/, and must not write a file: a Check with `--write`, `--write-*` or
+`--save` (or a shortened form of one), a `>` redirect or `tee` - the file writes
+check-config W1 warns on and the loader refuses - is refused, never run. Anything
+else is refused too. Checks run with HELM_CONFIG set
 to the config in force (--config, else HELM_CONFIG, local, example), and must be
 read-only and print only the value.
 
-Exit code 0 when every Check agrees (rows with no Check are listed as unchecked),
-1 on any wrong value, refused or failing Check, or a fact id given two values.
+Every table in the Figures section is read (outer pipes optional). Exit code 0
+when every Check agrees (rows with no Check are listed as unchecked), 1 on any
+wrong value, refused or failing Check, a fact id given two values, or a Figures
+table without a Fact id, Value or Check column (its rows can't be read).
 Standard library only.
 """
 
@@ -42,6 +47,9 @@ def check_command(check):
     script = (REPO / argv[1]).resolve()
     if script.parent != (REPO / "scripts").resolve() or script.suffix != ".py" or not script.is_file():
         return None, f"{argv[1]} is not a script in scripts/"
+    w = ls.cc.command_file_write(check)  # the loader's and W1's file-write check (HB-112)
+    if w:
+        return None, f"a Check must be read-only; it has '{w}'"
     return argv, None
 
 
@@ -90,12 +98,19 @@ def main(argv=None):
         print(f"claims-check: no such report: {report}")
         return 1
     config_path, _ = ls.cc.choose_config(args.config)
-    parsed, results = run_checks(report, Path(config_path).resolve(), args.timeout)
+    try:
+        parsed, results = run_checks(report, Path(config_path).resolve(), args.timeout)
+    except rp.ReportError as e:
+        print(f"claims-check: {e}")
+        return 1
     print(f"claims-check: {report}")
     if not parsed["figures_found"]:
         print("no Figures table - nothing to check")
         return 0
     counts = {}
+    for problem in parsed["figures_problems"]:  # a table it couldn't read fails (HB-113)
+        counts["error"] = counts.get("error", 0) + 1
+        print(f"  ERROR      {problem}")
     for status, row, detail in results:
         counts[status] = counts.get(status, 0) + 1
         fact, value = row.get("fact_id", ""), row.get("value", "")

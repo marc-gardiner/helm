@@ -60,7 +60,9 @@ The resolution rule is in `CLAUDE.md`.
 `helm.config.local.toml` (git-ignored) points keys at a real workspace. Neither the
 local config nor anything it points at — data or reports — ever enters this repo.
 `scripts/check-config.py` validates a config and the skills against it; a config
-that reads real data must write its reports outside the repo (E9).
+that reads real data must write its reports outside the repo (E9), and may sit
+inside the repo only as the git-ignored local config (E7). Its `context` files count
+as data it reads, and a link inside `mock-data/` counts as where it points.
 
 Each key in `docs/SOURCES.md` also has a `Tier:` (private / internal / shareable)
 and a `Drop fields:` list. A config entry may add a `fields` map that renames a real
@@ -78,7 +80,7 @@ Check. Four scripts check a report before anyone relies on it:
 |---|---|
 | `claims-check.py <report>` | a Check prints a different value than the report states |
 | `drift-check.py <report>` | the report contradicts an earlier report on the same fact id and as-of date |
-| `share-check.py <report> --share leads\|manager` | the report or any source it read is private, or the leak check finds a name |
+| `share-check.py <report> --share leads\|manager` | the report or any source it read is private, its `Config:` line names another config than the one in force, or the leak check finds a name |
 | `leak-check.py <report>` | a person's or customer's name from `people.names` appears (run as the `checks.leak` source) |
 
 High-stakes reports also get a challenge step (a fresh pass that re-checks each

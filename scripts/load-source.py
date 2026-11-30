@@ -17,10 +17,15 @@ What it prints (JSON on stdout):
     glob (all JSON)  {"files": {path: data}}
     file/glob/docs   {"files": [paths], "fields": {...}, "drop_fields": [...], "note": ...}
       not JSON         the skill reads the files itself and must not read the dropped fields
-    command          the command's JSON output, renamed and dropped (or {"stdout": text, ...})
+    command          the command's JSON output, renamed and dropped; JSON Lines output
+                     becomes a list of its records. Other text is {"stdout": text, ...} only
+                     when the key drops nothing; with dropped fields it is refused (exit 1).
+                     Output that isn't UTF-8 is refused (exit 1), never patched.
                      Refused (exit 1) if `run` has a write word, as check-config W1 sees it
     mcp              {"mcp": server, "notes": ..., "fields": {...}, "drop_fields": [...]}
     none / missing   {"none": true} and exit 0
+    A key whose docs/SOURCES.md `Drop fields:` line is missing or unreadable is refused (exit 1).
+    A `file` path that matches more than one file is refused (exit 1): use `glob`.
 
 `--get` takes a dotted path (`systems.0.id`; a number indexes a list) and prints
 just that value, so a report's Figures table can use it as a Check command.
@@ -70,20 +75,41 @@ def resolve(key, config=None):
 
 
 def drop_list(key, sources_doc=None):
-    """The fields docs/SOURCES.md says to drop for `key` ([] if none or the key isn't there)."""
-    entry = cc.load_source_meta(sources_doc).get(key) or {}
-    return list(entry.get("drop_fields") or [])
+    """The fields docs/SOURCES.md says to drop for `key` ([] if `none` or the key isn't there).
+
+    A key whose `Drop fields:` line is missing or can't be read is refused, never read
+    as "drop nothing" (HB-109; check-config E8 reports the same line)."""
+    entry = cc.load_source_meta(sources_doc).get(key)
+    if entry is None:
+        return []
+    if entry.get("drop_fields") is None:
+        why = "; ".join(e for e in entry.get("errors", []) if "Drop fields" in e) or "no readable 'Drop fields:' line"
+        raise SourceError(f"docs/SOURCES.md has no readable Drop fields line for {key} ({why}), "
+                          "so the loader can't tell what to remove (check-config E8)")
+    return list(entry["drop_fields"])
 
 
 # -- renames and drops -----------------------------------------------------
 
 def apply_fields(data, fields):
-    """Rename keys in every dict at any depth: fields = {helm_name: source_name}."""
+    """Rename keys in every dict at any depth: fields = {helm_name: source_name}.
+
+    When a dict has both `source_name` and a field already called `helm_name`, the
+    renamed field wins and the original `helm_name` field is not passed on, whatever
+    order the two appear in (HB-107): the config's map says what `helm_name` means.
+    Two Helm names for one source field each get a copy of it (HB-119)."""
     if not fields:
         return data
-    back = {source: helm for helm, source in fields.items()}
+    back = {}
+    for helm, source in fields.items():
+        back.setdefault(source, []).append(helm)
     if isinstance(data, dict):
-        return {back.get(k, k): apply_fields(v, fields) for k, v in data.items()}
+        out = {k: apply_fields(v, fields) for k, v in data.items()
+               if k not in back and not (k in fields and fields[k] in data)}
+        for k, v in data.items():
+            for helm in back.get(k, ()):
+                out[helm] = apply_fields(v, fields)
+        return out
     if isinstance(data, list):
         return [apply_fields(v, fields) for v in data]
     return data
@@ -129,15 +155,22 @@ def command_argv(run, extra=()):
 
 def run_command(run, extra=(), env=None, timeout=120):
     """Run a read-only command from the repo root; refuse one with a write word. Returns CompletedProcess."""
-    w = cc.write_word(run)
+    w = cc.command_write_word(run)
     if w:
         raise SourceError(f"refused: command contains a write word '{w}' - sources must be read-only: {run}")
     argv, shell = command_argv(run, extra)
     try:
-        return subprocess.run(argv, shell=shell, cwd=REPO, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", env=env, timeout=timeout)
+        r = subprocess.run(argv, shell=shell, cwd=REPO, capture_output=True, env=env, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise SourceError(f"command failed to run: {run}: {e}") from e
+    # stdout is the data: read it exactly or not at all, never with bytes swapped
+    # for U+FFFD (HB-110). stderr is only ever shown in a message.
+    try:
+        out = r.stdout.decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise SourceError(f"the command's output is not UTF-8 ({e.reason} at byte {e.start}); "
+                          f"make it print UTF-8: {run}") from e
+    return subprocess.CompletedProcess(r.args, r.returncode, out, r.stderr.decode("utf-8", errors="replace"))
 
 
 # -- loading ---------------------------------------------------------------
@@ -149,22 +182,37 @@ def _read_json(path):
         raise SourceError(f"{cc.shown(path)} is not readable JSON: {e}") from e
 
 
+def _json_lines(text):
+    """The records of JSON Lines text (one JSON value per non-blank line), or None if it isn't that."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    try:
+        return [json.loads(line) for line in lines]
+    except json.JSONDecodeError:
+        return None
+
+
 def load(key, config=None, sources_doc=None):
     """The data for `key`, with the config's `fields` renames and SOURCES.md's drops applied."""
     cfg = load_config(config)
     src = resolve(key, cfg)
     kind = src.get("kind")
     fields = src.get("fields") or {}
-    names = drop_list(key, sources_doc)
     if kind == "none":
         out = {"none": True}
         if src.get("missing"):
             out["note"] = f"{key} is not set in the config"
         return out
+    names = drop_list(key, sources_doc)
     if kind in ("file", "glob", "docs"):
         files = cc.resolve_files(src)
         if not files:
             raise SourceError(f"source '{key}': path {src.get('path')} matches no files")
+        if kind == "file" and len(files) > 1:  # one file, never the first of several (HB-106)
+            shown = ", ".join(cc.shown(f) for f in files[:3]) + (", ..." if len(files) > 3 else "")
+            raise SourceError(f"source '{key}': kind 'file' matched {len(files)} files ({shown}) - "
+                              "a file source is one file; use kind 'glob' to read them all")
         if kind != "docs" and all(f.suffix.lower() == ".json" for f in files):
             if kind == "file":
                 return clean(_read_json(files[0]), fields, names)
@@ -177,10 +225,17 @@ def load(key, config=None, sources_doc=None):
         if r.returncode != 0:
             raise SourceError(f"source '{key}': command exited {r.returncode}: {r.stderr.strip()[:300]}")
         try:
-            return clean(json.loads(r.stdout.lstrip("﻿")), fields, names)
+            return clean(json.loads(r.stdout), fields, names)
         except json.JSONDecodeError:
-            return {"stdout": r.stdout, "fields": fields, "drop_fields": names,
-                    "note": "not JSON: never read or repeat the fields in `drop_fields`"}
+            pass
+        records = _json_lines(r.stdout)
+        if records is not None:
+            return clean(records, fields, names)
+        if names:  # the drop can't be applied to text, so the text never leaves (HB-108)
+            raise SourceError(f"source '{key}': the command's output is not JSON or JSON Lines, so its "
+                              f"dropped fields ({', '.join(names)}) can't be removed")
+        return {"stdout": r.stdout, "fields": fields, "drop_fields": names,
+                "note": "not JSON: never read or repeat the fields in `drop_fields`"}
     if kind == "mcp":
         return {"mcp": src.get("server"), "notes": src.get("notes", ""), "fields": fields,
                 "drop_fields": names, "note": "read operations only"}

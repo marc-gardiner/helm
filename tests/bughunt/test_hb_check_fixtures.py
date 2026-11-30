@@ -56,7 +56,6 @@ class FixtureCopy:
 
 
 class TestHB018(unittest.TestCase):
-    @bughunt
     def test_annualised_attrition_one_point_off_fails(self):  # HB-018: tol=1 accepts an attrition rate 1 point off the rows
         # 3 leavers over 8 months, 27 people -> 16.7%, which rounds to 17.
         with FixtureCopy() as fx:
@@ -72,7 +71,6 @@ class TestHB018(unittest.TestCase):
 
 
 class TestHB019(unittest.TestCase):
-    @bughunt
     def test_quarterly_meeting_is_valid(self):  # HB-019: a valid cadence other than daily/weekly/fortnightly/monthly is called a broken fixture
         # A 60-minute quarterly meeting adds ~0.08 h/week; the stated ~7.5 h/week still holds.
         with FixtureCopy() as fx:
@@ -83,7 +81,6 @@ class TestHB019(unittest.TestCase):
             code, out = check_fixtures(fx.root)
             self.assertEqual(code, 0, out)
 
-    @bughunt
     def test_one_on_one_cadence_in_hours_is_valid(self):  # HB-019: a 1:1 cadence written in hours crashes with AttributeError
         # 1 hour instead of 45 min for Tomas: ~7.9 h/week, inside the ~7.5 claim's tolerance.
         with FixtureCopy() as fx:
@@ -92,7 +89,6 @@ class TestHB019(unittest.TestCase):
             self.assertNotIn("Traceback", out)
             self.assertEqual(code, 0, out)
 
-    @bughunt
     def test_monthly_one_on_ones_are_not_counted_as_weekly(self):  # HB-019: a monthly 1:1 is counted as weekly, so a wrong hours claim passes
         # Dana, Priya and Tomas monthly: Marc's real load is ~6.3 h/week, so "~7.5" is wrong.
         with FixtureCopy() as fx:

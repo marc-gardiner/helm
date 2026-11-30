@@ -119,7 +119,6 @@ def git_files():
 
 
 class TestHB209(unittest.TestCase):
-    @bughunt
     def test_feature_tests_pass_after_world_model_writes_its_snapshot(self):  # HB-209: a normal world-model --write makes 3 feature tests fail
         files = git_files()
         if not files:

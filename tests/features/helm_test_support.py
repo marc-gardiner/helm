@@ -4,11 +4,14 @@ Test configs are built from helm.config.example.toml with some source lines set 
 added, and written to a temporary folder, so they keep working as keys are added.
 """
 
+import atexit
 import importlib.util
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -45,6 +48,22 @@ def write_config(folder, sources=None, output_dir=None, name="config.toml"):
     p = Path(folder) / name
     p.write_text(config_text(sources, output_dir), encoding="utf-8")
     return p
+
+
+_CLEAN = {}
+
+
+def clean_config():
+    """The example config with output_dir set to an empty temporary folder (made once per run,
+    removed at exit). A script that looks in output_dir for an earlier run's file (the world-model
+    snapshot, a flow baseline) then sees nothing, whatever earlier skill runs left in the repo's
+    .untracked/ (HB-209). Use it wherever a test asserts what happens with no such file."""
+    if "path" not in _CLEAN:
+        folder = Path(tempfile.mkdtemp(prefix="helm-clean-"))
+        atexit.register(shutil.rmtree, folder, ignore_errors=True)
+        (folder / "out").mkdir()
+        _CLEAN["path"] = write_config(folder, output_dir=(folder / "out").as_posix())
+    return _CLEAN["path"]
 
 
 def toml_path(path):

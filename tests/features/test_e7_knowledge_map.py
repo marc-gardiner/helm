@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from helm_test_support import REPO, run_script, write_config
+from helm_test_support import REPO, clean_config, run_script, write_config
 
 HAND_RUN = REPO / "tests" / "baseline" / "knowledge-map-all.md"
 SAMPLE = REPO / "tests" / "baseline" / "knowledge-map-teaching-pairs.md"
@@ -24,6 +24,8 @@ FIELDS_MAP = REPO / "tests" / "configs" / "fields-map.toml"
 
 
 def bus_factor(*args):
+    if "--config" not in args:  # HB-209: never the real output_dir, which may hold a snapshot
+        args = ("--config", clean_config(), *args)
     code, out, err = run_script("bus-factor", "--json", *args)
     assert code == 0, out + err
     return json.loads(out)

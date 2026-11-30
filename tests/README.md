@@ -54,6 +54,10 @@ config here too (one line per file, the same line as in `helm.config.example.tom
 
 One `test_<id>.py` per feature of `plans/riva-todo-features.md`, run by `run-tests.py`
 (`python -m unittest discover -s tests/features`). Fixtures they use live in `fixtures/`.
+A test that asserts what a script does when `output_dir` holds no earlier file (no
+world-model snapshot, no flow baseline) runs it with `helm_test_support.clean_config()`, an
+example config whose `output_dir` is an empty temporary folder, so skill runs that wrote to the
+repo's `.untracked/` can't change the result.
 
 ## Skill-run tests — need a model
 

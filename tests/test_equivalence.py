@@ -107,6 +107,28 @@ def before_paths(text):
     return paths
 
 
+# Files of source keys added after the base (set in main). An old folder glob such as
+# `mock-data/incidents/*` would otherwise count a new key's fixture as read before.
+NEW_KEY_FILES = set()
+
+
+def new_key_files(config, ref):
+    """Files of every file/glob/docs key none of whose files existed at `ref`: a key
+    added after the base, which no old skill text can have meant."""
+    out = set()
+    for src in config["sources"].values():
+        if not isinstance(src, dict) or src.get("kind") not in ("file", "glob", "docs"):
+            continue
+        files = set(cc.resolve_files(src))
+        try:
+            rels = [f.relative_to(REPO).as_posix() for f in files]
+        except ValueError:
+            continue
+        if rels and all(git_show(ref, r) is None for r in rels):
+            out |= files
+    return out
+
+
 def expand_before(paths):
     files = set()
     for p in paths:
@@ -114,7 +136,7 @@ def expand_before(paths):
         if p.endswith("/"):
             p += "*"
         if any(ch in p for ch in "*?["):
-            files |= {f.resolve() for f in REPO.glob(p) if f.is_file()}
+            files |= {f.resolve() for f in REPO.glob(p) if f.is_file()} - NEW_KEY_FILES
         elif (REPO / p).is_file():
             files.add((REPO / p).resolve())
         else:
@@ -146,6 +168,8 @@ def main(argv=None):
 
     config = tomllib.load(open(args.config, "rb"))
     keys = cc.load_source_keys()
+    NEW_KEY_FILES.clear()
+    NEW_KEY_FILES.update(new_key_files(config, args.base))
     old_skills = base_skills(args.base)
     if not old_skills:
         print(f"no skills found at {args.base}")

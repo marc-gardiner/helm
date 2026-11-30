@@ -611,12 +611,535 @@ def check_weekend_dates(c):
                             scan(f"{folder}/{p.name}", f"action '{cells[1][:40]}' due", cell)
 
 
+# ----------------------------------------------------------------------
+# operations, delivery and code keys (incidents.escalations, incidents.reviews,
+# policies.incident, alerts.rules, work.*, repos.settings, quality.sonar,
+# ci.usage, decisions, org.ownership-claims, release.checklists,
+# security.findings, code.activity, tools.ai-adoption)
+#
+# Each fixture is checked against its field list in docs/SOURCES.md (required
+# fields present, nothing unknown, ISO dates, `source` on every record), its
+# cross-references, and every derived figure it states.
+# ----------------------------------------------------------------------
+NOW_UTC = dt.datetime(2026, 9, 1, tzinfo=dt.timezone.utc)  # open escalations count up to here
+SQUADS = ("ledger", "platform", "growth", "mobile")
+QUALITY_GATE_CHECK = "sonar/quality-gate"
+RELEASE_STAGES = ["scope", "handoff", "tester entry", "PO sign-off", "tester exit",
+                  "go/no-go and deploy", "post-release"]
+TICKET_KEY = re.compile(r"^(LED|PLT|GRW|MOB)-\d+$")
+# Planted gaps documented in mock-data/README.md ("Planted for tests").
+CLAIMED_REPOS_NOT_IN_SETTINGS = {"legacy-billing"}   # archived repo still in the team-topology config
+CLAIMED_PEOPLE_NOT_IN_ROSTER = {"jo-reyes"}       # left in June, still in the team-topology config
+# The support-triage match test (E19), fixed before the data is read: which code
+# module each support cluster's complaints land in.
+CODE_SUPPORT_MAP = {
+    "payments-api/src/webhooks/": "TICK-PAY-01",
+    "web-checkout/src/decline/": "TICK-CHK-01",
+    "mobile-app/sdk/analytics/": "TICK-MOB-01",
+    "auth-service/src/refresh/": "TICK-AUTH-01",
+    "growth-web/src/activity-feed/": "TICK-PERF-01",
+    "data-pipelines/export/": "TICK-RPT-01",
+    "settlement-engine/src/tax/": "TICK-BILL-01",
+}
+
+
+class Problems:
+    """Collects record-level problems for one fixture and records a single
+    pass/fail for it, so a 75-ticket file is one line in the report."""
+
+    def __init__(self, c, where, what):
+        self.c, self.where, self.what, self.items = c, where, what, []
+
+    def fields(self, label, rec, required, optional=()):
+        if not isinstance(rec, dict):
+            self.items.append(f"{label}: not an object")
+            return False
+        missing = sorted(set(required) - set(rec))
+        unknown = sorted(set(rec) - set(required) - set(optional))
+        if missing:
+            self.items.append(f"{label}: missing {missing}")
+        if unknown:
+            self.items.append(f"{label}: unknown fields {unknown}")
+        return not missing
+
+    def date(self, label, value, kind="date"):
+        try:
+            if kind == "date":
+                dt.date.fromisoformat(value)
+            else:
+                dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except (TypeError, ValueError, AttributeError):
+            self.items.append(f"{label}: {value!r} is not an ISO {kind}")
+
+    def need(self, ok, msg):
+        if not ok:
+            self.items.append(msg)
+
+    def done(self):
+        shown = self.items[:8] + ([f"... and {len(self.items) - 8} more"] if len(self.items) > 8 else [])
+        self.c.check(self.where, self.what, shown, [])
+
+
+def _utc(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def _hours(a, b):
+    return (_utc(b) - _utc(a)).total_seconds() / 3600
+
+
+def roster_ids(c):
+    """Person ids on the HR roster stand-in: career.engineers plus the leads in org."""
+    ids = {e["id"]: e["squad"] for e in c.json("career/engineers.json")["engineers"]}
+    ids.update({s["lead"]: s["id"] for s in c.json("org.json")["squads"]})
+    return ids
+
+
+def ticket_keys(c):
+    return {t["key"] for t in c.json("work/tickets.json")["tickets"]}
+
+
+def incident_ids(c):
+    return {p.stem for p in (c.data / "incidents").glob("INC-*.md")}
+
+
+def check_incident_policy(c):
+    f = "policies/incident.json"
+    pol = c.json(f)
+    p = Problems(c, f, "field list")
+    p.fields("policy", pol, {"as_of", "source", "pickup_sla_hours", "update_interval_hours",
+                             "channel_required", "severity_triggers"}, {"description"})
+    p.date("as_of", pol.get("as_of"))
+    for t in pol.get("severity_triggers", []):
+        p.fields(f"trigger {t.get('severity')}", t, {"severity", "escalate_to", "within_minutes", "source"})
+    for prio in pol.get("channel_required", []):
+        p.need(prio in pol["pickup_sla_hours"], f"channel_required names unknown priority {prio}")
+    p.need(set(pol["pickup_sla_hours"]) == set(pol["update_interval_hours"]),
+           "pickup_sla_hours and update_interval_hours cover different priorities")
+    p.done()
+
+
+def check_escalations(c):
+    f = "incidents/escalations.json"
+    data = c.json(f)
+    pol = c.json("policies/incident.json")
+    tickets, incs = ticket_keys(c), incident_ids(c)
+    p = Problems(c, f, "field list, dates and cross-references")
+    required = {"key", "summary", "created", "priority", "team", "type", "status", "linked",
+                "first_response", "updates", "history", "pickup_hours", "time_in_status", "source"}
+    optional = {"resolved", "severity", "root_cause", "product", "channel", "customer", "customer_impact"}
+    for e in data["escalations"]:
+        k = e.get("key", "?")
+        if not p.fields(k, e, required, optional):
+            continue
+        for fld in ("created", "first_response", "resolved"):
+            if fld in e:
+                p.date(f"{k} {fld}", e[fld], "datetime")
+        for u in e["updates"]:
+            p.date(f"{k} update", u, "datetime")
+        p.need(e["priority"] in pol["pickup_sla_hours"], f"{k}: priority {e['priority']} not in policies.incident")
+        p.need(e["team"] in SQUADS, f"{k}: unknown team {e['team']}")
+        p.need((e["status"] == "resolved") == ("resolved" in e), f"{k}: status {e['status']} vs resolved field")
+        for ref in e["linked"]:
+            ok = ref in tickets if TICKET_KEY.match(ref) else ref in incs
+            p.need(ok, f"{k}: linked {ref} is not a work.tickets key or an incident file")
+        for h in e["history"]:
+            p.fields(f"{k} history", h, {"status", "at"})
+        p.need(e["source"] == k, f"{k}: source should be the ticket key")
+    p.done()
+
+    # Derived figures: pickup_hours and time_in_status from first_response and history.
+    for e in data["escalations"]:
+        k = e["key"]
+        c.check(f, f"{k} pickup_hours = first_response - created", e["pickup_hours"],
+                round(_hours(e["created"], e["first_response"]), 2), tol=0.01)
+        hist = e["history"]
+        derived = {}
+        for i, h in enumerate(hist):
+            if i + 1 < len(hist):
+                derived[h["status"]] = round(_hours(h["at"], hist[i + 1]["at"]), 2)
+            elif h["status"] != "resolved":
+                derived[h["status"]] = round((NOW_UTC - _utc(h["at"])).total_seconds() / 3600, 2)
+        c.check(f, f"{k} time_in_status = history durations", e["time_in_status"], derived)
+        c.check(f, f"{k} history starts at created", hist[0]["at"], e["created"])
+
+    # Every ticket labelled `escalation` is linked from an escalation, and back.
+    linked = {t for e in data["escalations"] for t in e["linked"] if TICKET_KEY.match(t)}
+    labelled = {t["key"] for t in c.json("work/tickets.json")["tickets"] if "escalation" in t["labels"]}
+    c.check(f"{f} vs work/tickets.json", "tickets labelled escalation = tickets escalations link",
+            sorted(labelled), sorted(linked))
+
+
+def check_reviews(c):
+    f = "incidents/reviews.json"
+    data = c.json(f)
+    tickets, people = ticket_keys(c), roster_ids(c)
+    escs = {e["key"] for e in c.json("incidents/escalations.json")["escalations"]}
+    p = Problems(c, f, "field list, dates and cross-references")
+    for r in data["reviews"]:
+        rid = r.get("id", "?")
+        if not p.fields(rid, r, {"id", "date", "kind", "escalation_keys", "actions", "source"}, {"title"}):
+            continue
+        p.date(f"{rid} date", r["date"])
+        p.need(r["kind"] in ("pir", "rca", "retro"), f"{rid}: kind {r['kind']!r}")
+        for k in r["escalation_keys"]:
+            p.need(k in escs, f"{rid}: escalation {k} not in incidents.escalations")
+        for a in r["actions"]:
+            p.fields(f"{rid} action", a, {"text"}, {"owner_id", "ticket"})
+            if "ticket" in a:
+                p.need(a["ticket"] in tickets, f"{rid}: action ticket {a['ticket']} not in work.tickets")
+            if "owner_id" in a:
+                p.need(a["owner_id"] in people, f"{rid}: owner {a['owner_id']} not on the roster")
+    p.done()
+
+
+def check_alerts(c):
+    f = "alerts/rules.json"
+    p = Problems(c, f, "field list")
+    for a in c.json(f)["alerts"]:
+        aid = a.get("id", "?")
+        if not p.fields(aid, a, {"id", "name", "service", "fires_30d", "actioned_30d", "source"},
+                        {"owner_team", "route"}):
+            continue
+        p.need(a["actioned_30d"] <= a["fires_30d"], f"{aid}: actioned more often than it fired")
+        if "owner_team" in a:
+            p.need(a["owner_team"] in SQUADS, f"{aid}: unknown owner_team {a['owner_team']}")
+    p.done()
+
+
+def check_tickets(c):
+    f = "work/tickets.json"
+    tix = c.json(f)["tickets"]
+    sprints = {s["id"] for s in c.json("org.json")["sprints"]}
+    people = roster_ids(c)
+    boards = {b["team"]: b for b in c.json("work/boards.json")["boards"]}
+    p = Problems(c, f, "field list, dates and cross-references")
+    required = {"key", "summary", "type", "priority", "status", "status_category", "created", "updated",
+                "team", "labels", "components", "fix_versions", "sprints", "time_in_status", "source"}
+    optional = {"resolution", "resolved", "story_points", "parent", "assignee_id",
+                "has_acceptance_criteria", "description_words"}
+    keys = [t.get("key") for t in tix]
+    p.need(len(keys) == len(set(keys)), "duplicate ticket keys")
+    for t in tix:
+        k = t.get("key", "?")
+        if not p.fields(k, t, required, optional):
+            continue
+        for fld in ("created", "updated", "resolved"):
+            if fld in t:
+                p.date(f"{k} {fld}", t[fld])
+        p.need(t["team"] in SQUADS, f"{k}: unknown team {t['team']}")
+        p.need(t["status_category"] in ("to-do", "in-progress", "done"), f"{k}: status_category {t['status_category']!r}")
+        p.need((t["status_category"] == "done") == ("resolved" in t), f"{k}: done tickets, and only they, have resolved")
+        for s in t["sprints"]:
+            p.need(s in sprints, f"{k}: sprint {s} not in org.json")
+        if "assignee_id" in t:
+            p.need(t["assignee_id"] in people, f"{k}: assignee {t['assignee_id']} not on the roster")
+        if "parent" in t:
+            p.need(t["parent"] in keys, f"{k}: parent {t['parent']} not a ticket")
+        if t["team"] in boards:
+            p.need(t["status"] in boards[t["team"]]["columns"], f"{k}: status {t['status']!r} is not a column on the {t['team']} board")
+        p.need(t["source"] == k, f"{k}: source should be the ticket key")
+    p.done()
+    # Derived: whole days in each status add up to the ticket's age (to resolved, or to today).
+    bad = []
+    for t in tix:
+        end = dt.date.fromisoformat(t.get("resolved") or TODAY.isoformat())
+        age = (end - dt.date.fromisoformat(t["created"])).days
+        if sum(t["time_in_status"].values()) != age:
+            bad.append(f"{t['key']}: {sum(t['time_in_status'].values())} != {age}")
+        if t["status_category"] != "done" and t["status"] not in t["time_in_status"]:
+            bad.append(f"{t['key']}: current status {t['status']} has no time_in_status entry")
+    c.check(f, "time_in_status days add up to each ticket's age", bad, [])
+
+
+def check_boards(c):
+    f = "work/boards.json"
+    p = Problems(c, f, "field list")
+    boards = c.json(f)["boards"]
+    for b in boards:
+        bid = b.get("id", "?")
+        if not p.fields(bid, b, {"id", "team", "order_by", "columns", "wip_limits", "source"}):
+            continue
+        p.need(set(b["wip_limits"]) <= set(b["columns"]), f"{bid}: WIP limit on a column the board does not have")
+    p.done()
+    c.check(f, "one board per squad", sorted(b["team"] for b in boards), sorted(SQUADS))
+
+
+def check_repos(c):
+    f = "repos/settings.json"
+    people = roster_ids(c)
+    p = Problems(c, f, "field list and dates")
+    for r in c.json(f)["repos"]:
+        name = r.get("repo", "?")
+        if not p.fields(name, r, {"repo", "teams", "default_branch", "branch_count", "protected",
+                                  "dependabot_alerts", "codeowners", "pr_template", "workflows", "as_of", "source"},
+                        {"open_alerts"}):
+            continue
+        p.date(f"{name} as_of", r["as_of"])
+        for t in r["teams"]:
+            p.need(t in SQUADS, f"{name}: unknown team {t}")
+        p.need(r["dependabot_alerts"] or "open_alerts" not in r, f"{name}: open_alerts given with Dependabot off")
+        for b in r["protected"]:
+            p.fields(f"{name} protected", b, {"branch", "required_checks", "bypass"})
+            for who in b.get("bypass", []):
+                p.need(who in people, f"{name}: bypass {who} not on the roster")
+        for w in r["workflows"]:
+            p.fields(f"{name} workflow", w, {"file", "runner_os", "fetch_depth", "cancel_in_progress", "path_filters"},
+                     {"branches"})
+            p.need(w.get("runner_os") in ("linux", "windows", "macos"), f"{name}: runner_os {w.get('runner_os')!r}")
+    p.done()
+
+
+def check_sonar(c):
+    f = "quality/sonar.json"
+    projects = c.json(f)["projects"]
+    repos = {r["repo"]: r for r in c.json("repos/settings.json")["repos"]}
+    p = Problems(c, f, "field list and cross-references")
+    for pr in projects:
+        name = pr.get("project", "?")
+        if not p.fields(name, pr, {"project", "repo", "gate", "gate_builtin", "conditions", "issues_by_severity",
+                                   "as_of", "source"},
+                        {"new_coverage", "coverage", "scanner_version", "mutation_score", "team"}):
+            continue
+        p.date(f"{name} as_of", pr["as_of"])
+        p.need(pr["repo"] in repos, f"{name}: repo {pr['repo']} not in repos.settings")
+        if "team" in pr and pr["repo"] in repos:
+            p.need(pr["team"] in repos[pr["repo"]]["teams"], f"{name}: team {pr['team']} does not own {pr['repo']}")
+        for cond in pr["conditions"]:
+            p.fields(f"{name} condition", cond, {"metric", "op", "threshold"})
+            p.need(cond.get("op") in ("lt", "gt"), f"{name}: op {cond.get('op')!r}")
+    p.done()
+    # A gate is one definition: every project on it states the same conditions.
+    gates = {}
+    for pr in projects:
+        gates.setdefault(pr["gate"], []).append(pr)
+    for g, prs in gates.items():
+        c.check(f, f"gate '{g}' has the same conditions and builtin flag on every project",
+                len({json.dumps([x["conditions"], x["gate_builtin"]], sort_keys=True) for x in prs}), 1)
+    # mutation_score is the squad's latest mutation_score_pct in quality-signals.
+    qs = c.json("quality/quality-signals.json")["squads"]
+    for pr in projects:
+        if "mutation_score" in pr:
+            c.check(f"{f} vs quality/quality-signals.json", f"{pr['project']} mutation_score",
+                    pr["mutation_score"], qs[pr["team"]][-1]["mutation_score_pct"])
+
+
+def check_ci_usage(c):
+    f = "ci/usage.json"
+    data = c.json(f)
+    rates = data["rates"]
+    repos = {r["repo"]: {w["file"].rsplit("/", 1)[-1]: w for w in r["workflows"]}
+             for r in c.json("repos/settings.json")["repos"]}
+    p = Problems(c, f, "field list and cross-references")
+    for u in data["usage"]:
+        label = f"usage {u.get('repo')}/{u.get('workflow')}"
+        if not p.fields(label, u, {"repo", "workflow", "runner_sku", "minutes", "cost", "period", "source"}):
+            continue
+        for x in u["period"]:
+            p.date(f"{label} period", x)
+        p.need(u["runner_sku"] in rates, f"{label}: no rate for {u['runner_sku']}")
+        p.need(u["workflow"] in repos.get(u["repo"], {}), f"{label}: workflow not in repos.settings")
+    run_ids = {r.get("source"): r for r in data["runs"]}
+    for r in data["runs"]:
+        label = f"run {r.get('source')}"
+        if not p.fields(label, r, {"repo", "workflow", "runner_os", "minutes", "cancelled_superseded", "source"},
+                        {"duplicate_of"}):
+            continue
+        wf = repos.get(r["repo"], {}).get(r["workflow"])
+        p.need(wf is not None, f"{label}: {r['repo']}/{r['workflow']} not in repos.settings")
+        if wf:
+            p.need(wf["runner_os"] == r["runner_os"], f"{label}: runner_os differs from the workflow's")
+        if "duplicate_of" in r:
+            dup = run_ids.get(r["duplicate_of"])
+            p.need(dup is not None and dup["repo"] == r["repo"], f"{label}: duplicate_of {r['duplicate_of']} is not a run in the same repo")
+    p.done()
+    # Derived: each usage row's minutes are the sum of its runs; cost = minutes x rate.
+    for u in data["usage"]:
+        runs = [r for r in data["runs"] if r["repo"] == u["repo"] and r["workflow"] == u["workflow"]]
+        c.check(f, f"{u['repo']}/{u['workflow']} minutes = sum of runs", u["minutes"], sum(r["minutes"] for r in runs))
+        c.check(f, f"{u['repo']}/{u['workflow']} cost = minutes x rate", u["cost"],
+                round(u["minutes"] * rates[u["runner_sku"]], 2), tol=0.005)
+        c.check(f, f"{u['repo']}/{u['workflow']} sku OS = runs' OS", {r["runner_os"] for r in runs},
+                {u["runner_sku"].split("-")[0]})
+
+
+def check_decisions(c):
+    f = "decisions/decisions.json"
+    tickets = ticket_keys(c)
+    people = roster_ids(c)
+    principle_ids = None
+    if (c.data / "principles.json").exists():  # the principles source, when present
+        principle_ids = {x.get("id") for x in c.json("principles.json").get("principles", [])}
+    p = Problems(c, f, "field list and cross-references")
+    for x in c.json(f)["decisions"]:
+        xid = x.get("id", "?")
+        if not p.fields(xid, x, {"id", "kind", "date", "title", "question", "options", "principles", "open",
+                                 "status", "source"},
+                        {"decision", "measure", "owner_id", "links"}):
+            continue
+        p.date(f"{xid} date", x["date"])
+        p.need(x["kind"] in ("decision", "notice"), f"{xid}: kind {x['kind']!r}")
+        p.need(x["status"] in ("proposed", "decided", "superseded"), f"{xid}: status {x['status']!r}")
+        p.need((x["status"] == "decided") <= ("decision" in x), f"{xid}: decided but no decision")
+        if "owner_id" in x:
+            p.need(x["owner_id"] in people, f"{xid}: owner {x['owner_id']} not on the roster")
+        for pr in x["principles"]:
+            p.fields(f"{xid} principle", pr, {"id", "stance"})
+            p.need(pr.get("stance") in ("upholds", "breaks"), f"{xid}: stance {pr.get('stance')!r}")
+            if principle_ids is not None:
+                p.need(pr.get("id") in principle_ids, f"{xid}: principle {pr.get('id')} not in principles.json")
+        for link in x.get("links", []):
+            if TICKET_KEY.match(link):
+                p.need(link in tickets, f"{xid}: link {link} not in work.tickets")
+            else:
+                p.need(re.match(r"^pr:[a-z0-9-]+#\d+$", link) is not None, f"{xid}: link {link!r} is neither a ticket nor pr:<repo>#<n>")
+    p.done()
+
+
+def check_ownership_claims(c):
+    f = "org/ownership-claims.json"
+    repos = {r["repo"] for r in c.json("repos/settings.json")["repos"]}
+    systems = {s["id"] for s in c.json("architecture/service-map.json")["services"]}
+    people = roster_ids(c)
+    p = Problems(c, f, "field list and cross-references")
+    for cl in c.json(f)["claims"]:
+        label = f"{cl.get('unit_kind')} {cl.get('unit_id')} ({cl.get('source')})"
+        if not p.fields(label, cl, {"unit_kind", "unit_id", "owner_team", "source", "as_of"}, {"workstream"}):
+            continue
+        p.date(f"{label} as_of", cl["as_of"])
+        p.need(cl["owner_team"] is None or cl["owner_team"] in SQUADS, f"{label}: unknown owner_team {cl['owner_team']}")
+        kind, unit = cl["unit_kind"], cl["unit_id"]
+        if kind == "repo":
+            p.need(unit in repos or unit in CLAIMED_REPOS_NOT_IN_SETTINGS, f"{label}: repo not in repos.settings")
+        elif kind == "path":
+            p.need(unit.split("/", 1)[0] in repos, f"{label}: path's repo not in repos.settings")
+        elif kind == "system":
+            p.need(unit in systems, f"{label}: system not in architecture.service-map")
+        elif kind == "person":
+            p.need(unit in people or unit in CLAIMED_PEOPLE_NOT_IN_ROSTER, f"{label}: person not on the roster")
+        elif kind != "workstream":
+            p.items.append(f"{label}: unit_kind {kind!r}")
+    p.done()
+
+
+def check_release_checklists(c):
+    f = "release/checklists.json"
+    data = c.json(f)
+    people = roster_ids(c)
+    p = Problems(c, f, "field list, dates and cross-references")
+    lists = {}
+    for cl in data["checklists"]:
+        label = f"{cl.get('team')} {cl.get('kind')}"
+        if not p.fields(label, cl, {"team", "kind", "stages", "has_rollback", "has_post_release_monitoring", "source"},
+                        {"go_no_go_owner"}):
+            continue
+        lists[(cl["team"], cl["kind"])] = cl
+        p.need(cl["kind"] in ("release", "hotfix"), f"{label}: kind {cl['kind']!r}")
+        p.need([s.get("name") for s in cl["stages"]] == RELEASE_STAGES, f"{label}: stages are not the seven in order")
+        for s in cl["stages"]:
+            for it in s.get("items", []):
+                p.fields(f"{label} item", it, {"text", "evidence_required"})
+        if "go_no_go_owner" in cl:
+            p.need(cl["go_no_go_owner"] in people, f"{label}: go/no-go owner not on the roster")
+    for r in data["releases"]:
+        v = r.get("version", "?")
+        if not p.fields(v, r, {"version", "teams", "date", "checklist_team", "steps_done", "source"}):
+            continue
+        p.date(f"{v} date", r["date"])
+        p.need(r["checklist_team"] in r["teams"], f"{v}: checklist_team is not one of its teams")
+        cl = lists.get((r["checklist_team"], "release"))
+        p.need(cl is not None, f"{v}: no release checklist for {r['checklist_team']}")
+        items = {(s["name"], it["text"]) for s in (cl or {}).get("stages", []) for it in s["items"]}
+        for st in r["steps_done"]:
+            p.fields(f"{v} step", st, {"stage", "item"}, {"evidence", "skipped_reason"})
+            p.need((st.get("stage"), st.get("item")) in items, f"{v}: step {st.get('item')!r} is not on the checklist")
+            p.need(("evidence" in st) != ("skipped_reason" in st), f"{v}: step {st.get('item')!r} needs evidence or a skip reason")
+    p.done()
+    # Derived: the two flags say what the stage items say.
+    for (team, kind), cl in lists.items():
+        go = next(s for s in cl["stages"] if s["name"] == "go/no-go and deploy")
+        post = next(s for s in cl["stages"] if s["name"] == "post-release")
+        c.check(f, f"{team} {kind} has_rollback = a rollback item exists", cl["has_rollback"],
+                any("rollback" in it["text"].lower() for it in go["items"]))
+        c.check(f, f"{team} {kind} has_post_release_monitoring = a monitoring item exists",
+                cl["has_post_release_monitoring"], any("monitoring" in it["text"].lower() for it in post["items"]))
+
+
+def check_security_findings(c):
+    f = "security/findings.json"
+    repos = {r["repo"] for r in c.json("repos/settings.json")["repos"]}
+    tickets = ticket_keys(c)
+    p = Problems(c, f, "field list and cross-references")
+    for x in c.json(f)["findings"]:
+        xid = x.get("id", "?")
+        if not p.fields(xid, x, {"id", "repo", "summary", "severity", "source"}, {"owner_team", "ticket"}):
+            continue
+        p.need(x["repo"] in repos, f"{xid}: repo {x['repo']} not in repos.settings")
+        p.need(x["severity"] in ("critical", "high", "medium", "low"), f"{xid}: severity {x['severity']!r}")
+        if "ticket" in x:
+            p.need(x["ticket"] in tickets, f"{xid}: ticket {x['ticket']} not in work.tickets")
+        if "owner_team" in x:
+            p.need(x["owner_team"] in SQUADS, f"{xid}: unknown owner_team {x['owner_team']}")
+    p.done()
+
+
+def check_code_activity(c):
+    f = "code/activity.json"
+    mods = c.json(f)["modules"]
+    repos = {r["repo"] for r in c.json("repos/settings.json")["repos"]}
+    clusters = {x["id"] for x in c.json("support/tickets.json")["clusters"]}
+    p = Problems(c, f, "field list and cross-references")
+    paths = {f"{m.get('repo')}/{m.get('path')}": m for m in mods}
+    for m in mods:
+        label = f"{m.get('repo')}/{m.get('path')}"
+        if not p.fields(label, m, {"repo", "path", "churn_90d", "defects_90d", "owner_team", "co_change", "source"}):
+            continue
+        p.need(m["repo"] in repos, f"{label}: repo not in repos.settings")
+        p.need(m["owner_team"] in SQUADS, f"{label}: unknown owner_team {m['owner_team']}")
+        p.need(m["defects_90d"] <= m["churn_90d"], f"{label}: more defect fixes than commits")
+        for cc in m["co_change"]:
+            p.fields(f"{label} co_change", cc, {"path", "count"})
+            p.need(cc.get("path") in paths, f"{label}: co_change {cc.get('path')} is not a module")
+    for path, cid in CODE_SUPPORT_MAP.items():
+        p.need(path in paths, f"CODE_SUPPORT_MAP: {path} is not a module")
+        p.need(cid in clusters, f"CODE_SUPPORT_MAP: {cid} is not a support.tickets cluster")
+    p.done()
+    # Derived: co-change counts are the same seen from either side.
+    for label, m in paths.items():
+        for cc in m["co_change"]:
+            other = paths.get(cc["path"])
+            if other:
+                back = next((x["count"] for x in other["co_change"] if x["path"] == label), None)
+                c.check(f, f"co_change {label} <-> {cc['path']} is symmetric", cc["count"], back)
+
+
+def check_ai_adoption(c):
+    f = "tools/ai-adoption.json"
+    p = Problems(c, f, "field list")
+    for t in c.json(f)["tools"]:
+        name = t.get("tool", "?")
+        if not p.fields(name, t, {"tool", "seats", "sdlc_stages", "source"}, {"usage"}):
+            continue
+        if "usage" in t:
+            p.fields(f"{name} usage", t["usage"], {"active_users_30d", "source"})
+            p.need(t["usage"].get("active_users_30d", 0) <= t["seats"], f"{name}: more active users than seats")
+    p.done()
+
+
+OPS_CHECKS = [
+    check_incident_policy, check_escalations, check_reviews, check_alerts, check_tickets, check_boards,
+    check_repos, check_sonar, check_ci_usage, check_decisions, check_ownership_claims,
+    check_release_checklists, check_security_findings, check_code_activity, check_ai_adoption,
+]
+
+
 CHECKS = [
     check_org, check_dependency_edges, check_engineers, check_leads, check_tenure_and_attrition,
     check_capacity_and_demand, check_tech_debt, check_cloud_spend, check_waste, check_okrs,
     check_support, check_risks, check_knowledge, check_vendors, check_oncall, check_quality,
     check_hiring, check_meetings, check_initiative, check_weekend_dates,
 ]
+CHECKS += OPS_CHECKS
 
 
 def main(argv=None):

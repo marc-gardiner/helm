@@ -1,0 +1,455 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Per-repo settings read from the code host: branch protection and required checks, Dependabot, CODEOWNERS, PR template, branch count and workflow files. The quality-gate check is named sonar/quality-gate. A workflow's branches are the push branches it runs on.",
+  "repos": [
+    {
+      "repo": "payments-api",
+      "teams": [
+        "ledger"
+      ],
+      "default_branch": "main",
+      "branch_count": 34,
+      "protected": [
+        {
+          "branch": "main",
+          "required_checks": [
+            "build",
+            "test",
+            "sonar/quality-gate"
+          ],
+          "bypass": []
+        }
+      ],
+      "dependabot_alerts": true,
+      "open_alerts": 6,
+      "codeowners": true,
+      "pr_template": true,
+      "workflows": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/pr-checks.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/release.yml",
+          "runner_os": "linux",
+          "fetch_depth": 0,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/sonar.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": [],
+          "branches": [
+            "main"
+          ]
+        }
+      ],
+      "as_of": "2026-09-01",
+      "source": "gh-api:repos/helm-eng/payments-api"
+    },
+    {
+      "repo": "settlement-engine",
+      "teams": [
+        "ledger"
+      ],
+      "default_branch": "main",
+      "branch_count": 18,
+      "protected": [
+        {
+          "branch": "main",
+          "required_checks": [
+            "build",
+            "test",
+            "sonar/quality-gate"
+          ],
+          "bypass": []
+        },
+        {
+          "branch": "release/*",
+          "required_checks": [
+            "build",
+            "test",
+            "sonar/quality-gate"
+          ],
+          "bypass": [
+            "priya-raman"
+          ]
+        }
+      ],
+      "dependabot_alerts": true,
+      "open_alerts": 2,
+      "codeowners": true,
+      "pr_template": true,
+      "workflows": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/sonar.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": [],
+          "branches": [
+            "main"
+          ]
+        }
+      ],
+      "as_of": "2026-09-01",
+      "source": "gh-api:repos/helm-eng/settlement-engine"
+    },
+    {
+      "repo": "web-checkout",
+      "teams": [
+        "ledger"
+      ],
+      "default_branch": "main",
+      "branch_count": 27,
+      "protected": [
+        {
+          "branch": "main",
+          "required_checks": [
+            "build",
+            "test",
+            "sonar/quality-gate"
+          ],
+          "bypass": []
+        }
+      ],
+      "dependabot_alerts": true,
+      "open_alerts": 4,
+      "codeowners": true,
+      "pr_template": true,
+      "workflows": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": [
+            "src/**"
+          ]
+        },
+        {
+          "file": ".github/workflows/sonar.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": [],
+          "branches": [
+            "main"
+          ]
+        }
+      ],
+      "as_of": "2026-09-01",
+      "source": "gh-api:repos/helm-eng/web-checkout"
+    },
+    {
+      "repo": "auth-service",
+      "teams": [
+        "platform"
+      ],
+      "default_branch": "main",
+      "branch_count": 22,
+      "protected": [
+        {
+          "branch": "main",
+          "required_checks": [
+            "build",
+            "test"
+          ],
+          "bypass": []
+        }
+      ],
+      "dependabot_alerts": true,
+      "open_alerts": 3,
+      "codeowners": true,
+      "pr_template": true,
+      "workflows": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/sonar.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": [],
+          "branches": [
+            "main"
+          ]
+        }
+      ],
+      "as_of": "2026-09-01",
+      "source": "gh-api:repos/helm-eng/auth-service"
+    },
+    {
+      "repo": "ci-pipeline",
+      "teams": [
+        "platform"
+      ],
+      "default_branch": "main",
+      "branch_count": 23,
+      "protected": [
+        {
+          "branch": "main",
+          "required_checks": [
+            "build",
+            "sonar/quality-gate"
+          ],
+          "bypass": [
+            "tomas-guerrero"
+          ]
+        }
+      ],
+      "dependabot_alerts": true,
+      "open_alerts": 1,
+      "codeowners": false,
+      "pr_template": true,
+      "workflows": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/tools.yml",
+          "runner_os": "windows",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/sonar.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": [],
+          "branches": [
+            "main"
+          ]
+        }
+      ],
+      "as_of": "2026-09-01",
+      "source": "gh-api:repos/helm-eng/ci-pipeline"
+    },
+    {
+      "repo": "growth-web",
+      "teams": [
+        "growth"
+      ],
+      "default_branch": "main",
+      "branch_count": 87,
+      "protected": [
+        {
+          "branch": "main",
+          "required_checks": [
+            "build",
+            "test",
+            "sonar/quality-gate"
+          ],
+          "bypass": [
+            "dana-whitfield"
+          ]
+        }
+      ],
+      "dependabot_alerts": true,
+      "open_alerts": 9,
+      "codeowners": true,
+      "pr_template": true,
+      "workflows": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": false,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/sonar.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": [],
+          "branches": [
+            "main"
+          ]
+        }
+      ],
+      "as_of": "2026-09-01",
+      "source": "gh-api:repos/helm-eng/growth-web"
+    },
+    {
+      "repo": "experimentation",
+      "teams": [
+        "growth"
+      ],
+      "default_branch": "main",
+      "branch_count": 41,
+      "protected": [
+        {
+          "branch": "main",
+          "required_checks": [
+            "build",
+            "test",
+            "sonar/quality-gate"
+          ],
+          "bypass": []
+        }
+      ],
+      "dependabot_alerts": true,
+      "open_alerts": 5,
+      "codeowners": true,
+      "pr_template": false,
+      "workflows": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/sonar.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": [],
+          "branches": [
+            "main"
+          ]
+        }
+      ],
+      "as_of": "2026-09-01",
+      "source": "gh-api:repos/helm-eng/experimentation"
+    },
+    {
+      "repo": "data-pipelines",
+      "teams": [
+        "growth"
+      ],
+      "default_branch": "main",
+      "branch_count": 16,
+      "protected": [
+        {
+          "branch": "main",
+          "required_checks": [
+            "build",
+            "sonar/quality-gate"
+          ],
+          "bypass": []
+        }
+      ],
+      "dependabot_alerts": false,
+      "codeowners": true,
+      "pr_template": true,
+      "workflows": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/sonar.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": [],
+          "branches": [
+            "main"
+          ]
+        }
+      ],
+      "as_of": "2026-09-01",
+      "source": "gh-api:repos/helm-eng/data-pipelines"
+    },
+    {
+      "repo": "mobile-app",
+      "teams": [
+        "mobile"
+      ],
+      "default_branch": "main",
+      "branch_count": 39,
+      "protected": [
+        {
+          "branch": "main",
+          "required_checks": [
+            "build",
+            "test",
+            "sonar/quality-gate"
+          ],
+          "bypass": []
+        },
+        {
+          "branch": "release/*",
+          "required_checks": [
+            "build",
+            "test",
+            "sonar/quality-gate"
+          ],
+          "bypass": [
+            "kai-nakamura"
+          ]
+        }
+      ],
+      "dependabot_alerts": true,
+      "open_alerts": 7,
+      "codeowners": true,
+      "pr_template": true,
+      "workflows": [
+        {
+          "file": ".github/workflows/android.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/ios.yml",
+          "runner_os": "macos",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": []
+        },
+        {
+          "file": ".github/workflows/sonar.yml",
+          "runner_os": "linux",
+          "fetch_depth": 1,
+          "cancel_in_progress": true,
+          "path_filters": [],
+          "branches": [
+            "main",
+            "release/*"
+          ]
+        }
+      ],
+      "as_of": "2026-09-01",
+      "source": "gh-api:repos/helm-eng/mobile-app"
+    }
+  ]
+}

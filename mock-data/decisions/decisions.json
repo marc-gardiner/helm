@@ -1,0 +1,143 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Decision records and notices of intent (a proposed change announced before it is decided). Principle ids refer to the principles source; stance says whether the decision upholds or breaks the principle. links are work.tickets keys or pull requests (pr:<repo>#<n>).",
+  "decisions": [
+    {
+      "id": "DEC-001",
+      "kind": "decision",
+      "date": "2026-05-18",
+      "title": "One auth surface: auth-service-v2",
+      "question": "Do we keep patching auth v1 or move every client to auth-service-v2?",
+      "options": [
+        "Keep patching v1",
+        "Move every client to v2 by the checkout launch"
+      ],
+      "decision": "Move every client to v2 by the checkout launch",
+      "principles": [
+        {
+          "id": "PR-02",
+          "stance": "upholds"
+        }
+      ],
+      "measure": "No client on v1 by 2026-09-22",
+      "open": [
+        "Who owns the v1 shutdown date"
+      ],
+      "status": "decided",
+      "owner_id": "tomas-guerrero",
+      "links": [
+        "PLT-205",
+        "pr:auth-service#418"
+      ],
+      "source": "decisions/DEC-001.md:1"
+    },
+    {
+      "id": "NOI-002",
+      "kind": "notice",
+      "date": "2026-08-10",
+      "title": "Intent: move payment-intents-api to Platform",
+      "question": "Should the API other squads build on be owned by the platform squad?",
+      "options": [
+        "Keep it in Ledger",
+        "Move it to Platform with a handover",
+        "Split it"
+      ],
+      "principles": [
+        {
+          "id": "PR-04",
+          "stance": "upholds"
+        }
+      ],
+      "open": [
+        "Platform capacity during the freeze"
+      ],
+      "status": "proposed",
+      "owner_id": "priya-raman",
+      "links": [
+        "LED-132"
+      ],
+      "source": "decisions/NOI-002.md:1"
+    },
+    {
+      "id": "NOI-003",
+      "kind": "notice",
+      "date": "2026-04-20",
+      "title": "Intent: move CI to ephemeral runners",
+      "question": "Do we replace the shared self-hosted CI runners with ephemeral ones?",
+      "options": [
+        "Ephemeral self-hosted runners",
+        "Stay on the shared runners",
+        "Move fully to GitFlow CI hosted runners"
+      ],
+      "principles": [
+        {
+          "id": "PR-03",
+          "stance": "upholds"
+        }
+      ],
+      "measure": "CI queue wait under 5 minutes",
+      "open": [
+        "Who owns the spike",
+        "Cost against the GitFlow CI renewal"
+      ],
+      "status": "proposed",
+      "owner_id": "tomas-guerrero",
+      "links": [
+        "PLT-208"
+      ],
+      "source": "decisions/NOI-003.md:1"
+    },
+    {
+      "id": "DEC-004",
+      "kind": "decision",
+      "date": "2026-08-20",
+      "title": "Defer the Ledger QA backfill to FY27",
+      "question": "Do we backfill Ledger's QA engineer this quarter?",
+      "options": [
+        "Backfill now",
+        "Defer to FY27; developers self-test"
+      ],
+      "decision": "Defer to FY27; developers self-test",
+      "principles": [
+        {
+          "id": "PR-01",
+          "stance": "breaks"
+        }
+      ],
+      "measure": "Ledger escaped defects back under 3 per sprint",
+      "open": [
+        "What replaces the QA test plan step"
+      ],
+      "status": "decided",
+      "owner_id": "priya-raman",
+      "links": [],
+      "source": "decisions/DEC-004.md:1"
+    },
+    {
+      "id": "DEC-005",
+      "kind": "decision",
+      "date": "2026-08-14",
+      "title": "Growth WIP limit of 8",
+      "question": "What WIP limit does Growth's board enforce?",
+      "options": [
+        "14 (as agreed at the S16 retro)",
+        "8 (one item per engineer)"
+      ],
+      "decision": "8 (one item per engineer)",
+      "principles": [
+        {
+          "id": "PR-03",
+          "stance": "upholds"
+        }
+      ],
+      "measure": "Average WIP at or under 8",
+      "open": [],
+      "status": "decided",
+      "owner_id": "dana-whitfield",
+      "links": [
+        "GRW-309"
+      ],
+      "source": "decisions/DEC-005.md:1"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Security findings from the local repo maps: the repo, a short summary, severity, the owning team if known and the tracking ticket if one exists. Private: the detail stays local until security has it.",
+  "findings": [
+    {
+      "id": "SF-01",
+      "repo": "auth-service",
+      "summary": "Critical CVE in the JWT library; the fix ships with auth-service-v2",
+      "severity": "critical",
+      "owner_team": "platform",
+      "ticket": "PLT-207",
+      "source": "repo-map:auth-service#deps"
+    },
+    {
+      "id": "SF-02",
+      "repo": "growth-web",
+      "summary": "Critical CVE in the image-processing dependency",
+      "severity": "critical",
+      "ticket": "GRW-313",
+      "source": "repo-map:growth-web#deps"
+    },
+    {
+      "id": "SF-03",
+      "repo": "settlement-engine",
+      "summary": "Secret scanning not enabled",
+      "severity": "high",
+      "owner_team": "ledger",
+      "source": "repo-map:settlement-engine#settings"
+    },
+    {
+      "id": "SF-04",
+      "repo": "mobile-app",
+      "summary": "Dependency scanning not wired into the build",
+      "severity": "medium",
+      "owner_team": "mobile",
+      "ticket": "MOB-419",
+      "source": "repo-map:mobile-app#settings"
+    },
+    {
+      "id": "SF-05",
+      "repo": "data-pipelines",
+      "summary": "Dependabot alerts turned off",
+      "severity": "medium",
+      "owner_team": "growth",
+      "ticket": "GRW-314",
+      "source": "repo-map:data-pipelines#settings"
+    }
+  ]
+}

@@ -37,7 +37,7 @@ register and the dates the decisions are due.
 
 - `risks.register` — the standing risk register + the L/I scale
 - `initiatives` — milestones, critical path, launch commitments, open asks
-- `metrics.*` + `quality.*` — trend-based risks (CFR, WIP, escaped defects, shift-left)
+- `metrics.*` + `quality.adr-log` + `quality.quality-signals` + `quality.shift-left` + `quality.tech-debt` — trend-based risks (CFR, WIP, escaped defects, shift-left)
 - `incidents.oncall-rota` — coverage / key-person risk
 - `quality.adr-log` — decision-latency risk (overdue `proposed` ADRs)
 - `vendors.vendors` + `calendar.business-events` — external and timing risk (renewals, collisions)

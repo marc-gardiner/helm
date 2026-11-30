@@ -40,7 +40,7 @@ Marc and the leads where the quality process is leaking.
 - `quality.shift-left` — the pre-code practice scorecard
 - `metrics.standards` — coverage, review turnaround, governance, unreviewed merges
 - `metrics.dora` — CFR and MTTR, to connect quality practice to reliability outcome
-- `incidents.*` — incidents that trace back to a quality gap
+- `incidents.postmortems` + `incidents.oncall-rota` — incidents that trace back to a quality gap
 
 ## Phases
 

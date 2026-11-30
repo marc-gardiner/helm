@@ -1,0 +1,470 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Every claim about who owns what, one record per claim, from CODEOWNERS files, repo pages, the data-flow diagram and the team-topology config. owner_team is null where the source names a unit but no owner. Person claims come from the team-topology config and are compared with the HR roster (career.engineers plus the leads in org).",
+  "claims": [
+    {
+      "unit_kind": "repo",
+      "unit_id": "payments-api",
+      "owner_team": "ledger",
+      "source": "CODEOWNERS:payments-api:1",
+      "as_of": "2026-08-28"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "payments-api",
+      "owner_team": "platform",
+      "source": "team-topology.yaml:11",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "settlement-engine",
+      "owner_team": "ledger",
+      "source": "CODEOWNERS:settlement-engine:1",
+      "as_of": "2026-08-28"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "settlement-engine",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:12",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "web-checkout",
+      "owner_team": "ledger",
+      "source": "CODEOWNERS:web-checkout:1",
+      "as_of": "2026-08-28"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "web-checkout",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:13",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "auth-service",
+      "owner_team": "platform",
+      "source": "CODEOWNERS:auth-service:1",
+      "as_of": "2026-08-28"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "auth-service",
+      "owner_team": "platform",
+      "source": "team-topology.yaml:14",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "ci-pipeline",
+      "owner_team": "platform",
+      "source": "team-topology.yaml:15",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "growth-web",
+      "owner_team": "growth",
+      "source": "CODEOWNERS:growth-web:1",
+      "as_of": "2026-08-28"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "growth-web",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:16",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "experimentation",
+      "owner_team": "growth",
+      "source": "CODEOWNERS:experimentation:1",
+      "as_of": "2026-08-28"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "experimentation",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:17",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "data-pipelines",
+      "owner_team": "growth",
+      "source": "CODEOWNERS:data-pipelines:1",
+      "as_of": "2026-08-28"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "data-pipelines",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:18",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "mobile-app",
+      "owner_team": "mobile",
+      "source": "CODEOWNERS:mobile-app:1",
+      "as_of": "2026-08-28"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "mobile-app",
+      "owner_team": "mobile",
+      "source": "team-topology.yaml:19",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "repo",
+      "unit_id": "legacy-billing",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:20",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "path",
+      "unit_id": "mobile-app/sdk/analytics/",
+      "owner_team": "growth",
+      "source": "CODEOWNERS:mobile-app:7",
+      "as_of": "2026-08-28"
+    },
+    {
+      "unit_kind": "path",
+      "unit_id": "mobile-app/sdk/analytics/",
+      "owner_team": "mobile",
+      "source": "team-topology.yaml:21",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "path",
+      "unit_id": "payments-api/src/webhooks/",
+      "owner_team": "ledger",
+      "source": "CODEOWNERS:payments-api:4",
+      "as_of": "2026-08-28"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "payment-intents-api",
+      "owner_team": "ledger",
+      "source": "repo-page:payment-intents-api",
+      "as_of": "2026-07-01"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "payment-intents-api",
+      "owner_team": "ledger",
+      "source": "data-flow-diagram:v4",
+      "as_of": "2026-06-10"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "settlement-engine",
+      "owner_team": "ledger",
+      "source": "repo-page:settlement-engine",
+      "as_of": "2026-07-01"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "settlement-engine",
+      "owner_team": "ledger",
+      "source": "data-flow-diagram:v4",
+      "as_of": "2026-06-10"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "auth-service",
+      "owner_team": "platform",
+      "source": "repo-page:auth-service",
+      "as_of": "2026-07-01"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "auth-service",
+      "owner_team": "platform",
+      "source": "data-flow-diagram:v4",
+      "as_of": "2026-06-10"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "ci-cd-pipeline",
+      "owner_team": "platform",
+      "source": "repo-page:ci-cd-pipeline",
+      "as_of": "2026-07-01"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "ci-cd-pipeline",
+      "owner_team": "platform",
+      "source": "data-flow-diagram:v4",
+      "as_of": "2026-06-10"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "experimentation-platform",
+      "owner_team": "growth",
+      "source": "repo-page:experimentation-platform",
+      "as_of": "2026-07-01"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "experimentation-platform",
+      "owner_team": "platform",
+      "source": "data-flow-diagram:v4",
+      "as_of": "2026-06-10"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "data-warehouse-and-pipelines",
+      "owner_team": "growth",
+      "source": "repo-page:data-warehouse-and-pipelines",
+      "as_of": "2026-07-01"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "data-warehouse-and-pipelines",
+      "owner_team": "growth",
+      "source": "data-flow-diagram:v4",
+      "as_of": "2026-06-10"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "mobile-release-pipeline",
+      "owner_team": "mobile",
+      "source": "repo-page:mobile-release-pipeline",
+      "as_of": "2026-07-01"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "mobile-release-pipeline",
+      "owner_team": "mobile",
+      "source": "data-flow-diagram:v4",
+      "as_of": "2026-06-10"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "checkout-flow",
+      "owner_team": null,
+      "source": "data-flow-diagram:v4",
+      "as_of": "2026-06-10"
+    },
+    {
+      "unit_kind": "system",
+      "unit_id": "checkout-flow",
+      "owner_team": null,
+      "source": "team-topology.yaml:22",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "workstream",
+      "unit_id": "unified-checkout",
+      "workstream": "unified-checkout",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:23",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "workstream",
+      "unit_id": "soc2-type-ii",
+      "workstream": "soc2-type-ii",
+      "owner_team": "platform",
+      "source": "team-topology.yaml:24",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "priya-raman",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:25",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "tomas-guerrero",
+      "owner_team": "platform",
+      "source": "team-topology.yaml:26",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "dana-whitfield",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:27",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "kai-nakamura",
+      "owner_team": "mobile",
+      "source": "team-topology.yaml:28",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "devi-menon",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:29",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "carl-ericsson",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:30",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "mia-toivonen",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:31",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "raj-patel",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:32",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "nora-hale",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:33",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "lee-park",
+      "owner_team": "platform",
+      "source": "team-topology.yaml:34",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "nadia-rahman",
+      "owner_team": "platform",
+      "source": "team-topology.yaml:35",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "owen-blake",
+      "owner_team": "platform",
+      "source": "team-topology.yaml:36",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "pris-vahl",
+      "owner_team": "platform",
+      "source": "team-topology.yaml:37",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "jomo-adeyemi",
+      "owner_team": "platform",
+      "source": "team-topology.yaml:38",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "alex-kim",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:39",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "bella-cruz",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:40",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "tom-ridley",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:41",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "yuki-sato",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:42",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "greg-olsen",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:43",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "hana-kim",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:44",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "ivan-petrov",
+      "owner_team": "growth",
+      "source": "team-topology.yaml:45",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "rosa-iglesias",
+      "owner_team": "mobile",
+      "source": "team-topology.yaml:46",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "tim-fletcher",
+      "owner_team": "mobile",
+      "source": "team-topology.yaml:47",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "bea-santos",
+      "owner_team": "mobile",
+      "source": "team-topology.yaml:48",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "carl-nguyen",
+      "owner_team": "mobile",
+      "source": "team-topology.yaml:49",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "deni-ok",
+      "owner_team": "mobile",
+      "source": "team-topology.yaml:50",
+      "as_of": "2026-05-20"
+    },
+    {
+      "unit_kind": "person",
+      "unit_id": "jo-reyes",
+      "owner_team": "ledger",
+      "source": "team-topology.yaml:51",
+      "as_of": "2026-05-20"
+    }
+  ]
+}

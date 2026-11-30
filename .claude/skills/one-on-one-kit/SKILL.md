@@ -36,7 +36,7 @@ review (that is a separate future skill), or send anything.
 - `leads.profiles` — the profile (frontmatter + body)
 - `org` — which squad the lead runs
 - `metrics.*` — that squad's slice, current + trend
-- `incidents.*` — any incident owned by that squad
+- `incidents.postmortems` + `incidents.oncall-rota` — any incident owned by that squad
 - `initiatives` — any milestone owned by that squad
 
 ## Phases

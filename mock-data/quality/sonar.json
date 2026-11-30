@@ -1,0 +1,333 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Quality gate, gate conditions, coverage and open issues per Sonar project. A condition fails the gate when `metric op threshold` is true (new_coverage lt 70 fails below 70%). mutation_score is set only where a squad measures it.",
+  "projects": [
+    {
+      "project": "helm-eng_payments-api",
+      "repo": "payments-api",
+      "team": "ledger",
+      "gate": "Helm way",
+      "gate_builtin": false,
+      "conditions": [
+        {
+          "metric": "new_coverage",
+          "op": "lt",
+          "threshold": 70
+        },
+        {
+          "metric": "new_reliability_rating",
+          "op": "gt",
+          "threshold": 1
+        },
+        {
+          "metric": "new_security_hotspots_reviewed",
+          "op": "lt",
+          "threshold": 100
+        }
+      ],
+      "coverage": 66,
+      "new_coverage": 61,
+      "issues_by_severity": {
+        "blocker": 0,
+        "critical": 3,
+        "major": 41,
+        "minor": 120
+      },
+      "scanner_version": "5.0.1",
+      "mutation_score": 50,
+      "as_of": "2026-09-01",
+      "source": "sonar:project/helm-eng_payments-api"
+    },
+    {
+      "project": "helm-eng_settlement-engine",
+      "repo": "settlement-engine",
+      "team": "ledger",
+      "gate": "Helm way",
+      "gate_builtin": false,
+      "conditions": [
+        {
+          "metric": "new_coverage",
+          "op": "lt",
+          "threshold": 70
+        },
+        {
+          "metric": "new_reliability_rating",
+          "op": "gt",
+          "threshold": 1
+        },
+        {
+          "metric": "new_security_hotspots_reviewed",
+          "op": "lt",
+          "threshold": 100
+        }
+      ],
+      "coverage": 68,
+      "new_coverage": 64,
+      "issues_by_severity": {
+        "blocker": 1,
+        "critical": 2,
+        "major": 28,
+        "minor": 77
+      },
+      "scanner_version": "5.0.1",
+      "mutation_score": 50,
+      "as_of": "2026-09-01",
+      "source": "sonar:project/helm-eng_settlement-engine"
+    },
+    {
+      "project": "helm-eng_web-checkout",
+      "repo": "web-checkout",
+      "team": "ledger",
+      "gate": "Helm way",
+      "gate_builtin": false,
+      "conditions": [
+        {
+          "metric": "new_coverage",
+          "op": "lt",
+          "threshold": 70
+        },
+        {
+          "metric": "new_reliability_rating",
+          "op": "gt",
+          "threshold": 1
+        },
+        {
+          "metric": "new_security_hotspots_reviewed",
+          "op": "lt",
+          "threshold": 100
+        }
+      ],
+      "coverage": 67,
+      "new_coverage": 70,
+      "issues_by_severity": {
+        "blocker": 0,
+        "critical": 1,
+        "major": 35,
+        "minor": 98
+      },
+      "scanner_version": "5.0.1",
+      "as_of": "2026-09-01",
+      "source": "sonar:project/helm-eng_web-checkout"
+    },
+    {
+      "project": "helm-eng_auth-service",
+      "repo": "auth-service",
+      "team": "platform",
+      "gate": "Sonar way",
+      "gate_builtin": true,
+      "conditions": [
+        {
+          "metric": "new_coverage",
+          "op": "lt",
+          "threshold": 80
+        },
+        {
+          "metric": "new_duplicated_lines_density",
+          "op": "gt",
+          "threshold": 3
+        },
+        {
+          "metric": "new_reliability_rating",
+          "op": "gt",
+          "threshold": 1
+        },
+        {
+          "metric": "new_security_rating",
+          "op": "gt",
+          "threshold": 1
+        }
+      ],
+      "coverage": 81,
+      "new_coverage": 84,
+      "issues_by_severity": {
+        "blocker": 0,
+        "critical": 1,
+        "major": 12,
+        "minor": 40
+      },
+      "scanner_version": "5.0.1",
+      "mutation_score": 74,
+      "as_of": "2026-09-01",
+      "source": "sonar:project/helm-eng_auth-service"
+    },
+    {
+      "project": "helm-eng_ci-pipeline",
+      "repo": "ci-pipeline",
+      "team": "platform",
+      "gate": "Sonar way",
+      "gate_builtin": true,
+      "conditions": [
+        {
+          "metric": "new_coverage",
+          "op": "lt",
+          "threshold": 80
+        },
+        {
+          "metric": "new_duplicated_lines_density",
+          "op": "gt",
+          "threshold": 3
+        },
+        {
+          "metric": "new_reliability_rating",
+          "op": "gt",
+          "threshold": 1
+        },
+        {
+          "metric": "new_security_rating",
+          "op": "gt",
+          "threshold": 1
+        }
+      ],
+      "coverage": 83,
+      "new_coverage": 88,
+      "issues_by_severity": {
+        "blocker": 0,
+        "critical": 0,
+        "major": 6,
+        "minor": 22
+      },
+      "as_of": "2026-09-01",
+      "source": "sonar:project/helm-eng_ci-pipeline"
+    },
+    {
+      "project": "helm-eng_growth-web",
+      "repo": "growth-web",
+      "team": "growth",
+      "gate": "Growth fast lane",
+      "gate_builtin": false,
+      "conditions": [
+        {
+          "metric": "new_coverage",
+          "op": "lt",
+          "threshold": 0
+        },
+        {
+          "metric": "new_reliability_rating",
+          "op": "gt",
+          "threshold": 3
+        }
+      ],
+      "coverage": 55,
+      "new_coverage": 48,
+      "issues_by_severity": {
+        "blocker": 2,
+        "critical": 6,
+        "major": 77,
+        "minor": 210
+      },
+      "scanner_version": "5.0.1",
+      "as_of": "2026-09-01",
+      "source": "sonar:project/helm-eng_growth-web"
+    },
+    {
+      "project": "helm-eng_experimentation",
+      "repo": "experimentation",
+      "team": "growth",
+      "gate": "Helm way",
+      "gate_builtin": false,
+      "conditions": [
+        {
+          "metric": "new_coverage",
+          "op": "lt",
+          "threshold": 70
+        },
+        {
+          "metric": "new_reliability_rating",
+          "op": "gt",
+          "threshold": 1
+        },
+        {
+          "metric": "new_security_hotspots_reviewed",
+          "op": "lt",
+          "threshold": 100
+        }
+      ],
+      "coverage": 60,
+      "new_coverage": 52,
+      "issues_by_severity": {
+        "blocker": 0,
+        "critical": 4,
+        "major": 50,
+        "minor": 130
+      },
+      "scanner_version": "4.8.0",
+      "as_of": "2026-09-01",
+      "source": "sonar:project/helm-eng_experimentation"
+    },
+    {
+      "project": "helm-eng_data-pipelines",
+      "repo": "data-pipelines",
+      "team": "growth",
+      "gate": "Helm way",
+      "gate_builtin": false,
+      "conditions": [
+        {
+          "metric": "new_coverage",
+          "op": "lt",
+          "threshold": 70
+        },
+        {
+          "metric": "new_reliability_rating",
+          "op": "gt",
+          "threshold": 1
+        },
+        {
+          "metric": "new_security_hotspots_reviewed",
+          "op": "lt",
+          "threshold": 100
+        }
+      ],
+      "coverage": 59,
+      "new_coverage": 63,
+      "issues_by_severity": {
+        "blocker": 0,
+        "critical": 2,
+        "major": 30,
+        "minor": 64
+      },
+      "scanner_version": "4.8.0",
+      "as_of": "2026-09-01",
+      "source": "sonar:project/helm-eng_data-pipelines"
+    },
+    {
+      "project": "helm-eng_mobile-app",
+      "repo": "mobile-app",
+      "team": "mobile",
+      "gate": "Sonar way",
+      "gate_builtin": true,
+      "conditions": [
+        {
+          "metric": "new_coverage",
+          "op": "lt",
+          "threshold": 80
+        },
+        {
+          "metric": "new_duplicated_lines_density",
+          "op": "gt",
+          "threshold": 3
+        },
+        {
+          "metric": "new_reliability_rating",
+          "op": "gt",
+          "threshold": 1
+        },
+        {
+          "metric": "new_security_rating",
+          "op": "gt",
+          "threshold": 1
+        }
+      ],
+      "coverage": 80,
+      "new_coverage": 82,
+      "issues_by_severity": {
+        "blocker": 0,
+        "critical": 1,
+        "major": 20,
+        "minor": 66
+      },
+      "scanner_version": "5.0.1",
+      "as_of": "2026-09-01",
+      "source": "sonar:project/helm-eng_mobile-app"
+    }
+  ]
+}

@@ -39,7 +39,7 @@ Everything:
 
 - `metrics.*` — delivery, flow and standards metrics
 - `initiatives` — milestones, critical path, launch commitments
-- `incidents.*` — post-mortems and the on-call rota
+- `incidents.postmortems` + `incidents.oncall-rota` — post-mortems and the on-call rota
 - `vendors.vendors` — renewals and notice dates
 - `calendar.business-events` — the dates the asks are timed against
 - `okrs` — the scorecard

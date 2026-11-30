@@ -1,0 +1,52 @@
+{
+  "as_of": "2026-09-01",
+  "description": "AI tools the department pays for: seats, the SDLC stages each is meant for, and usage where an admin export exists. No usage block means no data, not zero use.",
+  "tools": [
+    {
+      "tool": "CodeMate",
+      "seats": 27,
+      "sdlc_stages": [
+        "coding",
+        "review"
+      ],
+      "usage": {
+        "active_users_30d": 21,
+        "source": "admin-export:codemate-2026-08"
+      },
+      "source": "vendor-order:codemate-2026"
+    },
+    {
+      "tool": "ReviewLens",
+      "seats": 12,
+      "sdlc_stages": [
+        "review"
+      ],
+      "usage": {
+        "active_users_30d": 4,
+        "source": "admin-export:reviewlens-2026-08"
+      },
+      "source": "vendor-order:reviewlens-2026"
+    },
+    {
+      "tool": "TestForge",
+      "seats": 10,
+      "sdlc_stages": [
+        "testing"
+      ],
+      "source": "vendor-order:testforge-2026"
+    },
+    {
+      "tool": "SpecDraft",
+      "seats": 5,
+      "sdlc_stages": [
+        "planning",
+        "requirements"
+      ],
+      "usage": {
+        "active_users_30d": 5,
+        "source": "admin-export:specdraft-2026-08"
+      },
+      "source": "vendor-order:specdraft-2026"
+    }
+  ]
+}

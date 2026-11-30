@@ -1,0 +1,143 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Code hot spots over the last 90 days: commits touching each module (churn), defect-fix commits, owning team, and the modules it most often changes together with (co_change paths are written <repo>/<path>).",
+  "modules": [
+    {
+      "repo": "payments-api",
+      "path": "src/webhooks/",
+      "churn_90d": 58,
+      "defects_90d": 9,
+      "owner_team": "ledger",
+      "co_change": [
+        {
+          "path": "payments-api/src/intents/",
+          "count": 21
+        }
+      ],
+      "source": "git-log:payments-api:src/webhooks/ (2026-06-03..2026-09-01)"
+    },
+    {
+      "repo": "payments-api",
+      "path": "src/intents/",
+      "churn_90d": 51,
+      "defects_90d": 3,
+      "owner_team": "ledger",
+      "co_change": [
+        {
+          "path": "payments-api/src/webhooks/",
+          "count": 21
+        },
+        {
+          "path": "web-checkout/src/decline/",
+          "count": 14
+        }
+      ],
+      "source": "git-log:payments-api:src/intents/ (2026-06-03..2026-09-01)"
+    },
+    {
+      "repo": "web-checkout",
+      "path": "src/decline/",
+      "churn_90d": 46,
+      "defects_90d": 7,
+      "owner_team": "ledger",
+      "co_change": [
+        {
+          "path": "payments-api/src/intents/",
+          "count": 14
+        },
+        {
+          "path": "auth-service/src/refresh/",
+          "count": 9
+        }
+      ],
+      "source": "git-log:web-checkout:src/decline/ (2026-06-03..2026-09-01)"
+    },
+    {
+      "repo": "settlement-engine",
+      "path": "src/tax/",
+      "churn_90d": 9,
+      "defects_90d": 2,
+      "owner_team": "ledger",
+      "co_change": [],
+      "source": "git-log:settlement-engine:src/tax/ (2026-06-03..2026-09-01)"
+    },
+    {
+      "repo": "auth-service",
+      "path": "src/refresh/",
+      "churn_90d": 35,
+      "defects_90d": 4,
+      "owner_team": "platform",
+      "co_change": [
+        {
+          "path": "web-checkout/src/decline/",
+          "count": 9
+        }
+      ],
+      "source": "git-log:auth-service:src/refresh/ (2026-06-03..2026-09-01)"
+    },
+    {
+      "repo": "ci-pipeline",
+      "path": "runners/",
+      "churn_90d": 44,
+      "defects_90d": 6,
+      "owner_team": "platform",
+      "co_change": [],
+      "source": "git-log:ci-pipeline:runners/ (2026-06-03..2026-09-01)"
+    },
+    {
+      "repo": "growth-web",
+      "path": "src/activity-feed/",
+      "churn_90d": 6,
+      "defects_90d": 1,
+      "owner_team": "growth",
+      "co_change": [],
+      "source": "git-log:growth-web:src/activity-feed/ (2026-06-03..2026-09-01)"
+    },
+    {
+      "repo": "experimentation",
+      "path": "src/assignment/",
+      "churn_90d": 72,
+      "defects_90d": 8,
+      "owner_team": "growth",
+      "co_change": [
+        {
+          "path": "mobile-app/sdk/analytics/",
+          "count": 12
+        }
+      ],
+      "source": "git-log:experimentation:src/assignment/ (2026-06-03..2026-09-01)"
+    },
+    {
+      "repo": "data-pipelines",
+      "path": "export/",
+      "churn_90d": 12,
+      "defects_90d": 2,
+      "owner_team": "growth",
+      "co_change": [],
+      "source": "git-log:data-pipelines:export/ (2026-06-03..2026-09-01)"
+    },
+    {
+      "repo": "mobile-app",
+      "path": "sdk/analytics/",
+      "churn_90d": 41,
+      "defects_90d": 6,
+      "owner_team": "mobile",
+      "co_change": [
+        {
+          "path": "experimentation/src/assignment/",
+          "count": 12
+        }
+      ],
+      "source": "git-log:mobile-app:sdk/analytics/ (2026-06-03..2026-09-01)"
+    },
+    {
+      "repo": "mobile-app",
+      "path": "src/push/",
+      "churn_90d": 20,
+      "defects_90d": 3,
+      "owner_team": "mobile",
+      "co_change": [],
+      "source": "git-log:mobile-app:src/push/ (2026-06-03..2026-09-01)"
+    }
+  ]
+}

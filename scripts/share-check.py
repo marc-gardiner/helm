@@ -7,9 +7,14 @@ Fails (exit 1) when any of these is true:
   - the header has no `Tier:`, or says `private`
   - the header has no `Sources:` keys, or a listed key's tier (docs/SOURCES.md)
     is private or unknown. Every `Sources:` line counts, and the lines a long
-    one wraps onto.
-  - the Figures table's Source column cites a key the header doesn't list; that
-    key's tier counts too
+    one wraps onto; a known key on them counts with or without backticks.
+  - the rest of the header, or any cell of a Figures table (the Source column,
+    a Check that runs `load-source.py <key>`, a column headed otherwise), names a
+    key the Sources line doesn't list; that key's tier counts too. Outside
+    backticks a key is matched as a whole word, and a key with no dot (`okrs`,
+    `meetings`) is matched outside the Sources line only when backticked, so
+    ordinary words don't count.
+  - a Figures table has no `Source` column
   - the header tier is less strict than the strictest tier of its sources
     (header keys and Figures keys together)
   - the header has no `Config:`, or it names another config than the one in force
@@ -55,11 +60,25 @@ def tier_problems(parsed, meta):
         problems.append(f"the header tier '{parsed['tier']}' is not one of {', '.join(cc.TIERS)}")
     elif tier == "private":
         problems.append("the header tier is private")
-    if not parsed["sources"]:
-        problems.append("the header has no 'Sources:' keys, so its tier can't be confirmed")
+    known = set(meta)
     keys = list(parsed["sources"])
-    for row in parsed["figures"]:  # a Figures row's Source is a key the report read too (HB-104)
-        for key in rp.figure_keys(row):
+    # a known key on a Sources line counts with or without backticks (HB-117)
+    keys += [k for k in rp.mentioned_keys(parsed.get("sources_text", ""), known, bare_words=True) if k not in keys]
+    if not keys:
+        problems.append("the header has no 'Sources:' keys, so its tier can't be confirmed")
+    for key in rp.mentioned_keys(parsed.get("header", ""), known):  # anywhere else in the header (HB-117)
+        if key not in keys:
+            keys.append(key)
+            problems.append(f"the header names `{key}`, which its Sources line doesn't list")
+    for line, columns in parsed.get("figures_tables", []):  # HB-116
+        if "source" not in columns:
+            problems.append(f"the Figures table at line {line} has no 'Source' column, "
+                            "so the keys its figures come from can't be confirmed")
+    for row in parsed["figures"]:
+        # a Figures row's Source is a key the report read too (HB-104), and so is a known
+        # key in any other cell, such as a Check that runs load-source.py <key> (HB-116)
+        cited = rp.figure_keys(row) + rp.mentioned_keys(" | ".join(row.get("cells", [])), known)
+        for key in cited:
             if key not in keys:
                 keys.append(key)
                 problems.append(f"the Figures table cites `{key}`, which the header's Sources line doesn't list")

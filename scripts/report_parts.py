@@ -53,23 +53,31 @@ def split_row(line):
 
 
 def parse_report(text):
-    """{title, config, as_of, tier, sources[], figures[], figures_found, figures_problems[]} from a report's text.
+    """{title, config, as_of, tier, sources[], header, sources_text, figures[],
+    figures_found, figures_problems[], figures_tables[]} from a report's text.
 
     `sources` is every backticked key on every `Sources:` line of the header, and on
     the lines a long Sources line wraps onto (up to a blank line or another field),
-    in order, without repeats. Each figure is {fact_id, figure, value, source, check,
-    line}, from every table in the Figures section (outer pipes optional).
+    in order, without repeats. `header` is the text before the first `## ` heading and
+    `sources_text` the text of those Sources lines, so share-check can find a key
+    written without backticks (HB-117). Each figure is {fact_id, figure, value,
+    source, check, line, cells}, from every table in the Figures section (outer
+    pipes optional); `cells` is every cell of the row, whatever its column is headed
+    (HB-116). `figures_tables` is (line, [column name or None, ...]) for each table.
     `figures_problems` lists what couldn't be read: a table header without a
     Fact id, Value or Check column. Missing header fields are None; a report with
     no `## Figures` heading has figures_found False.
     """
     lines = text.splitlines()
     out = {"title": None, "config": None, "as_of": None, "tier": None, "sources": [],
-           "figures": [], "figures_found": False, "figures_problems": []}
+           "header": "", "sources_text": "",
+           "figures": [], "figures_found": False, "figures_problems": [], "figures_tables": []}
+    header_lines, sources_lines = [], []
     in_sources = False  # inside a Sources: line that may wrap onto the next lines
     for line in lines:  # the header: everything before the first "## " heading
         if line.startswith("## "):
             break
+        header_lines.append(line)
         if line.startswith("# ") and out["title"] is None:
             out["title"] = line[2:].strip()
             in_sources = False
@@ -84,12 +92,16 @@ def parse_report(text):
         if line.strip().startswith("Sources:"):
             # every Sources: line counts, not only the first (HB-100)
             in_sources = True
+            sources_lines.append(line)
             out["sources"] += [k for k in BACKTICK.findall(line) if k not in out["sources"]]
         elif in_sources and line.strip() and not is_field and not line.startswith("#"):
             # a wrapped Sources line: its keys are sources too (HB-100)
+            sources_lines.append(line)
             out["sources"] += [k for k in BACKTICK.findall(line) if k not in out["sources"]]
         else:
             in_sources = False
+    out["header"] = "\n".join(header_lines)
+    out["sources_text"] = "\n".join(sources_lines)
     start = next((i for i, l in enumerate(lines) if l.strip().lower() == "## figures"), None)
     if start is None:
         return out
@@ -108,6 +120,7 @@ def parse_report(text):
         cells = [unwrap(c) for c in split_row(line)]
         if header is None:
             header = [COLUMNS.get(c.lower()) for c in cells]
+            out["figures_tables"].append((n + 1, header))
             missing = [c for c in REQUIRED_COLUMNS if COLUMNS[c] not in header]
             if missing:
                 out["figures_problems"].append(
@@ -119,6 +132,7 @@ def parse_report(text):
             continue  # the |---|---| row
         row = {name: (cells[i] if i < len(cells) else "") for i, name in enumerate(header) if name}
         row["line"] = n + 1
+        row["cells"] = cells
         out["figures"].append(row)
     return out
 
@@ -134,6 +148,28 @@ def figure_keys(figure):
     cell = figure.get("source") or ""
     keys = BACKTICK.findall(cell) or [k for k in (c.strip() for c in cell.split(",")) if k]
     return [k.strip() for k in keys if k.strip()]
+
+
+def mentioned_keys(text, known, bare_words=False):
+    """The known source keys `text` names, in order, without repeats (HB-116, HB-117).
+
+    A key counts when it is a whole backticked span, or appears inside one or in plain
+    text as a whole word: not part of a longer name (`work.tickets` is not found in
+    `work.tickets-history` or `people.names.json`). A key without a dot (`okrs`,
+    `meetings`, `org`) is also an ordinary word, so outside backticks it counts only
+    when `bare_words` is set (a Sources line, where every word is meant as a key).
+    """
+    spans = set(s.strip() for s in BACKTICK.findall(text))
+    found = []
+    for key in sorted(known, key=lambda k: text.find(k) if k in text else len(text)):
+        if key in spans:
+            found.append(key)
+            continue
+        if "." not in key and not bare_words:
+            continue
+        if re.search(r"(?<![\w.-])" + re.escape(key) + r"(?![\w-]|\.\w)", text):
+            found.append(key)
+    return found
 
 
 def config_file(header_value):

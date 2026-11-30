@@ -153,7 +153,6 @@ FIGURES_ROW_CHECK = "`python scripts/load-source.py career.engineers --count eng
 
 
 class TestHB116(GateTest):
-    @bughunt
     def test_a_figures_table_without_a_source_column_fails_the_share(self):  # HB-116: only a column headed exactly 'Source' is read
         tables = {
             "Source column headed 'Sources'": (
@@ -171,7 +170,6 @@ class TestHB116(GateTest):
 
 
 class TestHB117(GateTest):
-    @bughunt
     def test_a_key_without_backticks_on_the_sources_line_still_counts(self):  # HB-117: BACKTICK.findall drops bare keys
         for line in ("Sources: `okrs`, people.one-on-ones",
                      "Sources: `okrs`, people.one-on-ones, `metrics.dora`",

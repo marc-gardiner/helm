@@ -299,9 +299,8 @@ automatically. (Decision 2.)
   `HELM_CONFIG` = the config in force, `PYTHONIOENCODING=utf-8` (as `claims-check.py` does).
 - `webbrowser.open()` opens the URL; `--no-browser` prints it instead.
 - Cancel kills the process tree: `taskkill /T /F /PID <pid>` on Windows, a process group on POSIX.
-- To verify at build time: whether `shutil.which("claude")` gives an `.exe` (run
-  directly) or a `.cmd` shim (needs `cmd /c` and careful quoting). On Marc's machine
-  it is `C:\Users\marca\.local\bin\claude`.
+- `shutil.which("claude")` gives `C:\Users\marca\.local\bin\claude.EXE`, a real
+  executable: it runs directly, no `cmd /c` (checked 2026-11-30, task 2.0).
 
 ## Security and privacy
 

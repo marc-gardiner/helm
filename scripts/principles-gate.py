@@ -221,7 +221,7 @@ def main(argv=None):
         return 2
     result = gate(text, principles, decisions)
     if args.json:
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        print(json.dumps(ls.read_log.stamp(result), indent=2, ensure_ascii=False))
     else:
         print(f"principles-gate: {path}")
         print(f"  breaks: {', '.join(result['breaks']) or 'none'}")

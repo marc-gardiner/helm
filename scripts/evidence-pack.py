@@ -89,6 +89,7 @@ def md_files(key, cfg, missing):
     if src.get("kind") not in ("file", "glob"):
         missing.append(key)
         return []
+    ls.read_log.note(key)  # the files are read here, not through load()
     return [Path(f) for f in ls.cc.resolve_files(src)]
 
 

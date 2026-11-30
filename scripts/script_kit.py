@@ -110,7 +110,8 @@ def print_fact(facts, fact_id):
 
 
 def print_json(data):
-    print(json.dumps(data, indent=2, ensure_ascii=False))
+    """Print a --json result, with `sources_read` and `tier` added (read_log.stamp)."""
+    print(json.dumps(ls.read_log.stamp(data), indent=2, ensure_ascii=False))
 
 
 def table(rows, headers):

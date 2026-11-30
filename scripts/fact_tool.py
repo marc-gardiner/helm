@@ -4,7 +4,8 @@ A figure script computes a report's numbers from source keys and prints them thr
 ways, so a report's Figures table can cite it in the `Check` column:
 
     python scripts/<name>.py [--config PATH]            human table, then the facts
-    python scripts/<name>.py --json                     every result as JSON
+    python scripts/<name>.py --json                     every result as JSON, with `sources_read`
+                                                       and `tier` (scripts/read_log.py)
     python scripts/<name>.py --fact <fact-id>           one value, nothing else
 
 Keys are read through scripts/load-source.py (its renames and drops apply). The
@@ -177,7 +178,7 @@ def run(description, compute, render, argv=None, add_args=None):
         print(ls.bare(facts[args.fact]))
         return 0
     if args.json:
-        print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+        print(json.dumps(ls.read_log.stamp(result), indent=2, ensure_ascii=False, default=str))
         return 0
     render(result)
     print()

@@ -619,7 +619,7 @@ def main(argv=None):
         for k, v in res["facts"].items():
             print(f"{k}\t{ls.bare(v)}")
     elif args.json:
-        print(json.dumps(res, indent=2, ensure_ascii=False))
+        print(json.dumps(ls.read_log.stamp(res), indent=2, ensure_ascii=False))
     else:
         print(human(res))
     return 0

@@ -71,7 +71,6 @@ class TestHB305(unittest.TestCase):
 
 
 class TestHB306(unittest.TestCase):
-    @bughunt
     def test_unreadable_hand_edited_snapshot_is_not_silently_overwritten(self):  # HB-306: answers lost without a word
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "out"
@@ -96,7 +95,6 @@ class TestHB306(unittest.TestCase):
 
 
 class TestHB307(unittest.TestCase):
-    @bughunt
     def test_org_none_does_not_leave_a_bad_snapshot(self):  # HB-307: org none -> a snapshot check-snapshot rejects, exit 0
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "out"

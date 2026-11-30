@@ -23,7 +23,9 @@ Extra fields: `unowned` (units no source gives an owner), `roster_drift`,
 `question` and `teams`. People appear as ids only.
 
 Answers: when an earlier snapshot in <output_dir> (or --previous PATH) records
-`answer: {owner_team, source, date}` on a unit, the answer is carried forward.
+`answer: {owner_team, source, date}` on a unit, the answer is carried forward. An earlier
+snapshot that can't be read stops the run (exit 1, naming the file) so no answer is lost.
+`org` with no data stops it too, and --write refuses a snapshot that fails check-snapshot.
 
 Read-only on every source. --write writes one file, into output_dir only.
 Standard library only.
@@ -65,13 +67,19 @@ def latest_previous(out_dir):
 
 
 def read_answers(path):
-    """{unit id: answer} from an earlier snapshot ({} if none or unreadable)."""
+    """{unit id: answer} from an earlier snapshot ({} if there is none).
+
+    A snapshot that exists but can't be read (a stray comma in a hand edit) is an error, not
+    "no answers": carrying on would drop the recorded answers and --write would overwrite it."""
     if not path or not Path(path).is_file():
         return {}
     try:
         snap = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return {}
+        if not isinstance(snap, dict):
+            raise ValueError("not a snapshot object")
+    except (OSError, ValueError) as e:  # UnicodeDecodeError and JSONDecodeError are ValueErrors
+        raise kit.ls.SourceError(f"can't read the earlier snapshot {kit.ls.cc.shown(Path(path))}: {e}; "
+                                 "fix it or pass --previous") from e
     out = {}
     for u in snap.get("units") or []:
         a = u.get("answer") if isinstance(u, dict) else None
@@ -91,6 +99,8 @@ def build(cfg, previous=None):
     service_map = kit.load("architecture.service-map", cfg)
     names = kit.load("people.names", cfg)
 
+    if not org:
+        raise kit.ls.SourceError("no data for org: the snapshot needs the teams")
     squads = org.get("squads") or []
     team_ids = {s["id"] for s in squads}
     lead_of = {s["id"]: s.get("lead", "") for s in squads}
@@ -314,6 +324,12 @@ def main(argv=None):
     if args.fact:
         return kit.print_fact(facts(snap), args.fact)
     if args.write:
+        errors = kit.load_script("check-snapshot").check(snap)
+        if errors:  # never leave a snapshot other skills would read as the latest and that fails the check
+            print("world-model: the snapshot fails check-snapshot, so nothing was written:", file=sys.stderr)
+            for e in errors:
+                print(f"  {e}", file=sys.stderr)
+            return 1
         out_dir.mkdir(parents=True, exist_ok=True)
         target = out_dir / f"world-model-{snap['as_of']}.json"
         target.write_text(json.dumps(snap, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

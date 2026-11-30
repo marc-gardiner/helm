@@ -133,6 +133,7 @@ each section. No match was a report of the same fault; the only near miss is not
 - **Fix:** give `read_answers` a way to report failure (raise `kit.ls.SourceError(f"can't read the earlier snapshot {shown(path)}: {e}; fix it or pass --previous")` when the file exists but fails to parse; keep returning `{}` when there is no file). `main()` already catches `SourceError` and exits 1 before any write.
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `read_answers`, `answer`, `latest_previous`, `overwrit`, `world-model`, `snapshot`; git log `world-model`, `snapshot`.
+- **Fixed:** `read_answers` raises `SourceError` ("can't read the earlier snapshot <file>: <error>; fix it or pass --previous") when the file exists but isn't a JSON object; `main()` exits 1 before any write. No file still means no answers.
 
 ### HB-307 · With `org` set to none, world-model writes a snapshot that check-snapshot rejects, and exits 0
 
@@ -144,6 +145,7 @@ each section. No match was a report of the same fault; the only near miss is not
 - **Fix:** before writing, run check-snapshot's `check(snap)` in process (`kit.load_script("check-snapshot").check(snap)`); if it returns errors, print them and exit 1 without writing. Also, when `org` has no data, raise `SourceError("no data for org: ...")` early in `build()`.
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `check-snapshot`, `world-model`, `org-move`, `teams`, `none`; git log `world-model`, `snapshot`.
+- **Fixed:** `build()` raises `SourceError("no data for org: the snapshot needs the teams")` when `org` has no data, and `--write` runs `check-snapshot.check()` in process first and writes nothing (exit 1, errors on stderr) if it fails.
 
 ### Areas swept, nothing found
 

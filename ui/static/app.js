@@ -50,13 +50,15 @@ async function route() {
   const [name, ...rest] = hash.split("/");
   const view = app.views[name] ? name : (app.views.home ? "home" : Object.keys(app.views)[0]);
   for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("active", a.dataset.view === view);
-  const main = document.getElementById("view");
-  clear(main, el("p.muted", "Loading…"));
-  if (!view) { clear(main, el("p", "No screens installed.")); return; }
+  // Each navigation draws into its own box. A slower screen that finishes after the user
+  // has moved on draws into a box that is no longer on the page, so it can't cover the new one.
+  const box = el("div.screen", el("p.muted", "Loading…"));
+  clear(document.getElementById("view"), box);
+  if (!view) { clear(box, el("p", "No screens installed.")); return; }
   try {
-    await app.views[view].render(main, view === name ? rest : [], app);
+    await app.views[view].render(box, view === name ? rest : [], app);
   } catch (e) {
-    clear(main, errorBox(e));
+    if (box.isConnected) clear(box, errorBox(e));
   }
 }
 

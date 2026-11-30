@@ -16,7 +16,7 @@ Reads, through the config (--config, else HELM_CONFIG, local, example):
   calendar.events     for --meeting, the next occurrence on or after today
 
 Every topic carries the `source` line it came from; a record with no source is
-reported under `unsourced` and must not go on an agenda. Both inputs are private,
+reported under `unsourced`, must not go on an agenda and is not counted. Both inputs are private,
 so an agenda built from them is private (Tier: private).
 
 Fact ids: agenda.<person>.open-topics, agenda.<person>.follow-ups,
@@ -90,9 +90,10 @@ def for_person(pid, config):
     interests = [topic("interest", i.get("text", ""), i.get("source"), date=i.get("date"))
                  for i in (rec or {}).get("skills_interests") or []]
     rel = (rec or {}).get("relationship")
-    counts = {k: sum(1 for t in topics if t["kind"] == k) for k in ("open topic", "follow-up", "todo")}
+    sourced = [t for t in topics if t["source"]]  # only these may go on an agenda, so only these count (HB-204)
+    counts = {k: sum(1 for t in sourced if t["kind"] == k) for k in ("open topic", "follow-up", "todo")}
     facts = {f"agenda.{pid}.open-topics": counts["open topic"], f"agenda.{pid}.follow-ups": counts["follow-up"],
-             f"agenda.{pid}.todo-items": counts["todo"], f"agenda.{pid}.topics": len(topics)}
+             f"agenda.{pid}.todo-items": counts["todo"], f"agenda.{pid}.topics": len(sourced)}
     return {"person_id": pid, "found": rec is not None, "relationship": rel, "mode": MODES.get(rel),
             "team": (rec or {}).get("team"), "file": (rec or {}).get("source"), "topics": topics,
             "interests": interests, "unsourced": [t for t in topics + interests if not t["source"]],
@@ -123,7 +124,7 @@ def for_meeting(name, config):
                    "attendee_count": e.get("attendee_count"), "source": e.get("source")}
     key = f"agenda.meeting.{slug(name)}.items"
     return {"meeting": name, "next": nxt, "topics": topics, "unsourced": [t for t in topics if not t["source"]],
-            "no_data": none, "facts": {key: len(topics)}}
+            "no_data": none, "facts": {key: sum(1 for t in topics if t["source"])}}
 
 
 def show(res):

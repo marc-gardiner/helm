@@ -14,8 +14,9 @@ Reads, through the config (--config, else HELM_CONFIG, local, example):
                         `NNN [hh:mm:ss] <person id>: <text>`
   commitments.todo      open items with a `due` date, to find dates that disagree
 
---transcript picks a file by its name or the start of it (a date works); the
-default is the latest by `date`.
+--transcript picks a file by its name or stem (an exact match wins), else by the
+start of its name (a date works); the default is the latest by `date`. A file
+that isn't UTF-8 is named, not read.
 
 Rules:
   - Decision: a line whose text contains "Decision:".
@@ -104,7 +105,8 @@ def transcripts(config):
 
 def pick(paths, name):
     if name:
-        hits = [p for p in paths if p.name == name or p.stem == name or p.name.startswith(name)]
+        # An exact name or stem wins; the prefix rule is only for a partial name such as a date (HB-201).
+        hits = [p for p in paths if p.name == name or p.stem == name] or             [p for p in paths if p.name.startswith(name)]
         if len(hits) != 1:
             raise ls.SourceError(f"--transcript {name!r} matches {len(hits)} transcripts")
         return hits[0]

@@ -71,7 +71,6 @@ class TestHB200(unittest.TestCase):
 
 
 class TestHB201(unittest.TestCase):
-    @bughunt
     def test_full_stem_picks_its_own_transcript(self):  # HB-201: --transcript <stem> fails when another file name starts with the stem
         with tempfile.TemporaryDirectory() as t:
             folder = Path(t) / "transcripts"
@@ -128,7 +127,6 @@ class TestHB203(unittest.TestCase):
 
 
 class TestHB204(unittest.TestCase):
-    @bughunt
     def test_topic_with_no_source_is_not_counted(self):  # HB-204: an unsourced topic is left off the agenda but still counted
         with tempfile.TemporaryDirectory() as t:
             folder = Path(t) / "one-on-ones"

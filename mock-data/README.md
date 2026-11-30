@@ -222,3 +222,16 @@ Commit vs done per squad per sprint, in story points. Committed = points of tick
 |---|---|---|
 | `planning.capacity` | `hours_view`: the freeze window 2026-09-14 to 2026-09-27 (10 weekdays, 80 hours per engineer), 8 committed packages, 1 dedicated item, scenarios `as-is` and `borrow-mobile` (deni-ok to Platform; Mobile takes the unassigned on-call week) | Headroom as-is: Growth 20, Ledger 62.7, Mobile 156.5, **Platform -48.5** (FTE gap 0.6). borrow-mobile: Growth 20, Ledger 62.7, Mobile 51.5, Platform 31.5. Uncovered on-call as-is 25 hours (`scripts/capacity-hours.py`) |
 | `quality.tech-debt` | `paydown.packages`: PD-01, PD-03, PD-05, PD-06 | PD-05 has no reviewer; PD-01 and PD-05 have no cover; PD-01 (sam-okafor) and PD-06 (bella-cruz) are led by their team's most senior engineer, and only PD-01 lacks a cover. PD-01's domain `payments-api` is a planted ownership conflict, so the item's squad is used (`scripts/paydown-check.py`) |
+
+### Planning, money and people rules (roadmap item 1, checked by `check-fixtures.py`)
+
+| Key | Rule | Expected result |
+|---|---|---|
+| `career.lead-levels` | A dimension is short when it scores 1. Ready now = all five at 3; not yet = more than two short, or `current_level_solid` false; else 1-2 quarters. A label off the rule carries `readiness_override` (the rule's label and a reason) | Priya and Kai 1-2 quarters by the rule; Tomás not yet by the current-level clause (two short, three months into TL1); **Dana** not yet as a marked override (the rule gives 1-2 quarters; no delivery-execution progress in two quarters) |
+| `career.retention-signals` | Every lead rated medium or high in `career.lead-levels` is on the watch list | 7 people on the watch list, including **kai-nakamura** (lead, medium) |
+| `vendors.vendors` | Datawatch `pricing`: $65,000 platform fee + $460 a seat | 250 seats = $180,000; 120 seats = $120,200, saving **$59,800** ("~$60k") |
+| `finops.cloud-spend` | `passthrough_lines.observability_passthrough` names Datawatch, and Datawatch's `billed_via` names the line | The same money: August $15,000 x 12 = $180,000. Count it once (`scripts/vendor-portfolio.py`) |
+| `finops.commitments` | compute-sp-1yr at the stated 27.5% discount: lapse = committed x d / (1 - d); against August's run-rate only the extra coverage saves | Lapse +$25,034/month; run-rate saving **$6,336/month** (~$76k/yr); against a lapse $31,370/month (~$376k/yr) |
+| `finops.waste` | The note's gap after waste + the Savings Plan's run-rate saving + the search RI | **$6,364/month (3.0%) over budget**; $1,381 (0.7%) after the Datawatch right-size too |
+| `org`, `architecture.service-map` | Platform-shaped capabilities owned by a non-platform squad | **3**: payment-intents-api (Ledger), experimentation-platform and data-warehouse-and-pipelines (Growth); 2 on the Unified Checkout critical path |
+| `planning.roadmap-candidates` | `debt_paydown` candidates (linked from `quality.tech-debt`) draw on the debt reservation; `squad_split` sums to each multi-squad candidate's size | Paydown 19 (ci-overhaul 8, ledger-reliability 6, warehouse-migration 5) vs reservation 17: over by 2. Feature demand **62** vs 67 debt-adjusted. Per squad (feature + paydown vs net): Ledger 17 + 6 vs 23, Platform 13 + 8 vs 15 (**over by 6**, binding), Growth 16 + 5 vs 26, Mobile 16 vs 20 |

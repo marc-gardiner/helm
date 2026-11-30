@@ -56,10 +56,15 @@ def duplicate_workflows(runs):
 
 
 def rate_for(usage, rates, repo, workflow, runner_os):
-    """The per-minute rate for a repo/workflow: its usage row's SKU, else the OS's 2-core rate."""
-    for u in usage or []:
-        if u.get("repo") == repo and u.get("workflow") == workflow and u.get("runner_sku") in rates:
-            return rates[u["runner_sku"]]
+    """The per-minute rate for a run of a repo/workflow on `runner_os`.
+
+    A matrix workflow has one usage row per runner SKU, so the row whose SKU is for the run's
+    OS (`linux-4core` for linux) wins; else the workflow's first usage row; else the OS's 2-core rate."""
+    rows = [u for u in usage or [] if u.get("repo") == repo and u.get("workflow") == workflow
+            and u.get("runner_sku") in rates]
+    same_os = [u for u in rows if str(u["runner_sku"]).startswith(f"{runner_os}-")]
+    if same_os or rows:
+        return rates[(same_os or rows)[0]["runner_sku"]]
     return rates.get(f"{runner_os}-2core", 0.0)
 
 

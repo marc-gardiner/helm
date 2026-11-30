@@ -127,7 +127,6 @@ class TestHB329(unittest.TestCase):
     """ci-usage: a matrix workflow (two usage rows for one repo/workflow) costs every run at the first
     row's SKU, whatever the run's OS, and the per-workflow table keeps only the last row."""
 
-    @bughunt
     def test_matrix_workflow_costs_each_run_at_its_own_os(self):  # HB-329: waste cost 1.33 -> 5.17
         def add_macos_leg(data):
             i = next(k for k, u in enumerate(data["usage"]) if u["repo"] == "growth-web" and u["workflow"] == "ci.yml")

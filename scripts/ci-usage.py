@@ -9,7 +9,9 @@ Reads `ci.usage` (usage rows, rates, runs) and `repos.settings` (workflow settin
 
 Waste minutes = minutes of superseded runs (a newer push overtook them) + minutes of
 duplicate runs (`duplicate_of`: same commit, another workflow repeats the checks), each
-run counted once: a duplicate that was also overtaken is wasted once, not twice.
+run counted once: a duplicate that was also overtaken is wasted once, not twice. A run
+is costed at the rate of its workflow's usage row for the run's OS (a matrix workflow
+has one row per runner SKU; the per-workflow table lists each, `<repo>/<wf> (<sku>)`).
 
 Estimated minutes saved, per pattern (investigate only; nothing is changed):
   no-cancel-in-progress   superseded minutes on workflows without cancel-in-progress,
@@ -54,12 +56,22 @@ def analyse(cfg):
         return rules.rate_for(usage, rates, run["repo"], run["workflow"], run.get("runner_os", "linux"))
 
     by_repo, by_workflow, by_os = {}, {}, {}
+    # One by_workflow row per repo/workflow; a matrix workflow (several runner SKUs) gets one row
+    # per SKU, keyed "<repo>/<workflow> (<sku>)", so no row is overwritten and the rows sum to the total.
+    skus = {}
+    for u in usage:
+        skus.setdefault((u["repo"], u["workflow"]), set()).add(u["runner_sku"])
     for u in usage:
         by_repo.setdefault(u["repo"], {"minutes": 0, "cost": 0.0})
         by_repo[u["repo"]]["minutes"] += u["minutes"]
         by_repo[u["repo"]]["cost"] += u["cost"]
-        by_workflow[f"{u['repo']}/{u['workflow']}"] = {"minutes": u["minutes"], "cost": u["cost"],
-                                                       "runner_sku": u["runner_sku"], "source": u.get("source", "")}
+        wf = f"{u['repo']}/{u['workflow']}"
+        if len(skus[(u["repo"], u["workflow"])]) > 1:
+            wf += f" ({u['runner_sku']})"
+        row = by_workflow.setdefault(wf, {"minutes": 0, "cost": 0.0, "runner_sku": u["runner_sku"],
+                                          "source": u.get("source", "")})
+        row["minutes"] += u["minutes"]
+        row["cost"] = money(row["cost"] + u["cost"])
         osname = u["runner_sku"].split("-")[0]
         by_os.setdefault(osname, {"minutes": 0, "cost": 0.0})
         by_os[osname]["minutes"] += u["minutes"]

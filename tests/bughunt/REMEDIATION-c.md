@@ -555,6 +555,7 @@ listed in each section.
 - **Fix:** in `rate_for`, prefer a row whose `runner_sku` starts with `f"{runner_os}-"`; fall back to the first matching row, then to `{runner_os}-2core`. In ci-usage, key `by_workflow` by repo/workflow/SKU (or keep a list of rows per workflow) so no row is overwritten; check the other callers of `rate_for` still pass. Why it works: each run gets the rate of the runner it ran on.
 - **Ruling needed:** no. **Owner decision:** no (no fixture has a matrix workflow; the planted 106 minutes / $1.33 are unchanged).
 - **Greps:** `rate_for`, `by_workflow`, `matrix`, `runner_sku`, `runner_os`; git log `ci-usage`, `matrix`, `rate`.
+- **Status:** fixed. `rate_for` prefers the workflow's usage row whose `runner_sku` starts with `<runner_os>-`, then the first row, then the OS's 2-core rate (ci-usage is its only caller). `by_workflow` has one row per repo/workflow, and a workflow with several SKUs gets one row per SKU, keyed `<repo>/<workflow> (<sku>)`, so the rows sum to the total. Fixture output (`--json`) is byte-for-byte unchanged, so the planted 106 min / $1.33, the finops sample report and E17 are unchanged.
 
 ### Areas swept, nothing found
 

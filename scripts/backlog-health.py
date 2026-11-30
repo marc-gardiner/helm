@@ -33,6 +33,12 @@ Score for Product (backlog tickets, minus auto-close and merged-away duplicates)
   protected label; size = story_points (3 when missing, shown as guessed).
   Ties break on priority value, then the older ticket first.
 
+No data (a key `none`, missing, or not readable as JSON): with `work.tickets` missing
+every `backlog.*` fact reads "no data for work.tickets", exit 0. With `decisions`
+missing the buckets are computed as if no ticket were linked, and the output says
+"no data for decisions" (`--json`: `no_data`), since the auto-close list was not
+checked for decision links.
+
 Proposes only; changes nothing. Standard library only.
 """
 
@@ -100,11 +106,12 @@ def decision_links(decisions):
 
 def compute(cfg, args):
     tickets_src = ft.load("work.tickets", cfg)
-    if ft.no_data(tickets_src):
-        msg = ft.no_data_text("work.tickets")
-        return {"no_data": ["work.tickets"], "facts": {"backlog.open": msg}}
+    decisions = ft.load("decisions", cfg)
+    no_data = [k for k, d in (("work.tickets", tickets_src), ("decisions", decisions)) if ft.no_data(d)]
+    if "work.tickets" in no_data:
+        tickets_src = {}  # computed on nothing only to list every fact id; each one then reads "no data"
     today = ft.today(cfg)
-    linked = decision_links(ft.load("decisions", cfg))
+    linked = decision_links(decisions)
     tickets = tickets_src.get("tickets", [])
     if args.team:
         tickets_all = tickets
@@ -209,8 +216,11 @@ def compute(cfg, args):
         "backlog.ranked": len(ranked),
         "backlog.top-ranked": ranked[0]["key"] if ranked else "none",
     }
+    if "work.tickets" in no_data:
+        msg = ft.no_data_text("work.tickets")
+        return {"no_data": no_data, "no_data_prefix": {"backlog.": msg}, "facts": {k: msg for k in facts}}
     return {
-        "as_of": str(today), "team": args.team or "all",
+        "as_of": str(today), "team": args.team or "all", "no_data": no_data,
         "rules": [{"rule": n, "definition": d, "count": len(hits[n]), "keys": hits[n]} for n, d in RULES],
         "bankruptcy": [{"bucket": n, "definition": d, "count": len(buckets[n]), "keys": buckets[n]}
                        for n, d in BUCKETS],
@@ -223,11 +233,15 @@ def compute(cfg, args):
 
 
 def render(res):
-    if res.get("no_data"):
+    if "work.tickets" in res["no_data"]:
         print(ft.no_data_text("work.tickets"))
         return
     print(f"Backlog health — team {res['team']} — as of {res['as_of']}")
     print()
+    if "decisions" in res["no_data"]:
+        print(f"{ft.no_data_text('decisions')}: decision links were not checked; the auto-close list may hold "
+              "tickets a decision still needs")
+        print()
     print(f"{'rule':<22} {'count':>5}  keys")
     for r in res["rules"]:
         print(f"{r['rule']:<22} {r['count']:>5}  {', '.join(r['keys'])}")

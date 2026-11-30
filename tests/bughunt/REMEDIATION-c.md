@@ -440,6 +440,7 @@ listed in each section.
 - **Fix:** replace each `need()` with `fact_tool.no_data(data)` (import `fact_tool` as the other lane C scripts do). Keep a `missing` list; in `facts()` put `no data for <key>` on every fact that depends on a missing key, as listed above. In decision-status, `reconcile()` with no tickets must leave idle / last activity / stale unknown, not "no ticket, so stale". In release-readiness, `assess_release` never reads tickets, so run it as now and only skip the freeze and rollout ticket counts. The human table prints the "no data" line. Why it works: the placeholder is no longer mistaken for an empty list, and a missing key blanks only the figures that need it.
 - **Ruling needed:** no (HB-301 / HB-302 apply). **Owner decision:** no.
 - **Greps:** `decision-status`, `release-readiness`, `need(`, `no data for work.tickets`, `no data for decisions`, `placeholder`; git log `decision-status`, `release-readiness`, `no data`.
+- **Status:** fixed. `need()` removed from both scripts; keys are tested with `fact_tool.no_data` (none, missing, or a loader placeholder). decision-status: `decisions` missing makes every `decisions.*` fact (per-record ids too) `no data for decisions`; `work.tickets` missing leaves last activity, idle days and stale unknown (`reconcile(..., tickets=None)`) and `decisions.stale`, `stale-ids`, `idle-days.*`, `last-activity.*` read `no data for work.tickets`, while in-flight, no-owner and breaks still print. release-readiness: `release.checklists` missing makes every `release.*`, `freeze.*` and `rollout.*` fact `no data for release.checklists`; `work.tickets` missing makes `freeze.items/done/risky/not-started/risky-ids` and `rollout.<v>.tickets-done` `no data for work.tickets` (`freeze.releases` and the checklist facts still print). Both add a `no_data` list to `--json` and a line to the human output. Exit 0 throughout.
 
 ### HB-321 · principles-gate: with no data for `decisions` the logged-break check is skipped and the draft passes; a docs `principles` is a false FAIL
 
@@ -512,6 +513,7 @@ listed in each section.
 - **Fix:** in `compute()`, when `ft.no_data(decisions)`, add `"decisions"` to a `no_data` list in the result, and have `render()` print `no data for decisions: decision links were not checked; the auto-close list may hold tickets a decision still needs`. Why it works: the script passes on what it couldn't check, for every kind, not only `none`.
 - **Ruling needed:** yes, ordinary — keep the auto-close list and say so, or blank it. Pick keep and say so: SKILL.md:77-78 already defines it that way. **Owner decision:** no.
 - **Greps:** `decision_links`, `auto-close`, `protected`, `no data for decisions`, `PLT-208`; git log `backlog`.
+- **Status:** fixed. Ruling taken as picked (keep the auto-close list and say so, as SKILL.md defines it). `compute()` puts `decisions` in the result's `no_data` list when it has no data (any kind), and the human output prints `no data for decisions: decision links were not checked; the auto-close list may hold tickets a decision still needs` above the tables. SKILL.md phase 0 now says "has no data" rather than "is none".
 
 ### HB-327 · backlog-health: three alike tickets — the duplicate rule counts 6 for 3 tickets, and one ticket is merged into two others
 
@@ -536,6 +538,7 @@ listed in each section.
 - **Fix:** give each script one tuple of its fixed fact ids and fill them all with the no-data text; for per-item ids, let `compute()` return a `no_data_prefix` (e.g. `"okr."`) and have `fact_tool.run` answer any id with that prefix with the no-data text (HB-318 did the same for `ci.*`). Why it works: the fact ids exist on every config, so a Check line runs either way.
 - **Ruling needed:** no (HB-318 applies). **Owner decision:** no.
 - **Greps:** `unknown fact`, `no_data_text`, `okr.krs`, `backlog.open`, `ai.tools`; git log `no data`, `okr`, `backlog`, `ai-adoption`.
+- **Status:** fixed. Each script, when its key has no data, computes on empty data only to list its fact ids and sets every one to `no data for <key>`; it also returns `no_data_prefix` (`backlog.`, `okr.`, `ai.`), and `fact_tool.run` answers an unlisted id with that prefix (a per-KR or per-tool id) with the text, exit 0. Docstrings of okr-scorecard and ai-adoption say so.
 
 ### HB-329 · ci-usage: a matrix workflow costs every run at the first usage row's SKU, and the per-workflow table keeps only one row
 

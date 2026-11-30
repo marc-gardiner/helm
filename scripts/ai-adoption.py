@@ -19,7 +19,9 @@ tools meant for it, and a coverage call: "evidence of use" (a tool with usage da
 and at least one active user), "seats, no usage data" (only tools without data),
 or "no tool".
 
-When `tools.ai-adoption` is none, every fact is "no data for tools.ai-adoption".
+When `tools.ai-adoption` has no data (none, missing, or not readable as JSON), every
+fact id, including the per-tool ones (ai.<tool>.use-pct), is "no data for
+tools.ai-adoption", exit 0.
 Read-only. Standard library only.
 """
 
@@ -42,10 +44,9 @@ def slug(name):
 
 def compute(cfg, args):
     data = ft.load(KEY, cfg)
-    if ft.no_data(data):
-        msg = ft.no_data_text(KEY)
-        return {"no_data": [KEY], "facts": {k: msg for k in (
-            "ai.tools", "ai.seats", "ai.no-usage-data", "ai.idle-seats", "ai.stages-no-tool")}}
+    missing = ft.no_data(data)
+    if missing:
+        data = {}  # computed on nothing only to list every fact id; each one then reads "no data"
     tools = []
     for t in data.get("tools", []):
         u = t.get("usage")
@@ -93,6 +94,9 @@ def compute(cfg, args):
         facts[f"ai.{k}.use-pct"] = t["use_pct"] if t["use_pct"] is not None else "no usage data"
         facts[f"ai.{k}.idle-seats"] = t["idle"] if t["idle"] is not None else "no usage data"
         facts[f"ai.{k}.seat-cut"] = t["seat_cut"] if t["seat_cut"] is not None else "no usage data"
+    if missing:
+        msg = ft.no_data_text(KEY)
+        return {"no_data": [KEY], "no_data_prefix": {"ai.": msg}, "facts": {k: msg for k in facts}}
     return {"as_of": data.get("as_of"), "no_data": [], "tools": tools, "stages": stage_map, "facts": facts}
 
 

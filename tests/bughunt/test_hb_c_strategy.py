@@ -64,7 +64,6 @@ class TestHB326(unittest.TestCase):
     ticket a notice links (PLT-208) is proposed for auto-close, and nothing in the output says the
     decision links weren't checked (SKILL.md: "If `decisions` is none, say so")."""
 
-    @bughunt
     def test_no_decisions_data_is_said_when_a_linked_ticket_is_proposed_for_close(self):  # HB-326: silent
         code, out, _ = fact("backlog-health", REPO / "helm.config.example.toml", "backlog.bankruptcy.revalidate-keys")
         self.assertIn("PLT-208", out)  # control: linked from NOI-003, so revalidate
@@ -112,7 +111,6 @@ class TestHB328(unittest.TestCase):
     """backlog-health, okr-scorecard, ai-adoption: with the key none, only 1-5 fact ids answer; every
     other id a sample report cites exits 1 'unknown fact'."""
 
-    @bughunt
     def test_every_fact_reads_no_data(self):  # HB-328: --fact backlog.stale -> unknown fact, exit 1
         cases = [("backlog-health", "work.tickets", ("backlog.stale", "backlog.bankruptcy.auto-close", "backlog.top-ranked")),
                  ("okr-scorecard", "okrs", ("okr.breached", "okr.hold-krs", "okr.O2-KR2.score")),

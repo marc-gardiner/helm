@@ -73,14 +73,12 @@ class TestHB320(unittest.TestCase):
     """decision-status and release-readiness: a docs or mcp key reads as an empty list; a none work.tickets
     stops the whole script."""
 
-    @bughunt
     def test_docs_decisions_is_no_data_not_zero_in_flight(self):  # HB-320: docs decisions -> "0 in flight"
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d, {"decisions": DOCS})
             code, out, err = fact("decision-status", cfg, "decisions.in-flight")
             self.assertEqual((code, out), (0, "no data for decisions"), err)
 
-    @bughunt
     def test_mcp_tickets_does_not_make_every_notice_stale(self):  # HB-320: mcp work.tickets -> NOI-002 stale
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d, {"work.tickets": MCP})
@@ -89,7 +87,6 @@ class TestHB320(unittest.TestCase):
             code, out, err = fact("decision-status", cfg, "decisions.in-flight")
             self.assertEqual((code, out), (0, "2"), err)
 
-    @bughunt
     def test_none_tickets_still_gives_the_facts_that_dont_need_them(self):  # HB-320: none work.tickets -> exit 1
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d, {"work.tickets": NONE})
@@ -98,7 +95,6 @@ class TestHB320(unittest.TestCase):
             code, out, err = fact("release-readiness", cfg, "release.auth-v2-cutover.go-no-go")
             self.assertEqual((code, out), (0, "GAP"), err)
 
-    @bughunt
     def test_docs_checklists_is_no_data_not_zero_gaps(self):  # HB-320: docs release.checklists -> "0 gaps"
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d, {"release.checklists": DOCS})
@@ -106,7 +102,6 @@ class TestHB320(unittest.TestCase):
                 code, out, err = fact("release-readiness", cfg, f)
                 self.assertEqual((code, out), (0, "no data for release.checklists"), f"{f}: {err}")
 
-    @bughunt
     def test_mcp_tickets_freeze_is_no_data_not_zero_risky(self):  # HB-320: mcp work.tickets -> freeze.risky 0
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d, {"work.tickets": MCP})

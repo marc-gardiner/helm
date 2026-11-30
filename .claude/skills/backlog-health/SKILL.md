@@ -74,8 +74,10 @@ as guessed). Highest score first; ties go to the higher priority, then the older
 ### 0 — Scope
 Parse `$ARGUMENTS`: a team id, or `all` (default). Resolve the keys through the config
 (CLAUDE.md resolution rule). If `work.tickets` is none, write "no data for
-`work.tickets`" and stop. If `decisions` is none, say so: no ticket is protected by a
-decision link, and the auto-close list may hold tickets a decision still needs.
+`work.tickets`" and stop. If `decisions` has no data (none, or a source the script
+can't read, such as Markdown records; the script's output then says "no data for
+decisions"), say so: no ticket is protected by a decision link, and the auto-close list
+may hold tickets a decision still needs.
 
 ### 1 — Compute
 Run `python scripts/backlog-health.py --json` (add `--team <id>` for one team). Every

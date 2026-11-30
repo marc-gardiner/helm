@@ -84,7 +84,9 @@ def run(description, compute, render, argv=None, add_args=None):
     """Parse the common flags, run `compute(cfg, args)` -> {"facts": {...}, ...}, print.
 
     `render(result)` prints the human table. Exit 0 on success, 1 when a source
-    can't be read or --fact names an unknown fact.
+    can't be read or --fact names an unknown fact. A result may carry
+    `no_data_prefix` ({"okr.": "no data for okrs"}): an unlisted id with that prefix
+    prints the text, exit 0.
     """
     ap = argparse.ArgumentParser(description=description)
     ap.add_argument("--config", help="config file (default: HELM_CONFIG, then local, then example)")
@@ -105,6 +107,12 @@ def run(description, compute, render, argv=None, add_args=None):
         return 1
     facts = result["facts"]
     if args.fact:
+        # A key with no data: a per-item id (okr.<KR>.score) the facts dict can't list still
+        # answers "no data for <key>" when it has the prefix the script names.
+        prefix = next((p for p in result.get("no_data_prefix") or {} if args.fact.startswith(p)), None)
+        if args.fact not in facts and prefix is not None:
+            print(result["no_data_prefix"][prefix])
+            return 0
         if args.fact not in facts:
             print(f"{prog}: unknown fact '{args.fact}'. Known: {', '.join(facts)}", file=sys.stderr)
             return 1

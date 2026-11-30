@@ -1,6 +1,6 @@
 # Plan: a local Helm UI
 
-Status: spec, not started · Written 2026-11-30 · Build after `ROADMAP.md` items 1–3 (item 10)
+Status: Phase 1 built 2026-11-30 (see "As built") · Written 2026-11-30 · Build after `ROADMAP.md` items 1–3 (item 10)
 
 ## Intent
 
@@ -84,10 +84,7 @@ Lists, not scores. Each line links to the report or script it came from.
 | Config health | `check-config.py` error and warning counts | Links to Sources |
 | Pinned figures | `ui/home.toml`: a list of `{script, args, facts}` | Ships with flow (`flow-stats.py`), OKR (`okr-scorecard.py`), risk (`risk-signals.py`). Unknown script or fact shows "unknown", never breaks the page |
 
-Spend: there is no figure script for cloud spend today (`finops-review`'s Checks
-cover only CI, via `ci-usage.py`; `.claude/skills/finops-review/SKILL.md`). Until one
-exists, the spend panel shows the latest `finops-review` report's Figures. See open
-question 4.
+Spend: `scripts/finops-spend.py` (task 0.2) is pinned on Home like the other figures.
 
 ### Reports browser and report view
 
@@ -229,7 +226,7 @@ flowchart TB
   ```
   ui/server.py            entry: python ui/server.py [--config PATH] [--port N] [--no-browser] [--smoke]
   ui/helm_ui/             inventory.py, reports.py, markdown.py, checks.py, figures.py, security.py, runs.py
-  ui/static/              index.html, app.js (+ modules), style.css
+  ui/static/              index.html, app.js, lib.js, style.css, views/<screen>.js, vendor/mermaid.min.js
   ui/home.toml            default pinned figures (committed; no data in it)
   <output_dir>/.helm-ui/  cache, run records, share passes (never .md: drift-check reads every .md)
   ```
@@ -474,6 +471,24 @@ Each task fits one session and ends green on `python tests/run-tests.py`.
 | 2.3 | Run form and approval card in the Skills catalogue; `--share` runs followed by share-check | A fake run shows end to end |
 | 2.4 | Run history screen | Every record shows with its reports and checks |
 | 2.5 | One real run with the example config (a cheap skill, e.g. `ops-calendar`), cost recorded | Report appears, checks green, cost shown; docs updated |
+
+## As built: Phase 1 (2026-11-30)
+
+What came out differently from the spec above once it was built:
+
+| # | Spec said | Built |
+|---|---|---|
+| 1 | `mermaid.min.js` in `ui/static/` | `ui/static/vendor/mermaid.min.js`, mermaid 11.12.0 from cdnjs, sha256 in `vendor/README.md` and checked by a test. The file holds URL strings (XML namespaces), so the "no `http(s)://` in static files" test skips `vendor/` |
+| 2 | CSP `default-src 'self'; frame-ancestors 'none'` | Also `style-src 'self' 'unsafe-inline'`: Mermaid writes `<style>` into each SVG. Scripts stay `'self'` only (the build has no `eval`) |
+| 3 | Figure explorer refuses write flags | Also refuses `--config` and any file argument outside the repo and `output_dir` (a script such as `goal-check` prints from the file it reads) |
+| 4 | Refused or failed script runs | Come back as HTTP 200 with `refused` / `error` set, so the importable `run()` and the endpoint have one shape and Home can show "unknown" |
+| 5 | Script cache: script + args + config mtime, TTL a setting | Also the script's mtime and the kind of run (`--json` / `--fact`); TTL fixed at 5 minutes |
+| 6 | Fact history uses `drift-check.compare()` | Applies the same rules in one pass over all reports (calling `compare()` per report re-reads the folder each time); a test checks every entry against `compare()` and the CLI |
+| 7 | One checks worker, a few at a time | One worker with 3 threads; a report you open jumps the queue. With real data, a report whose rows have no runnable Check is resolved on GET (nothing runs) |
+| 8 | `--smoke` re-checks baselines | The smoke and test servers run a temp copy of the example config, so baselines saying `Config: example` count as another config and are never re-checked (correct per the spec); the check tests rewrite the header to get real runs |
+| 9 | Inventory test points at another `SOURCES.md` via a flag | `HELM_UI_SOURCES` / `HELM_UI_SKILLS` (or `ctx.sources_doc`), no server flag. Findings also carry the skill they name |
+| 10 | Modes from top-level `\|` in `argument-hint` | When there is no `\|`, the whole hint is one mode |
+| 11 | Suite stays at 22 steps | `tests/run-tests.py` has a 23rd step, `tests/ui/` (it includes `--smoke`) |
 
 ## Decisions (Marc, 2026-11-30)
 

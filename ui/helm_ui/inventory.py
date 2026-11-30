@@ -561,12 +561,25 @@ def _refresh(req):
 
 @route("GET", "/api/sources")
 def api_sources(ctx, req):
-    return sources(ctx, refresh=_refresh(req))
+    data = sources(ctx, refresh=_refresh(req))
+    from . import home, reports  # the reports index gives "last read"
+    lr = home.last_read(reports.index(ctx))
+    for row in data.get("sources") or []:
+        row["last_read"] = lr.get(row.get("key"))
+    return data
+
+
+def _with_reports(ctx, items):
+    from . import home, reports  # the reports index gives each skill's latest reports
+    by = home.reports_by_skill(reports.index(ctx))
+    for s in items:
+        s["reports"] = by.get(s["name"], [])
+    return items
 
 
 @route("GET", "/api/skills")
 def api_skills(ctx, req):
-    items = skills(ctx, refresh=_refresh(req))
+    items = _with_reports(ctx, skills(ctx, refresh=_refresh(req)))
     pillars = sorted({(s["pillar"]["number"], s["pillar"]["title"]) for s in items if s["pillar"]})
     return {"skills": items, "pillars": [{"number": n, "title": t} for n, t in pillars]}
 
@@ -577,7 +590,7 @@ def api_skill(ctx, req):
     found = skill(ctx, req.params["name"], refresh=_refresh(req))
     if found is None:
         raise HttpError(404, "no such skill")
-    return found
+    return _with_reports(ctx, [found])[0]
 
 
 @route("GET", "/api/scripts")

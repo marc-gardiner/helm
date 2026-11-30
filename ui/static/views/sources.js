@@ -108,7 +108,18 @@ function renames(map) {
   return el("div.chips", Object.entries(map).map(([helm, src]) => el("span.chip", `${src} → ${helm}`)));
 }
 
+function lastRead(r) {
+  const lr = r.last_read;
+  if (!lr) return null;
+  return el("div.muted.small", "last read by ",
+    el("a", { href: href("report", ...lr.id.split("/")) }, lr.id), lr.as_of ? ` (as of ${lr.as_of})` : "");
+}
+
 function files(r) {
+  return el("div", filesCell(r), lastRead(r));
+}
+
+function filesCell(r) {
   if (r.file_count === null || r.file_count === undefined) {
     return el("span.muted", ["command", "mcp"].includes(r.kind) ? "can't tell" : "—");
   }

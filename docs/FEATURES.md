@@ -62,6 +62,19 @@ example config points at, see `../mock-data/README.md`.
 
 ---
 
+## The local UI
+
+`python ui/server.py` (spec: `plans/helm-ui.md`). Local only, read-only in Phase 1.
+
+| Screen | What it shows | Built from |
+|---|---|---|
+| **Home** | Decisions asked for, the next 14 days, the latest risk scan, failing checks, stale reports, config health, pinned figures | report Summaries, `ops-dates.py`, the checks cache, `check-config.py`, `ui/home.toml` |
+| **Reports** | Every Markdown file in `output_dir` by skill, as of, tier, config, claims and drift status; a report view with live Figures status, drift, and share buttons | `report_parts.py`, `claims-check.py`, `drift-check.py`, `share-check.py` |
+| **Skills** | One card per skill by pillar: modes, keys, the strictest tier it may read, scripts, latest reports | SKILL.md front matter and "Data it reads", this file's pillar tables |
+| **Sources** | Every key: kind, path, tier, dropped fields, renames, files, skills that read it, last read, check-config findings | `docs/SOURCES.md`, the config, `check-config.py --json` |
+| **Figures** | Any script that offers `--json`, run with an argument list; its facts, tier and sources read | the script's `--json` |
+| **Fact history** | One fact id across every report, with drift's CONTRADICTION / CHANGED | Figures tables |
+
 ## Templates without a skill
 
 - **Manager README** (`templates/manager-readme.md`): sections and prompts for a manager's operating README that leads calibrate against (how I work, what I expect from leads, decisions and escalation, 1:1s and feedback, what to bring me and when, how I measure the department, what I'm working on, how to disagree with me). A fictional filled-in example is in `manager-readme-example.md`. No skill writes it; `leads-note` could link it in a new lead's first note, and `one-on-one-kit` could point to it when a coaching thread is about working with the director.

@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### Local UI, Phase 1 (read-only), 2026-11-30
+
+`python ui/server.py` opens a local web page over everything Helm already produces: what needs you this week, every report with its sharing tier and whether its numbers still check out, the sources and skills, live figures from the scripts, and one fact's history across reports. It runs only on this machine, adds no numbers of its own, and never changes a source or a report (`plans/helm-ui.md`, tasks 1.1–1.7).
+
+#### Added
+
+- **The server** (`ui/server.py`, standard library only). Binds `127.0.0.1` only; the browser opens a one-time token link that is swapped for an `HttpOnly; SameSite=Strict` cookie, and a request without it, from another `Host`, or a POST from another `Origin` gets 403. A strict CSP, no outbound connection, and writes only under `<output_dir>/.helm-ui/` (never a `.md`). `--smoke` starts it on a free port with copies of the baselines and calls every endpoint. Mermaid 11.12.0 is vendored with its sha256 pinned.
+- **Home**: the "Decisions asked for" line of each skill's latest report, the next 14 days from `ops-dates.py`, the latest risk scan, failing checks from the cache, stale reports (older than 14 days, or a source file changed after the report), config health, and pinned figures from `ui/home.toml` (flow, OKRs, risk signals, spend). Every line links to its report or script; an unknown script or fact shows "unknown".
+- **Reports browser and report view.** Every Markdown file in `output_dir` with skill, as of, tier, config, claims and drift status, filtered by skill, tier and pillar; files without a header sit under "Other files". The report body is rendered on the server with all HTML escaped except line breaks, and Mermaid diagrams are drawn by the vendored file (shown as code if a diagram fails). Private reports get a red band; reports built with another config get a grey badge and are not re-checked.
+- **Trust checks in the UI.** Claims re-checks run in a background worker, cached by report hash and config, with each row's live value and status; drift comes from `drift-check.py`'s `compare()`; "Check for leads / manager" runs `share-check.py`, and Copy Markdown works only while the file is the version that passed. With a config that reads real data nothing runs on page load; checks run when you press Re-check.
+- **Sources and Skills screens.** Every key with its kind, path, tier, dropped fields, renames, files, the skills that read it, the report that last read it, and check-config's findings; one card per skill by pillar with its modes, keys, the strictest tier it may read, scripts and latest reports. New keys, skills, modes and scripts appear with no UI change.
+- **Figure explorer and fact history.** Any script that offers `--json` runs with an argument list (no shell): facts with links to their history, its tier ("unknown, treated as private" when absent) and the sources it read. Write flags, redirects, `--config` and file arguments outside the repo and `output_dir` are refused. Results are cached for 5 minutes. `#/fact/<id>` lists every report that states a fact, with drift's CONTRADICTION / CHANGED.
+- **`check-config.py --json`**: each finding as `{code, key, skill, message}`. The text output and exit codes are unchanged.
+- **`tests/ui/`** (run by `tests/run-tests.py`): security, inventory, reports, checks (the UI's claims, drift and share results match the three CLIs on every baseline), figures, Home, and the smoke mode, with outbound connections blocked.
+
+#### Changed
+
+- **`docs/ARCHITECTURE.md`** has a UI layer, and "Not a dashboard" now says what the UI is: a way to find, check and share reports that ranks or scores nothing.
+
 ### Before the UI, 2026-11-30
 
 Two script changes the local UI needs (`plans/helm-ui.md` tasks 0.1 and 0.2). Every figure script now says how widely its output can be shared, and cloud spend has a figure script, so the finops sample's numbers can be re-checked like every other report's.

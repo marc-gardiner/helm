@@ -16,7 +16,9 @@ scripts/           check-config.py (config + skills), check-fixtures.py (fixture
                    and per-skill fact scripts (escalation-stats, flow-stats, capacity-hours,
                    world-model, repo-standards, ...): each prints a table, --json, or one
                    --fact value, so a report's Figures table can be re-checked
-tests/             baseline reports, test configs, the equivalence test, features/
+tests/             baseline reports, test configs, the equivalence test, features/, ui/
+ui/                the local UI (python ui/server.py): a read-only page over the reports,
+                   figures, sources and skills
 .untracked/        generated reports (git-ignored; the example config's output_dir)
 docs/              this file, FEATURES.md (the inventory), SOURCES.md (the source keys),
                    manager-readme-example.md (a fictional filled-in manager README)
@@ -88,6 +90,32 @@ High-stakes reports also get a challenge step (a fresh pass that re-checks each
 claim against its source). `scripts/check-snapshot.py` validates the `world-model`
 ownership snapshot other skills read.
 
+### 3b. The local UI (`ui/`)
+
+`python ui/server.py` serves a web page over the other layers; it adds no data and no
+numbers of its own. A standard-library `ThreadingHTTPServer` on `127.0.0.1` serves
+static screens (`ui/static/views/*.js`, one file per screen) and a JSON API
+(`ui/helm_ui/*.py`, one module per area, each endpoint registered with `@route`). It
+reuses the scripts directly: `check-config.py` for keys, tiers and config health,
+`report_parts.py` to parse reports, `claims-check.run_checks()` and
+`drift-check.compare()` for trust status, and `share-check.py` as a subprocess.
+Figure scripts run as subprocesses with an argument list, the config in force in
+`HELM_CONFIG`, and the same write-flag refusal `claims-check.py` applies to a Check.
+
+| Area | Module | Screen |
+|---|---|---|
+| Home: decisions asked for, coming up, risks, failing checks, stale reports, config health, pinned figures (`ui/home.toml`) | `home.py` | `home.js` |
+| Reports browser and report view, Markdown rendered on the server (all HTML escaped), Mermaid from the vendored file | `reports.py`, `markdown.py` | `reports.js`, `report.js` |
+| Claims, drift and share status (a background worker; cached by report hash and config) | `checks.py` | in `report.js` |
+| Sources and skills inventory; `check-config.py --json` | `inventory.py` | `sources.js`, `skills.js` |
+| Figure explorer and fact history | `figures.py` | `figures.js`, `fact.js` |
+| The config in force, the request guard | `core.py`, `security.py`, `meta.py` | top bar in `app.js` |
+
+Its rules: loopback only, a per-session token swapped for an `HttpOnly; SameSite=Strict`
+cookie, `Host` and `Origin` checked, a strict CSP and no outbound call; writes only
+under `<output_dir>/.helm-ui/` (never a `.md`, since `drift-check.py` reads every one);
+with real data nothing runs on page load. Its tests are in `tests/ui/`.
+
 ### 4. Test data (`mock-data/`)
 
 The fictional department the example config points at. JSON for anything numeric or structured, Markdown for narrative (lead profiles,
@@ -144,7 +172,9 @@ would pick up. `mock-data/` stays as the test data for every skill.
 
 ## What Helm is not
 
-- Not a dashboard. Output is decision-ready reports, not live metrics.
+- Not a dashboard. Output is decision-ready reports. The local UI is a way to find,
+  check and share them: its live figures are the scripts' own facts, each linked to
+  where it came from, and it ranks or scores nothing.
 - Not an automation. It does not change boards, tickets, calendars, or configs.
 - Not a system of record. `mock-data/` is test data; the real records stay in the
   real tools, and the config only points at them, read-only.

@@ -65,8 +65,16 @@ function card(s) {
       el("span.muted", "Modes"), chips(s.modes, ".mode"),
       el("span.muted", "Keys"), chips(s.refs, "", k => href("sources", k.replace(/\.\*$/, "."))),
       el("span.muted", "Scripts"), chips(s.scripts, ""),
+      el("span.muted", "Latest"), latest(s.reports),
     ),
   );
+}
+
+function latest(reports) {
+  if (!reports || !reports.length) return el("span.muted", "no report yet");
+  const r = reports[0];
+  return el("span", el("a", { href: href("report", ...r.id.split("/")) }, r.title || r.id),
+    r.as_of ? el("span.muted", ` · as of ${r.as_of}`) : null);
 }
 
 function firstSentence(text) {
@@ -89,6 +97,10 @@ async function renderOne(main, name) {
       el("span.muted", "Modes"), chips(s.modes, ".mode"),
       el("span.muted", "Scripts it names"), chips(s.scripts, ""),
       el("span.muted", "File"), el("code", s.path),
+      el("span.muted", "Reports"), s.reports && s.reports.length
+        ? el("span", s.reports.map(r => el("div", el("a", { href: href("report", ...r.id.split("/")) }, r.title || r.id),
+            r.as_of ? el("span.muted", ` · as of ${r.as_of}`) : null)))
+        : el("span.muted", "none yet"),
     ),
     el("h2", "Data it reads"),
     s.unknown_refs.length ? el("p.error", `Not defined in docs/SOURCES.md: ${s.unknown_refs.join(", ")}`) : null,

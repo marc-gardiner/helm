@@ -12,6 +12,8 @@
    config change
 5. tests/bughunt/ regression tests, and tests/features/ (one file per feature
    of plans/todo-list-features.md: the loader, sharing, the trust layer, ...)
+6. tests/ui/: the local UI (security, inventory, reports, checks, figures, Home,
+   and `python ui/server.py --smoke`)
 
 The skill-run tests (baseline vs after, `none`, `docs`, output_dir) need a model
 to run the skills; see tests/README.md. Exit code 0 only if everything passes.

@@ -69,7 +69,6 @@ class TestHB100(GateTest):
 
 
 class TestHB101(GateTest):
-    @bughunt
     def test_name_split_across_a_line_break_is_caught(self):  # HB-101: leak-check matches one line at a time
         text = HEADER + "Sources: `okrs`\n\n## Summary\n- The contract freeze is with Priya\n  Raman, due Friday.\n"
         r = self.report(text)
@@ -81,21 +80,18 @@ class TestHB101(GateTest):
 
 
 class TestHB102(GateTest):
-    @bughunt
     def test_decomposed_accent_is_caught(self):  # HB-102: NFD "Tomás" is not the NFC "Tomás" in people.names
         text = HEADER + "Sources: `okrs`\n\n## Summary\n- " + unicodedata.normalize("NFD", "Tomás Guerrero") + " owns it.\n"
         code, out, err = self.leak(self.report(text))
         self.assertEqual(code, 1, out + err)
         self.assertIn("person tomas-guerrero", out)
 
-    @bughunt
     def test_name_without_its_accent_is_caught(self):  # HB-102: "Tomas Guerrero" spells the same person
         text = HEADER + "Sources: `okrs`\n\n## Summary\n- Tomas Guerrero owns it.\n"
         code, out, err = self.leak(self.report(text))
         self.assertEqual(code, 1, out + err)
         self.assertIn("person tomas-guerrero", out)
 
-    @bughunt
     def test_curly_apostrophe_is_caught(self):  # HB-102: O’Neill (typographic apostrophe) vs O'Neill in people.names
         cfg = self.names_config({"people": {"sean-oneill": "Sean O'Neill"}, "customers": []}, "apos")
         text = HEADER + "Sources: `okrs`\n\n## Summary\n- Sean O’Neill owns it.\n"

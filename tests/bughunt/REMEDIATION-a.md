@@ -43,6 +43,7 @@ report that should be refused pass the share step, or let data the rules keep ou
 
 ### HB-101 · A name split across a line break passes the leak check
 
+- **Status:** fixed. `find_leaks` matches each pattern over the whole (folded) text, so the `\s+` between words spans the line break; the line number is counted from the match start in the original text. The returned matched text is the report's own (so `test_f2_sharing`'s `"bella  cruz"` still holds); the printed hit collapses whitespace to one space.
 - **Anchor:** `scripts/leak-check.py:62-65` (`for n, line in enumerate(text.splitlines(), 1): ... pat.finditer(line)`).
 - **What the code does:** `find_leaks` runs each name pattern on one line at a time. The pattern allows any run of whitespace between first and last name (`\s+`), but a line never contains the line break, so a name broken over two lines can't match.
 - **Failure scenario:** Markdown is often hard-wrapped at 80–100 columns. A report line `- The contract freeze is with Priya` followed by `  Raman, due Friday.` names Priya Raman. `leak-check.py` prints `0 name(s) found` (exit 0) and `share-check.py --share leads` says `safe to share with the leads`. Markdown renders the two lines as one paragraph, so the shared page shows "Priya Raman". Expected: a hit `line 4: Priya\n  Raman (person priya-raman)` (or similar), exit 1, and the share refused. Test: `TestHB101.test_name_split_across_a_line_break_is_caught`.
@@ -54,6 +55,7 @@ report that should be refused pass the share step, or let data the rules keep ou
 
 ### HB-102 · A name in another Unicode form (decomposed accent, accent dropped, curly apostrophe) passes the leak check
 
+- **Status:** fixed with HB-101. New `fold()`: NFKD, drop combining marks, map look-alike apostrophes (`’ ‘ ʼ ′ ＇ ´`) and dashes (`‐ ‑ ‒ – — −`) to `'` and `-`, casefold, then strip again. Names and ids are folded into the patterns; the report is folded one character at a time with an index map back to the original, so line numbers and the printed text stay the report's. Word boundaries (`(?<!\w)…(?!\w)`) are applied to the folded text, so `Priyanka`, `Tomasz` and `priya-ramanx` still do not hit. Ruling as written: an accent-less spelling counts as the name.
 - **Anchor:** `scripts/leak-check.py:30-32` (`name_pattern` escapes the name exactly as `people.names` spells it) and `:62-65` (the text is matched as it is).
 - **What the code does:** each name becomes a regex of its exact characters, compared case-insensitively. Nothing makes the report text and the name the same Unicode form first.
 - **Failure scenario:** `people.names` has `"tomas-guerrero": "Tomás Guerrero"` (the `á` is one character, NFC). Three ways the same name reaches a report and is missed (`0 name(s) found`, exit 0):

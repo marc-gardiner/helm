@@ -1,10 +1,12 @@
 // One report: header strip, body (server-rendered, escaped), Figures with live check status,
 // drift, and the share checks. Reached by #/report/<id>; not in the nav.
 // The UI never edits a report and computes no numbers: "live" is what the row's Check printed.
-import { api, clear, el, errorBox, href, post, setTrustedHtml, statusBadge, tierBadge, when } from "../lib.js";
+import { api, clear, codeText, el, errorBox, href, post, setTrustedHtml, statusBadge, tierBadge, when } from "../lib.js";
 import { configMoved } from "./home.js";
 
 export const nav = null;
+export const navUnder = "reports";
+export const notFound = { noun: "report", where: "in the output folder", back: ["reports", "Browse reports"] };
 
 const BAD = ["wrong", "refused", "error", "duplicate"];
 let timer = null;
@@ -39,16 +41,26 @@ export async function render(main, args, app) {
 
   const checksBox = el("section.checks");
   root.append(checksBox);
-  const draw = c => clear(checksBox, ...figures(rep, c), drift(c.drift), share(rep, c, draw));
+  let shown = "";
+  const draw = c => { shown = JSON.stringify(c); clear(checksBox, ...figures(rep, c), drift(c.drift), share(rep, c, draw)); };
   draw(chk);
 
   const poll = async () => {
     timer = null;
     if (!root.isConnected) return;
-    try { const c = await api(`/api/checks/${apiPath(id)}`); draw(c); schedule(c); } catch (e) { /* keep */ }
+    try {
+      const c = await api(`/api/checks/${apiPath(id)}`);
+      if (JSON.stringify(c) !== shown) draw(c);  // unchanged: leave the section (and a Copy box) alone
+      schedule(c);
+    } catch (e) { /* keep */ }
   };
+  // Poll fast while a check is queued or running; slowly while a share pass allows Copy, so an
+  // edit to the file (or the config) turns Copy off on this open page without a reload.
+  const copyable = c => c.share && ["leads", "manager"].some(a => c.share[a] && c.share[a].copy_allowed);
   const schedule = c => {
-    if (root.isConnected && ["queued", "checking"].includes(c.claims.state)) timer = setTimeout(poll, 1500);
+    if (!root.isConnected) return;
+    if (["queued", "checking"].includes(c.claims.state)) timer = setTimeout(poll, 1500);
+    else if (copyable(c)) timer = setTimeout(poll, 4000);
   };
   schedule(chk);
   checksBox.addEventListener("recheck", () => { if (!timer) timer = setTimeout(poll, 300); });
@@ -132,7 +144,7 @@ function figures(rep, chk) {
       el("td", f.fact_id ? el("a", { href: href("fact", f.fact_id), title: "This fact across reports" }, el("code", f.fact_id)) : ""),
       el("td", f.figure || ""),
       el("td", f.value || ""),
-      el("td", f.source || ""),
+      el("td", codeText(f.source || "")),
       el("td", f.check ? el("code.small", f.check) : el("span.muted", "none")),
       el("td", live ? el(old ? "span.stale-result" : "span",
         { title: c.checked_at ? `Checked ${when(c.checked_at)}${old ? ", an earlier version (stale)" : ""}` : "" }, live.live)
@@ -173,14 +185,25 @@ function claimsSummary(c) {
     case "queued": case "checking": return el("span.badge.status-checking", "checking…");
     case "other config": return el("span.badge.other-config-badge", "built with another config");
     case "not checked": return el("span.badge", "not checked");
-    default: {
-      const counts = c.counts || {};
-      const parts = ["ok", "wrong", "refused", "error", "duplicate", "unchecked"]
-        .filter(k => counts[k]).map(k => `${counts[k]} ${k}`).join(", ");
-      return el("span", statusBadge(c.result === "failing" ? "failing" : "ok"), " ", el("span.muted", parts),
+    default:
+      return el("span", statusBadge(c.result === "failing" ? "failing" : "ok"), " ", el("span.muted", countsText(c.counts)),
         c.stale ? el("span.badge.status-stale", { title: "The report or config changed since this check" }, " stale") : null);
-    }
   }
+}
+
+// "All 18 figures match", "25 figures: 24 match, 1 wrong", "18 match, 2 have no Check": the
+// badge says ok or failing; this says how many, in words (not "ok 18 ok").
+export function countsText(counts) {
+  const n = counts || {};
+  const ok = n.ok || 0, unchecked = n.unchecked || 0;
+  const bad = BAD.filter(k => n[k]).map(k => `${n[k]} ${k}`);
+  const total = ok + unchecked + BAD.reduce((t, k) => t + (n[k] || 0), 0);
+  const many = k => `${k} figure${k === 1 ? "" : "s"}`;
+  const noCheck = unchecked ? `${unchecked} ${unchecked === 1 ? "has" : "have"} no Check` : "";
+  if (!total) return "no figures";
+  if (!bad.length && !unchecked) return `All ${many(ok)} match`;
+  if (!bad.length) return ok ? `${ok} match, ${noCheck}` : `${many(unchecked)}, none with a Check`;
+  return `${many(total)}: ` + [ok ? `${ok} match` : "", ...bad, noCheck].filter(Boolean).join(", ");
 }
 
 // -- drift --
@@ -223,7 +246,12 @@ function share(rep, chk, redraw) {
     const check = el("button", { type: "button" }, `Check for ${audience}`);
     check.addEventListener("click", async () => {
       check.disabled = true; check.textContent = "checking…";
-      try { s[audience] = await post(`/api/share/${apiPath(rep.id)}`, { audience }); redraw(chk); }
+      try {
+        s[audience] = await post(`/api/share/${apiPath(rep.id)}`, { audience });
+        redraw(chk);  // draws a new share section: tell the (still attached) checks section to start watching
+        const section = document.querySelector("section.checks");
+        if (section) section.dispatchEvent(new Event("recheck"));
+      }
       catch (e) { check.disabled = false; check.textContent = `Check for ${audience}`; row.append(errorBox(e)); }
     });
     const copy = el("button", { type: "button" }, "Copy Markdown");
@@ -232,8 +260,7 @@ function share(rep, chk, redraw) {
     copy.addEventListener("click", async () => {
       try {
         const t = await api(`/api/share-text/${apiPath(rep.id)}?audience=${audience}`);
-        await copyText(t.markdown, row);
-        copy.textContent = "Copied";
+        copy.textContent = await copyText(t.markdown, row) ? "Copied" : "Select the text below and press Ctrl+C";
       } catch (e) { row.append(errorBox(e)); }
     });
     row.append(check, " ", copy, " ");
@@ -255,12 +282,14 @@ function add(node, ...kids) {
   return node;
 }
 
+// True when the text reached the clipboard; false when it fell back to a selected text box.
 async function copyText(text, near) {
-  try { await navigator.clipboard.writeText(text); return; } catch (e) { /* fall back below */ }
-  const ta = el("textarea.copy-fallback", { rows: 8, readonly: true });
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall back below */ }
+  const ta = el("textarea.copy-fallback", { rows: 8, readonly: true, "aria-label": "Report Markdown: select it and copy" });
   ta.value = text;
   near.append(ta);
   ta.select();
+  return false;
 }
 
 // -- in-page anchors and diagrams --
@@ -287,8 +316,10 @@ function loadMermaid() {
       s.onerror = () => reject(new Error("mermaid.min.js could not be loaded"));
       document.head.append(s);
     }).then(m => {
+      // htmlLabels off: labels are SVG text, so report text can't put HTML (an <img> calling this
+      // server) into the page through a diagram (security #6). <br/> still breaks a label's lines.
       m.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true,
-        theme: "default" });  // reports colour nodes for a light page; the box stays light in dark mode
+        theme: "default", htmlLabels: false, flowchart: { htmlLabels: false } });  // reports colour nodes for a light page; the box stays light in dark mode
       return m;
     });
     mermaidReady.catch(() => { mermaidReady = null; });

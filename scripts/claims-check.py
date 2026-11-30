@@ -7,7 +7,10 @@ Each row of the report's `## Figures` table (Fact id | Figure | Value | Source |
 Check) whose Check is set is run from the repo root, and what it prints is
 compared with the row's Value: as text after trimming, or numerically when both
 are numbers (12 == 12.0). A Check must start `python scripts/` and name a script
-in scripts/; anything else is refused, never run. Checks run with HELM_CONFIG set
+in scripts/, and must not write a file: a Check with `--write`, `--write-*` or
+`--save` (or a shortened form of one), a `>` redirect or `tee` - the file writes
+check-config W1 warns on and the loader refuses - is refused, never run. Anything
+else is refused too. Checks run with HELM_CONFIG set
 to the config in force (--config, else HELM_CONFIG, local, example), and must be
 read-only and print only the value.
 
@@ -42,6 +45,9 @@ def check_command(check):
     script = (REPO / argv[1]).resolve()
     if script.parent != (REPO / "scripts").resolve() or script.suffix != ".py" or not script.is_file():
         return None, f"{argv[1]} is not a script in scripts/"
+    w = ls.cc.command_file_write(check)  # the loader's and W1's file-write check (HB-112)
+    if w:
+        return None, f"a Check must be read-only; it has '{w}'"
     return argv, None
 
 

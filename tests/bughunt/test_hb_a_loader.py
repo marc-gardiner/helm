@@ -125,7 +125,6 @@ class TestHB110(unittest.TestCase):
 
 
 class TestHB111(unittest.TestCase):
-    @bughunt
     def test_a_command_that_writes_a_file_is_refused(self):  # HB-111: command_write_word misses `>`, `tee`, `--write*`
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -152,6 +151,11 @@ class TestHB111(unittest.TestCase):
                     "python scripts/world-model.py --write", "riva-jira export --save tickets.json"):
             with self.subTest(run):
                 self.assertIsNotNone(ls.cc.command_write_word(run), f"W1 and the loader see no write in: {run}")
+        for run in ("riva-jira tickets --json 2>/dev/null", "riva-jira tickets --json 2>nul",
+                    "riva-jira tickets --json 2>&1", "curl -s --write-out '%{http_code}' https://x",
+                    'python -c "print(1>0)"', "python scripts/flow-stats.py --json"):
+            with self.subTest(guard=run):  # false-alarm guards: these write nothing
+                self.assertIsNone(ls.cc.command_write_word(run), run)
 
 
 if __name__ == "__main__":

@@ -49,7 +49,11 @@ otherwise. Every message carries a code so tests can match it:
         or `--confirm`; a `run` also warns on `comment` and `set`, and on curl
         sending a body (-d, --data*, --json, -F, --form*, -T, unless -G) or
         `gh api` sending a field (-f, -F, --field, --raw-field, --input, unless
-        the method is GET or it is a GraphQL query, not a mutation)
+        the method is GET or it is a GraphQL query, not a mutation), and on a
+        write to a file: a `>` / `>>` redirect (not to /dev/null or nul, not
+        2>&1), `tee`, or a `--write`, `--write-*` (not curl's `--write-out`) or
+        `--save` flag. The loader refuses the same commands, and claims-check
+        refuses a Check that has one
     W2  a private path is inside the repo
     W3  every source a skill reads is none or missing, so it can't run
     W4  a docs/command/mcp source has no `notes`
@@ -110,6 +114,7 @@ COMMAND_WRITE_WORDS = {"comment", "set"}
 CURL_BODY_LONG = re.compile(r"--(data(-[a-z]+)?|json|form(-string)?|upload-file)$")
 CURL_NO_ARG = set("sSLkivfg#G")  # short flags that may sit in front of -d/-F/-T in a cluster
 GH_FIELD_LONG = {"--field", "--raw-field", "--input"}
+NULL_DEVICES = {"/dev/null", "nul"}  # a redirect here writes nothing
 CONFIRM_FLAG = re.compile(r"--confirm\b", re.IGNORECASE)
 HARMLESS = re.compile(r"post-?mortems?", re.IGNORECASE)  # "post" here is not an HTTP POST
 WORD_PIECE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
@@ -161,9 +166,51 @@ def _write_flag(tokens):
     return None
 
 
+def _shell_tokens(run):
+    """`run` as shell tokens, with `>`, `>>`, `|`, `&&`, `;` ... as their own tokens
+    (quoted text stays one token, so `python -c "print(1>0)"` has no redirect)."""
+    try:
+        lx = shlex.shlex(run, posix=True, punctuation_chars=True)
+        lx.whitespace_split = True
+        return list(lx)
+    except ValueError:  # unbalanced quotes: split crudely, so a `>` is still seen
+        return re.findall(r"[();<>|&]+|[^\s();<>|&]+", run)
+
+
+def command_file_write(run):
+    """A shell redirect into a file, `tee`, or a `--write*` / `--save` flag in `run`
+    (HB-111); None if there is none. A redirect to a null device (/dev/null, nul)
+    and a descriptor copy (2>&1) don't write; curl's `--write-out` only prints.
+    A shortened flag counts too (`--wr`, `--sav`), since argparse accepts one.
+    claims-check uses this part alone: a Check runs a Helm script with no shell, and
+    its fact ids are full of verbs (`commit-done`, `update-gap`) that write nothing."""
+    tokens = _shell_tokens(run)
+    start = True
+    for i, t in enumerate(tokens):
+        if t and set(t) <= set("();<>|&"):
+            if ">" in t:
+                target = tokens[i + 1] if i + 1 < len(tokens) else ""
+                if t.endswith("&") and (target.isdigit() or target == "-"):
+                    pass  # 2>&1: one stream into another
+                elif target.lower().rstrip(":") not in NULL_DEVICES:
+                    return ">>" if ">>" in t else ">"
+            start = any(c in t for c in "|;&") and ">" not in t
+            continue
+        if start and Path(t).name.lower().removesuffix(".exe") == "tee":
+            return "tee"
+        start = False
+        name = t.split("=", 1)[0].lower()
+        if (len(name) > 2 and ("--save".startswith(name) or "--write".startswith(name))) or (
+                name.startswith("--write-") and name != "--write-out"):
+            return name
+    return None
+
+
 def command_write_word(run):
-    """write_word() for a command's `run`, plus the command-only verbs and the
-    curl / `gh api` flags that write. None if the command looks read-only."""
+    """write_word() for a command's `run`, plus the command-only verbs, the
+    curl / `gh api` flags that write, and a write to a file (a `>` / `>>`
+    redirect, `tee`, `--write*`, `--save`). None if the command looks read-only.
+    The loader refuses what this finds, and so does claims-check for a Check."""
     w = write_word(run)
     if w:
         return w
@@ -178,7 +225,7 @@ def command_write_word(run):
         f = _write_flag(tokens)
         if f:
             return f
-    return None
+    return command_file_write(run)
 
 KEY_HEADING = re.compile(r"^### `([^`]+)`\s*$")
 TIER_LINE = re.compile(r"^Tier:\s*(.*?)\s*$")

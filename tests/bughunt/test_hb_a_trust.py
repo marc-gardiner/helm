@@ -25,7 +25,6 @@ HEADER = "# T\n\nConfig: example · As of: 2026-09-01 · Tier: shareable\nSource
 
 
 class TestHB112(unittest.TestCase):
-    @bughunt
     def test_a_check_that_writes_a_file_is_refused(self):  # HB-112: claims-check runs any flags, --write-baseline included
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)

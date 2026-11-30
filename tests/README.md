@@ -18,7 +18,7 @@ Every check names its own config, so the result is the same whatever config is a
 | `scripts/check-config.py --strict` on the example config | Every key is set, every path exists, no skill or template names a `mock-data/` path, reports land somewhere git ignores |
 | Each file in `configs/` | The negative configs fail with the expected error, and only that error; the positive ones pass |
 | `--skills tests/skills-bad` | Four broken skill files — an unknown key, no "Data it reads", an empty group in a `*` bullet, a Windows-style mock path — are each caught once (E3 x3, E5) |
-| `test_equivalence.py` | Every skill reads exactly the files it read before the change (commit `49b3387`), resolved through the example config, and no old single-file read has silently become a whole multi-file key. The deliberate widenings (`security-posture`, `operating-rhythm`) are listed in the script |
+| `test_equivalence.py` | Every skill reads exactly the files it read before the change (commit `49b3387`), resolved through the example config, and no old single-file read has silently become a whole multi-file key. The deliberate widenings are listed in the script by source key (plus keys the Riva TODO plan added), so a new fixture file under an allowed key is not a widening |
 
 ## Test configs (`configs/`)
 

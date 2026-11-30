@@ -198,7 +198,6 @@ class TestHB017(unittest.TestCase):
                 code = te.main(["--config", str(root / "config.toml")])
             return code, buf.getvalue()
 
-    @bughunt
     def test_adding_a_fixture_file_is_not_a_skill_widening(self):  # HB-017: ALLOWED_WIDENING lists today's fixture files, so a new fixture fails the suite
         code, out = self.run_equivalence({})
         self.assertEqual(code, 0, "harness problem — the unchanged copy should match:\n" + out)

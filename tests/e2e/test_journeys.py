@@ -7,6 +7,7 @@ some baselines, their `Config: example` line pointed at that config so their Che
 run. No network beyond 127.0.0.1. Skipped (with the reason) when no Chrome or Edge exists.
 """
 
+import os
 import shutil
 import sys
 import tempfile
@@ -23,6 +24,7 @@ REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "tests" / "baseline"
 REPORTS = ["okr-review-retro.md", "leads-note.md", "flow-audit.md", "risk-scan-leads.md", "ops-calendar.md"]
 SHOTS = Path(tempfile.gettempdir()) / "helm-e2e-shots"
+FAKE_ENV = dict(os.environ, HELM_UI_CLAUDE=str(REPO / "tests" / "ui" / "fake_claude.py"), FAKE_CLAUDE_MODE="success")
 
 
 def make_config(folder, extra=""):
@@ -48,7 +50,8 @@ class Journeys(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="helm-e2e-")
         cls.config, cls.out = make_config(cls.tmp)
-        cls.proc, cls.url = start_server(cls.config)
+        # the fake claude: the Runs screen asks `claude` for its status, and tests never touch the real one
+        cls.proc, cls.url = start_server(cls.config, env=FAKE_ENV)
         drain(cls.proc)
         cls.base = cls.url.split("/?", 1)[0]
         cls.b = Browser().__enter__()
@@ -91,7 +94,7 @@ class Journeys(unittest.TestCase):
 
     def test_02_every_nav_screen_loads(self):
         expect = {"Home": "What needs attention", "Reports": "OKR review and retro prep", "Skills": "flow-audit",
-                  "Sources": "finops.cloud-spend", "Figures": "finops-spend"}
+                  "Sources": "finops.cloud-spend", "Figures": "finops-spend", "Runs": "Default model opus"}
         names = self.b.js("[...document.querySelectorAll('#nav a')].map(a => a.innerText.trim())")
         for name in names:
             self.assertIn(name, expect, f"a new nav screen {name!r}: add what it should show")
@@ -153,7 +156,7 @@ class RealData(unittest.TestCase):
         tmp = tempfile.mkdtemp(prefix="helm-e2e-real-")
         try:
             cfg, out = make_config(tmp, '\n"zz.real-system" = { kind = "command", run = "git log -1" }\n')
-            proc, url = start_server(cfg)
+            proc, url = start_server(cfg, env=FAKE_ENV)
             drain(proc)
             try:
                 with Browser() as b:

@@ -13,7 +13,8 @@ output_dir (read before --save overwrites today's). It proposes fixes; it change
 
 Checks (id: what passes):
   gate-required       every protected branch requires the sonar/quality-gate check
-  release-scanned     every protected release/* branch is on a sonar workflow's branches (n.a.: no release branch)
+  release-scanned     every protected release/* branch is on a sonar workflow's branches, as the same
+                      string or matched by a glob filter (`release/**`) (n.a.: no release branch)
   gate-can-fail       every gate condition can fail (n.a.: no Sonar project)
   scanner-current     the scanner is the newest version in use (n.a.: no project or version not reported)
   dependabot          Dependabot alerts are on
@@ -24,12 +25,17 @@ Checks (id: what passes):
   shallow-checkout    no workflow clones the full history (fetch_depth 0)
   linux-runners       no workflow runs on Windows (macOS for iOS builds is expected)
   no-duplicate-checks no workflow repeats another's checks on the same commit (n.a.: no ci.usage)
+A key with no data (`none`, missing, or not readable as JSON) is never a pass or a fail:
+with `repos.settings` missing every fact reads "no data for repos.settings" and --save saves
+nothing; with `quality.sonar` missing gate-can-fail and scanner-current are n.a. "no data for
+quality.sonar" and their facts say so; the same for `ci.usage` and no-duplicate-checks.
 Read-only on every source; --save writes one file into output_dir.
 Standard library only.
 """
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -68,19 +74,42 @@ PROPOSALS = {
 }
 
 
+def glob_regex(flt):
+    """A GitHub branch filter as a regex: `**` matches anything, `*` anything but `/`."""
+    out, i = [], 0
+    while i < len(flt):
+        if flt.startswith("**", i):
+            out.append(".*")
+            i += 2
+        elif flt[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        else:
+            out.append(re.escape(flt[i]))
+            i += 1
+    return "".join(out)
+
+
 def branch_on(pattern, branches):
-    return pattern in (branches or [])
+    """True when a workflow branch filter covers the protected branch pattern: the same
+    string, or a glob that matches it (`release/**` and `**` cover `release/*`)."""
+    pattern = str(pattern)
+    # the pattern itself, and a branch each of its wildcards could stand for, must all match the filter
+    samples = [pattern, pattern.replace("**", "a/b").replace("*", "a")]
+    return any(f == pattern or all(re.fullmatch(glob_regex(str(f)), x) for x in samples) for f in branches or [])
 
 
 def score(cfg):
-    settings = kit.load("repos.settings", cfg)
-    sonar = kit.load("quality.sonar", cfg)
-    ci = {} if kit.is_none("ci.usage", cfg) else kit.load("ci.usage", cfg)
+    nodata = []  # keys with no data: never a pass, a fail or "no Sonar project"
+    settings = kit.load("repos.settings", cfg, nodata)
+    sonar = kit.load("quality.sonar", cfg, nodata)
+    ci = kit.load("ci.usage", cfg, nodata)
+    no_sonar = "quality.sonar" in nodata
     repos = settings.get("repos") or []
     projects = {p["repo"]: p for p in sonar.get("projects") or []}
     versions = [p["scanner_version"] for p in projects.values() if p.get("scanner_version")]
     newest = max(versions, key=rules.version_tuple) if versions else None
-    dupes = rules.duplicate_workflows(ci.get("runs") or []) if ci else None
+    dupes = rules.duplicate_workflows(ci.get("runs") or [])
     pats = rules.workflow_patterns(repos)
 
     card = {}
@@ -102,7 +131,10 @@ def score(cfg):
         put("release-scanned", "n.a." if not release else ("fail" if unscanned else "pass"),
             ", ".join(f"`{b}`" for b in unscanned))
         p = projects.get(name)
-        if p is None:
+        if no_sonar:
+            put("gate-can-fail", "n.a.", kit.no_data_text(["quality.sonar"]))
+            put("scanner-current", "n.a.", kit.no_data_text(["quality.sonar"]))
+        elif p is None:
             put("gate-can-fail", "n.a.", "no Sonar project")
             put("scanner-current", "n.a.", "no Sonar project")
         else:
@@ -127,8 +159,8 @@ def score(cfg):
                                ("linux-runners", "windows-runner")):
             hits = [x["workflow"] for x in pats if x["repo"] == name and x["pattern"] == pattern]
             put(check, "fail" if hits else "pass", ", ".join(f"`{h}`" for h in hits))
-        if dupes is None:
-            put("no-duplicate-checks", "n.a.", "no data for ci.usage")
+        if "ci.usage" in nodata:
+            put("no-duplicate-checks", "n.a.", kit.no_data_text(["ci.usage"]))
         else:
             hits = sorted(wf for (repo, wf) in dupes if repo == name)
             put("no-duplicate-checks", "fail" if hits else "pass",
@@ -136,7 +168,7 @@ def score(cfg):
         card[name] = {"teams": r.get("teams") or [], "checks": res}
     return {"as_of": kit.today(cfg).isoformat(), "checks": [c for c, _ in CHECKS], "repos": card,
             "newest_scanner": newest,
-            "no_data": ["merged / stale branch counts (repos.settings has branch_count only)"]}
+            "no_data": nodata + ["merged / stale branch counts (repos.settings has branch_count only)"]}
 
 
 def latest_previous(out_dir):
@@ -188,6 +220,16 @@ def facts(card, changes):
     teams = sorted({x["team"] for x in g})
     for t in teams:
         f[f"repo-standards.team.{t}.fails"] = sum(1 for x in g if x["team"] == t)
+    if "repos.settings" in card["no_data"]:  # no repo list: no scorecard, not a clean one
+        return {k: kit.no_data_text(["repos.settings"]) for k in f}
+    if "quality.sonar" in card["no_data"]:
+        for k in ("repo-standards.newest-scanner", "repo-standards.gate-can-fail.fails",
+                  "repo-standards.gate-can-fail.failing", "repo-standards.scanner-current.fails",
+                  "repo-standards.scanner-current.failing"):
+            f[k] = kit.no_data_text(["quality.sonar"])
+    if "ci.usage" in card["no_data"]:
+        for k in ("repo-standards.no-duplicate-checks.fails", "repo-standards.no-duplicate-checks.failing"):
+            f[k] = kit.no_data_text(["ci.usage"])
     return f
 
 
@@ -197,6 +239,9 @@ def symbol(status):
 
 def human(card, changes, prev_path):
     ids = card["checks"]
+    if "repos.settings" in card["no_data"]:
+        return (f"repo-standards scorecard as of {card['as_of']}: {kit.no_data_text(['repos.settings'])}; "
+                "nothing scored, nothing saved")
     out = [f"repo-standards scorecard as of {card['as_of']}: {len(card['repos'])} repos", ""]
     out.append(kit.table([[repo] + [symbol(v["checks"][c]["status"]) for c in ids] for repo, v in card["repos"].items()],
                          ["repo"] + ids))
@@ -245,6 +290,9 @@ def main(argv=None):
     result = {**card, "previous": kit.ls.cc.shown(prev_path) if prev_path else None, "changes": changes,
               "gaps": gaps(card)}
     target = out_dir / f"repo-standards-{card['as_of']}.json"
+    if args.save and "repos.settings" in card["no_data"]:  # an empty card would read as "every repo added" next run
+        args.save = False
+        print("repo-standards: no data for repos.settings, so no scorecard was saved", file=sys.stderr)
     if args.save:
         out_dir.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(card, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

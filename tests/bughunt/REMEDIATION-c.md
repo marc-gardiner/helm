@@ -304,6 +304,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** test each key with `fact_tool.no_data` on the raw load (as HB-301). For `repos.settings` with no data, return a card marked no-data, make `facts()` print `no data for repos.settings` for every fact, and skip `--save`. For `quality.sonar`, use the "no data for quality.sonar" detail and fact values. Use the same test for `ci.usage` instead of `kit.is_none`.
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `repo-standards`, `no Sonar project`, `no_data`, `is_none`, `0 repos`; git log `repo-standards`, `no data`.
+- **Status:** fixed. `score()` records keys with no data in `card["no_data"]` (via `script_kit.load(..., missing)`, which also catches loader placeholders, so `ci.usage` no longer relies on `kit.is_none`). `repos.settings` missing: every fact reads `no data for repos.settings`, the human output says nothing was scored, and `--save` saves nothing (stderr says so, exit 0). `quality.sonar` missing: gate-can-fail / scanner-current are n.a. `no data for quality.sonar`, and their facts and `newest-scanner` say so.
 
 ### HB-316 · repo-standards: a glob branch filter (`release/**`) reads as "release branch not scanned"
 
@@ -315,6 +316,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** in `branch_on`, return true when a filter equals the pattern or matches it as a GitHub glob: turn the filter into a regex (`**` → `.*`, `*` → `[^/]*`, everything else escaped) and `re.fullmatch` it against the protected pattern taken literally. Keep a workflow with no `branches` as "not scanned" (today's behaviour; see the lead below).
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `release-scanned`, `branch_on`, `release/\*`, `branches`, `glob`; git log `repo-standards`, `release`.
+- **Status:** fixed. `branch_on` matches a filter as a GitHub glob (`**` any, `*` any but `/`). The protected pattern counts as covered only when the pattern itself and a branch its wildcards stand for both match, so `release/**` and `**` cover `release/*`, while `release/*` does not cover `release/**` and `release/v*` does not cover `release/*`. A workflow with no `branches` filter still counts as not scanned (the lead stays open).
 
 ### HB-317 · ci-usage: no usage rows crashes the table with an IndexError
 

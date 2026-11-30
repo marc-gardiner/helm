@@ -58,7 +58,6 @@ def fact(script, cfg, fact_id):
 
 
 class TestHB315(unittest.TestCase):
-    @bughunt
     def test_repos_settings_none_is_not_zero_gaps(self):  # HB-315: repos.settings none -> "0 repos, 0 fails"
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"repos.settings": NONE})
@@ -66,7 +65,6 @@ class TestHB315(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertIn("no data for repos.settings", value)
 
-    @bughunt
     def test_sonar_none_is_not_no_sonar_project(self):  # HB-315: quality.sonar none -> the dead gate condition vanishes
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"quality.sonar": NONE})
@@ -79,7 +77,6 @@ class TestHB315(unittest.TestCase):
 
 
 class TestHB316(unittest.TestCase):
-    @bughunt
     def test_a_glob_branch_filter_scans_the_release_line(self):  # HB-316: `release/**` is read as "release/* not scanned"
         with tempfile.TemporaryDirectory() as t:
             def widen(d):

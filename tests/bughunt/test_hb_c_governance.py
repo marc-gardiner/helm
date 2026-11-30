@@ -165,7 +165,6 @@ class TestHB324(unittest.TestCase):
     """charter-check: a milestone owner written as a gap (GAP (...), TBD., unowned.) or as 'all four
     squads' passes."""
 
-    @bughunt
     def test_gap_and_all_owners_fail(self):  # HB-324: "GAP (ask the director)" is accepted as an owner
         self.assertIn(GA_ROW, CHARTER)
         with tempfile.TemporaryDirectory() as d:

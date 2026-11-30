@@ -364,7 +364,8 @@ claude -p "/<skill> <args>"
   --setting-sources project                    # the user's own allow rules don't widen a run
   --strict-mcp-config                          # no MCP servers (decision 5)
   --allowedTools <list below>
-  --disallowedTools WebFetch WebSearch
+  --disallowedTools WebFetch WebSearch PowerShell
+  --append-system-prompt <fixed run rules>     # which tools work; no data, no paths (added after the first real run)
   --max-budget-usd <cap>
   --session-id <uuid>                          # so a run can be resumed by hand: claude --resume <uuid>
   [--add-dir <output_dir>]                     # when output_dir is outside the repo (a real config must be: E9)
@@ -442,6 +443,7 @@ like `tests/features/`.
 | Security | No cookie → 403; wrong `Host` → 403; POST with a foreign `Origin` → 403; `../` in a report id → 404; server binds 127.0.0.1 only; static files contain no `http(s)://` |
 | No network | Tests replace `socket.create_connection` with one that raises, and still pass |
 | Phase 2 runner | A fake `claude` (a Python script set by `HELM_UI_CLAUDE`) prints canned stream-json and writes a report to a temp `output_dir`: success, denial, timeout, cancel, no report, check failure, server restart → `interrupted` |
+| Browser journeys (`tests/e2e/`) | The real server process and a headless Chrome or Edge, driven over the DevTools protocol (stdlib): token link → Home, every nav screen, a report's figures re-checked, a share-check enabling Copy, a figure run → fact history, a Mermaid diagram, no cookie → 403, real data runs nothing on load, a fake-claude run from the Skills screen to its result, signed out → no run. Any JavaScript error or failed request fails the journey; skipped, and named so, with no browser |
 | Smoke | `python ui/server.py --smoke` starts on port 0 with the example config and a temp `output_dir` of baseline copies, calls every GET endpoint, exits 0 |
 
 Manual check per phase: open each screen on Windows, run one cheap skill (Phase 2).
@@ -497,6 +499,17 @@ What came out differently from the spec above once it was built:
 | 9 | Inventory test points at another `SOURCES.md` via a flag | `HELM_UI_SOURCES` / `HELM_UI_SKILLS` (or `ctx.sources_doc`), no server flag. Findings also carry the skill they name |
 | 10 | Modes from top-level `\|` in `argument-hint` | When there is no `\|`, the whole hint is one mode |
 | 11 | Suite stays at 22 steps | `tests/run-tests.py` has a 23rd step, `tests/ui/` (it includes `--smoke`) |
+
+## As built: Phase 2 (2026-11-30)
+
+| # | Spec said | Built |
+|---|---|---|
+| 1 | The command as verified in task 2.0 | Plus `--disallowedTools PowerShell` and `--append-system-prompt` with fixed rules (which tools work, one `python scripts/...` command per Bash call, write with the Write tool). The first real run (`ops-calendar`, $0.21) reached for PowerShell and for `cd …; python … \| head`, was denied both, and wrote nothing. With the rules the second run wrote both reports |
+| 2 | Refuse on check-config errors or a W1 on a key the skill reads | Reads `check-config.py --json` (task 1.2) and matches W1 findings by `key`, not by searching the text |
+| 3 | Run button in the Skills catalogue | A "Run…" link on every skill card and a "Run this skill…" button on the one-skill view, which says up front when the skill reads an MCP source (it will be refused) |
+| 4 | Not signed in: Run button disabled with the reason | As specified: the form shows the reason and the plan button is disabled, so no plan is made. The plan endpoint still refuses on its own if called |
+| 5 | Task 2.5: one real run | `ops-calendar` with the example config on Opus: 2 minutes, **$0.79** against the $3 cap, status `done`, wrote `ops-calendar-2026-09-01.md` and `shout-outs-2026-09-01.md`, both green on claims-check and drift-check, no denials |
+| 6 | Manual check per phase | Browser journeys in `tests/e2e/` instead, run by `tests/run-tests.py`; they found two bugs the API tests missed (Home's failing-checks panel, and a slow screen drawing over a newer one) |
 
 ## Decisions (Marc, 2026-11-30)
 

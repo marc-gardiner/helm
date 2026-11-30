@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Local UI, Phase 2 (run skills), 2026-11-30
+
+Skills can now be run from the UI: pick a skill, see what it may read and what it may cost, approve, and watch it work. The run is Claude Code on Opus with a $3 cap, allowed to read, run Helm's own scripts and write only to the report folder; the reports it writes are checked the same way as any other. The first real run (`ops-calendar`) cost $0.79 and both its reports passed their checks.
+
+#### Added
+
+- **`ui/helm_ui/runs.py`**: plan and refusals (no `claude`, signed out, a run already going, config errors, a W1 on a key the skill reads, an MCP source, an unwritable `output_dir`), the `claude -p` command (`dontAsk`, project settings only, no MCP servers, an `Edit(...)` rule for `output_dir`, `--max-budget-usd`, `--session-id`, Opus), progress over SSE, a time limit and Cancel that kill the whole process tree on Windows, `interrupted` / orphaned runs after a restart, and claims/drift/share checks on every report a run wrote. Records in `<output_dir>/.helm-ui/runs/`.
+- **Run form and approval card** (`views/run.js`) and a **Runs** screen (`views/runs.js`); Run links on the Skills screen.
+- **`tests/ui/test_runs.py`** with a fake `claude` (`tests/ui/fake_claude.py`): success, denial, no report, check failure, budget, timeout, cancel, signed out, W1 and MCP refusals, the exact command.
+- **`tests/e2e/test_run_journey.py`**: a fake-claude run from the Skills screen to its result in a real browser, and the signed-out form.
+
+#### Changed
+
+- **`plans/helm-ui.md`**: task 2.0's findings ("The command", allowed tools, "Verified at build time") and "As built: Phase 2".
+
 ### Local UI, Phase 1 (read-only), 2026-11-30
 
 `python ui/server.py` opens a local web page over everything Helm already produces: what needs you this week, every report with its sharing tier and whether its numbers still check out, the sources and skills, live figures from the scripts, and one fact's history across reports. It runs only on this machine, adds no numbers of its own, and never changes a source or a report (`plans/helm-ui.md`, tasks 1.1–1.7).

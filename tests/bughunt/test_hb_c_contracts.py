@@ -163,7 +163,6 @@ class TestHB332(unittest.TestCase):
             row[4] = row[4].replace(" --fact", f" --team {team} --fact")
         return row
 
-    @bughunt
     def test_team_report_neither_states_the_department_count_nor_contradicts_it(self):  # HB-332
         sample = (BASELINE / "backlog-health-all.md").read_text(encoding="utf-8")
         row = self.team_row("ledger")

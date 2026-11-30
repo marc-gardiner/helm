@@ -49,4 +49,8 @@ boost +3 for escalation, security or review-action work; size = story points (`?
 
 | Fact id | Figure | Value | Source | Check |
 |---|---|---|---|---|
-| backlog.stale | open tickets idle 90+ days | {n} | `work.tickets` | `python scripts/backlog-health.py --fact backlog.stale` |
+| backlog.{team}.stale | open tickets idle 90+ days | {n} | `work.tickets` | `python scripts/backlog-health.py --team {team} --fact backlog.stale` |
+
+> One row per number, as above. In an all-teams report drop `{team}.` from the Fact id and `--team {team}` from the Check
+> (`backlog.stale`, `python scripts/backlog-health.py --fact backlog.stale`): a team's count is a different fact from the
+> department's, so it needs its own id. Delete this note.

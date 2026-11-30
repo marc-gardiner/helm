@@ -103,7 +103,10 @@ a critical fix), so Product reads the ranking as an input.
 ### 5 — Write the report
 Fill `templates/backlog-health.md` under the `templates/_header.md` block. Every
 number in the summary goes in the Figures table with its Check
-(`python scripts/backlog-health.py --fact <id>`). Save to
+(`python scripts/backlog-health.py --fact <id>`). A report for one team scopes both: Fact id
+`backlog.<team>.<fact>` (e.g. `backlog.ledger.stale`) and Check
+`python scripts/backlog-health.py --team <team> --fact backlog.<fact>`; only the all-teams report uses
+the bare `backlog.<fact>`, so two reports of one day never give one id two numbers. Save to
 `<output_dir>/backlog-health-<team>-<date>.md`, then run
 `python scripts/claims-check.py <report>` and `python scripts/leak-check.py <report>`
 and fix any failure before handing it over.

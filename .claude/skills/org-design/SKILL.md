@@ -92,6 +92,8 @@ Read the latest `<output_dir>/world-model-*.json` (the `world-model` skill write
 it). If there is none, `scripts/org-move.py` rebuilds it in memory; say "no
 snapshot; rebuilt from the ownership claims" in the report. Use its owners as the
 current shape; list its conflicts and unowned units that touch a team you discuss.
+`org-move.py` refuses a snapshot that fails `check-snapshot.py` (exit 1, naming the
+file): report that and ask for `world-model build`, never cost from it.
 
 ### 1 — Map the current shape
 Build the current-state table from `org`. For each squad state its type,
@@ -118,7 +120,8 @@ For every move you put forward (a target shape, a draft option, or the `move` mo
 itself), run `python scripts/org-move.py --unit <unit> --to <team> [--people <ids>]`
 (add `--from <team>` only when Marc has said who owns a disputed unit). With no
 arguments it prints the current per-team shape. Copy its before / after numbers;
-do not compute any yourself. Read them as:
+do not compute any yourself; a number that reads "no data for <key>" goes in the report
+as that, never as 0. Read them as:
 - **Autonomy:** fewer teams waited on and fewer high-friction edges out = more
   autonomy for that team. A move usually moves dependence rather than removing it:
   say who gains and who now waits.
@@ -152,7 +155,10 @@ change would overload a lead still ramping (in the mock data, Tomás), say that 
 Open with `templates/_header.md` (Config, As of, Tier — private, since it reads the
 lead levels and roster — Sources, Summary), then save to the path for the mode. End
 with the Figures table: one row per number from `org-move.py`, fact ids
-`org-move.<unit-slug>.<team>.<metric>.<before|after>`, Check
+`org-move.<unit-slug>.<to-team>[+<people>].<team>.<metric>.<before|after>` (each option of a
+proposal gets its own ids: `<to-team>` is the receiving team, `+<people>` the person ids joined
+with `+`, left out when nobody moves; a `before` row has no move, so it leaves out `<to-team>`
+and `+<people>`), Check
 `python scripts/org-move.py --unit <unit> --to <team> [--people <ids>] --fact <team>.<metric>.<before|after>`.
 End every run with the single most time-sensitive decision and its deadline.
 

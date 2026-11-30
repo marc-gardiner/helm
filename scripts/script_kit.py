@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fact_tool as _ft  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("load_source_kit", REPO / "scripts" / "load-source.py")
 ls = importlib.util.module_from_spec(_spec)
@@ -41,6 +43,10 @@ def config_label(path=None):
 
 def today(cfg):
     t = cfg.get("today")
+    if isinstance(t, dt.datetime):  # a datetime is a date too; keep only the day
+        return t.date()
+    if isinstance(t, dt.date):  # an unquoted TOML date (2026-09-01) comes through as a date
+        return t
     return dt.date.fromisoformat(t) if isinstance(t, str) else dt.date.today()
 
 
@@ -49,12 +55,22 @@ def output_dir(cfg):
     return ls.cc.resolve_path(out)
 
 
-def load(key, cfg):
-    """A key's data through the loader. {} when the key is `none` or missing."""
+def load(key, cfg, missing=None):
+    """A key's data through the loader. {} when the key is `none` or missing, or when the
+    loader gave a placeholder (a `docs` source, non-JSON file or command, `mcp`) because the
+    script can't compute from it. Pass a list as `missing` and the key is appended to it in
+    that case, so the script can report "no data for <key>" instead of computing from {}."""
     data = ls.load(key, cfg)
-    if isinstance(data, dict) and data.get("none"):
+    if _ft.no_data(data):
+        if missing is not None:
+            missing.append(key)
         return {}
     return data
+
+
+def no_data_text(keys):
+    """'no data for <key>' (several keys joined with '; ')."""
+    return "; ".join(_ft.no_data_text(k) for k in keys)
 
 
 def is_none(key, cfg):

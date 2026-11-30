@@ -76,6 +76,6 @@ check and per team, each with a `--fact` Check. Save to
 ## House rules
 
 - **The script scores; the skill explains.** No status is changed by judgment. If a check is wrong for a repo (e.g., a release workflow that needs full history for tags), say so next to the fail and leave it failing until the standard is changed.
-- **n.a. is not pass.** A repo with no release branch is n.a. for release scanning; a project that doesn't report its scanner version is n.a. and the report says so.
+- **n.a. is not pass.** A repo with no release branch is n.a. for release scanning; a project that doesn't report its scanner version is n.a. and the report says so. A key with no data is neither: its checks read "no data for <key>" (with `repos.settings` missing there is no scorecard at all, and `--save` saves nothing).
 - **macOS for iOS builds is expected.** Only Windows runners are flagged.
 - **Propose, don't apply.** Every fix goes to the owning team for approval.

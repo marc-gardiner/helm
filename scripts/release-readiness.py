@@ -14,7 +14,8 @@ release checklist):
   - rollback: GAP when the checklist has `has_rollback: false`.
   - post-release monitoring: GAP when `has_post_release_monitoring: false`.
   - every checklist item: `evidence` (with the reference), `skipped` (with the
-    reason), or open. An open item that needs evidence on a release whose date
+    reason), or open. An empty or null `evidence` or `skipped_reason` counts as
+    missing, so the item is open. An open item that needs evidence on a release whose date
     has passed is `no evidence`; on an upcoming release it is `not yet`.
 
 Freeze readiness (`--freeze START END`, inclusive ISO dates): the releases dated
@@ -42,6 +43,14 @@ Facts (`--fact`):
     rollout.<version>.target, rollout.<version>.days-to-target,
     rollout.<version>.tickets-done ("done/total"), rollout.<version>.test-steps-done ("done/total")
 
+A key with no data (`none`, missing, or not readable as JSON: a `docs` source, a
+Markdown file, an `mcp` source) is not an error and never 0: with `release.checklists`
+missing every `release.*`, `freeze.*` and `rollout.*` fact reads "no data for
+release.checklists"; with `work.tickets` missing the ticket counts (freeze.items,
+freeze.done, freeze.risky, freeze.not-started, freeze.risky-ids,
+rollout.<version>.tickets-done) read "no data for work.tickets" and the checklist
+facts still print. Exit 0.
+
 Read-only. Standard library only.
 """
 
@@ -56,20 +65,15 @@ REPO = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("load_source", REPO / "scripts" / "load-source.py")
 ls = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ls)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fact_tool as ft  # noqa: E402
 
 STUCK_DAYS = 10
 TEST_STAGES = ("tester entry", "tester exit")
 
 
 def today_of(cfg):
-    t = cfg.get("today")
-    return date.fromisoformat(str(t)) if t else date.today()
-
-
-def need(data, key):
-    if not isinstance(data, dict) or data.get("none"):
-        raise ls.SourceError(f"no data for {key}")
-    return data
+    return ft.today(cfg)
 
 
 def checklist_for(checklists, release):
@@ -89,9 +93,10 @@ def assess_release(release, checklists, today):
         items = []
         for it in st["items"]:
             step = done.get((st["name"], it["text"]))
-            if step and "evidence" in step:
+            # A blank or null reference is no evidence, and a blank reason is no skip.
+            if step and str(step.get("evidence") or "").strip():
                 status, detail = "evidence", step["evidence"]
-            elif step and "skipped_reason" in step:
+            elif step and str(step.get("skipped_reason") or "").strip():
                 status, detail = "skipped", step["skipped_reason"]
                 skipped.append({"stage": st["name"], "item": it["text"], "reason": detail})
             else:
@@ -179,7 +184,24 @@ def rollout(version, releases, checklists, tickets, today):
     }
 
 
-def facts(assessed, fz, ro):
+FIXED_FACTS = ("release.count", "release.skipped", "release.gaps.go-no-go", "release.gaps.go-no-go-ids",
+               "release.gaps.cross-team-go-no-go", "release.gaps.rollback", "release.gaps.rollback-ids",
+               "release.gaps.monitoring", "release.gaps.monitoring-ids")
+TICKET_FACTS = ("freeze.items", "freeze.done", "freeze.risky", "freeze.not-started", "freeze.risky-ids")
+
+
+def no_data_fact(result, fact_id):
+    """The no-data text for a fact id the facts dict can't list (a per-release, freeze or rollout id
+    when `release.checklists` has no data), or None."""
+    if "release.checklists" in result["no_data"] and fact_id.startswith(("release.", "freeze.", "rollout.")):
+        return ft.no_data_text("release.checklists")
+    return None
+
+
+def facts(assessed, fz, ro, missing=()):
+    """The facts; `missing` lists the keys with no data (see the docstring)."""
+    if "release.checklists" in missing:
+        return {k: ft.no_data_text("release.checklists") for k in FIXED_FACTS}
     gap = lambda field: [a for a in assessed if a[field] == "GAP"]  # noqa: E731
     out = {
         "release.count": len(assessed),
@@ -212,15 +234,23 @@ def facts(assessed, fz, ro):
         out.update({f"rollout.{v}.target": ro["target"], f"rollout.{v}.days-to-target": ro["days_to_target"],
                     f"rollout.{v}.tickets-done": ro["tickets_done"],
                     f"rollout.{v}.test-steps-done": ro["test_steps_done"]})
+    if "work.tickets" in missing:
+        for k in out:
+            if k in TICKET_FACTS or (k.startswith("rollout.") and k.endswith(".tickets-done")):
+                out[k] = ft.no_data_text("work.tickets")
     return out
 
 
 def run(config=None, release=None, freeze_window=None, rollout_version=None):
     cfg = ls.load_config(config)
     today = today_of(cfg)
-    rc = need(ls.load("release.checklists", cfg), "release.checklists")
+    rc, tix = ls.load("release.checklists", cfg), ls.load("work.tickets", cfg)
+    missing = [k for k, data in (("release.checklists", rc), ("work.tickets", tix)) if ft.no_data(data)]
+    tickets = [] if "work.tickets" in missing else tix.get("tickets") or []
+    if "release.checklists" in missing:
+        return {"today": today.isoformat(), "no_data": missing, "releases": [], "freeze": None, "rollout": None,
+                "facts": facts([], None, None, missing)}
     checklists, releases = rc.get("checklists") or [], rc.get("releases") or []
-    tickets = need(ls.load("work.tickets", cfg), "work.tickets").get("tickets") or []
     chosen = [r for r in releases if release in (None, "all", r["version"])]
     if release not in (None, "all") and not chosen:
         raise ls.SourceError(f"no release {release} in release.checklists")
@@ -230,12 +260,18 @@ def run(config=None, release=None, freeze_window=None, rollout_version=None):
         start, end = (date.fromisoformat(d) for d in freeze_window)
         fz = freeze(releases, tickets, start, end)
     ro = rollout(rollout_version, releases, checklists, tickets, today) if rollout_version else None
-    return {"today": today.isoformat(), "releases": assessed, "freeze": fz, "rollout": ro,
-            "facts": facts(assessed, fz, ro)}
+    return {"today": today.isoformat(), "no_data": missing, "releases": assessed, "freeze": fz, "rollout": ro,
+            "facts": facts(assessed, fz, ro, missing)}
 
 
 def table(result):
     out = [f"Release readiness (today {result['today']})", ""]
+    for k in result["no_data"]:
+        out.append(ft.no_data_text(k) + (": freeze and rollout ticket counts are unknown" if k == "work.tickets" else ""))
+    if "release.checklists" in result["no_data"]:
+        return "\n".join(out)
+    if result["no_data"]:
+        out.append("")
     out.append(f"{'version':<22} {'date':<11} {'teams':<28} {'go/no-go':<9} {'rollback':<9} {'monitor':<8} flags")
     for a in result["releases"]:
         out.append(f"{a['version']:<22} {a['date']:<11} {','.join(a['teams']):<28} {a['go_no_go']:<9} "
@@ -276,7 +312,10 @@ def main(argv=None):
         print(f"release-readiness: {e}", file=sys.stderr)
         return 1
     if args.fact:
-        if args.fact not in result["facts"]:
+        if args.fact not in result["facts"] and no_data_fact(result, args.fact):
+            print(no_data_fact(result, args.fact))
+            return 0
+        elif args.fact not in result["facts"]:
             print(f"release-readiness: no fact {args.fact} (freeze.* needs --freeze, rollout.* needs --rollout)",
                   file=sys.stderr)
             return 1

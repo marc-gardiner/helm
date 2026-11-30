@@ -31,6 +31,9 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fact_tool as ft  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("load_source", REPO / "scripts" / "load-source.py")
 ls = importlib.util.module_from_spec(_spec)
@@ -40,8 +43,7 @@ DAYS = 90
 
 
 def today_of(cfg):
-    t = cfg.get("today")
-    return date.fromisoformat(str(t)) if t else date.today()
+    return ft.today(cfg)
 
 
 def top(counter):
@@ -52,12 +54,14 @@ def top(counter):
 
 
 def signals(escalations, systems, today, days=DAYS):
+    """`escalations` or `systems` as None means that key has no data: its facts read
+    "no data for <key>" instead of zero."""
     since = today - timedelta(days=days)
-    recent = [e for e in escalations if since <= date.fromisoformat(e["created"][:10]) <= today]
+    recent = [e for e in escalations or [] if since <= date.fromisoformat(e["created"][:10]) <= today]
     by_team = Counter(e["team"] for e in recent)
     by_product = Counter(e.get("product") or "unknown" for e in recent)
     bf1 = [{"id": s["id"], "squad": s.get("squad"), "criticality": s.get("criticality")}
-           for s in systems if s.get("bus_factor") == 1]
+           for s in systems or [] if s.get("bus_factor") == 1]
     t_name, t_n = top(by_team)
     p_name, p_n = top(by_product)
     facts = {
@@ -72,6 +76,14 @@ def signals(escalations, systems, today, days=DAYS):
     }
     for team, n in sorted(by_team.items()):
         facts[f"risk.escalations.team.{team}"] = n
+    if escalations is None:
+        for k in [k for k in facts if k.startswith("risk.escalations.")]:
+            del facts[k]
+        for k in ("total", "p1", "open", "top-team", "top-team-count", "top-product", "top-product-count"):
+            facts[f"risk.escalations.{k}"] = ft.no_data_text("incidents.escalations")
+    if systems is None:
+        for k in ("risk.bus-factor-1", "risk.bus-factor-1-ids", "risk.bus-factor-1-critical-or-high"):
+            facts[k] = ft.no_data_text("knowledge.ownership")
     return {"window": [since.isoformat(), today.isoformat()], "by_team": dict(sorted(by_team.items())),
             "by_product": dict(sorted(by_product.items())), "bus_factor_1": bf1, "facts": facts}
 
@@ -80,10 +92,10 @@ def run(config=None, days=DAYS):
     cfg = ls.load_config(config)
     esc = ls.load("incidents.escalations", cfg)
     own = ls.load("knowledge.ownership", cfg)
-    escalations = [] if esc.get("none") else esc.get("escalations") or []
-    systems = [] if own.get("none") else own.get("systems") or []
+    escalations = None if ft.no_data(esc) else esc.get("escalations") or []
+    systems = None if ft.no_data(own) else own.get("systems") or []
     out = signals(escalations, systems, today_of(cfg), days)
-    out["no_data"] = [k for k, d in (("incidents.escalations", esc), ("knowledge.ownership", own)) if d.get("none")]
+    out["no_data"] = [k for k, d in (("incidents.escalations", esc), ("knowledge.ownership", own)) if ft.no_data(d)]
     return out
 
 

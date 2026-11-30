@@ -47,6 +47,7 @@ None yet.
 | world-model.units | Units in the snapshot | 20 | `org.ownership-claims` | `python scripts/world-model.py --fact world-model.units` |
 | world-model.owned-units | Units with one agreed owner | 16 | `org.ownership-claims` | `python scripts/world-model.py --fact world-model.owned-units` |
 | world-model.conflicts | Units whose sources disagree | 3 | `org.ownership-claims` | `python scripts/world-model.py --fact world-model.conflicts` |
+| world-model.workstream-conflicts | Workstreams whose sources disagree | 0 | `org.ownership-claims` | `python scripts/world-model.py --fact world-model.workstream-conflicts` |
 | world-model.unowned | Units no source gives an owner | 1 | `org.ownership-claims` | `python scripts/world-model.py --fact world-model.unowned` |
 | world-model.roster-drift | People in drift | 2 | `career.engineers` | `python scripts/world-model.py --fact world-model.roster-drift` |
 | world-model.claims-not-on-roster | In claims, not on the roster | jo-reyes | `org.ownership-claims` | `python scripts/world-model.py --fact world-model.claims-not-on-roster` |

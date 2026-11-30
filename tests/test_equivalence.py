@@ -50,6 +50,13 @@ ALLOWED_WIDENING = {
         "mock-data/incidents/INC-241.md",
         "mock-data/incidents/INC-252.md",
     },  # was INC-247.md only; now `incidents.postmortems`
+    # plans/riva-todo-features.md E16: "who books which meetings" splits calendar
+    # organizers into engineering (squad leads in `org`, engineers in
+    # `career.engineers`) vs outside engineering.
+    "operating-rhythm": {
+        "mock-data/org.json",
+        "mock-data/career/engineers.json",
+    },
 }
 
 # The same deliberate change seen at the key level. A file-set comparison can't

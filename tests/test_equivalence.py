@@ -50,6 +50,12 @@ ALLOWED_WIDENING = {
         "mock-data/incidents/INC-241.md",
         "mock-data/incidents/INC-252.md",
     },  # was INC-247.md only; now `incidents.postmortems`
+    # plans/riva-todo-features.md E4: the hours mode needs the roster (person moves)
+    # and the on-call rota (on-call hours inside the window).
+    "capacity-plan": {
+        "mock-data/career/engineers.json",
+        "mock-data/incidents/oncall-rota.json",
+    },
 }
 
 # The same deliberate change seen at the key level. A file-set comparison can't

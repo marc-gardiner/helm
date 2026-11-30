@@ -37,6 +37,111 @@
       "notes": "Healthiest allocation. Currently blocked on Platform, so has slack this quarter."
     }
   },
+  "hours_view": {
+    "description": "The hours view for one window (capacity-plan hours). Engineers only, as in the sprint model above; leads are not counted as delivery hours. Assumptions are data so a real source can set its own: hours per working day, on-call hours per weekday for the primary and the secondary, hours per escalation. Committed packages and dedicated project work are booked in hours for the window. Scenarios move a person (their leave and dedicated work go with them) or a duty (a package, dedicated item, on-call week or a team's escalation load) to another team.",
+    "window": {
+      "id": "freeze-2026-09",
+      "label": "release freeze",
+      "start": "2026-09-14",
+      "end": "2026-09-27"
+    },
+    "hours_per_day": 8,
+    "oncall_hours_per_weekday": {
+      "primary": 4,
+      "secondary": 1
+    },
+    "escalation_hours_each": 12,
+    "escalation_lookback_days": 90,
+    "dedicated": [
+      {
+        "id": "DED-01",
+        "person_id": "lee-park",
+        "team": "platform",
+        "project": "SOC 2 Type II remediation evidence (due 2026-10-01)",
+        "hours": 40,
+        "source": "staffing-board:freeze-2026-09:3"
+      }
+    ],
+    "packages": [
+      {
+        "id": "PKG-01",
+        "team": "ledger",
+        "title": "Unified Checkout launch support (launch 2026-09-22)",
+        "hours": 240,
+        "source": "staffing-board:freeze-2026-09:5"
+      },
+      {
+        "id": "PKG-02",
+        "team": "ledger",
+        "title": "Coverage-gate reinstatement (first slice of TD-01)",
+        "hours": 120,
+        "source": "staffing-board:freeze-2026-09:6"
+      },
+      {
+        "id": "PKG-03",
+        "team": "platform",
+        "title": "auth-service-v2 cutover and hardening",
+        "hours": 300,
+        "source": "staffing-board:freeze-2026-09:7"
+      },
+      {
+        "id": "PKG-04",
+        "team": "platform",
+        "title": "CI runner spike for ADR-017",
+        "hours": 80,
+        "source": "staffing-board:freeze-2026-09:8"
+      },
+      {
+        "id": "PKG-05",
+        "team": "growth",
+        "title": "Flaky-suite paydown (TD-06)",
+        "hours": 240,
+        "source": "staffing-board:freeze-2026-09:9"
+      },
+      {
+        "id": "PKG-06",
+        "team": "growth",
+        "title": "Experiment wrapper delivery",
+        "hours": 200,
+        "source": "staffing-board:freeze-2026-09:10"
+      },
+      {
+        "id": "PKG-07",
+        "team": "mobile",
+        "title": "Crash-rate alert and release gate (REV-04 action)",
+        "hours": 80,
+        "source": "staffing-board:freeze-2026-09:11"
+      },
+      {
+        "id": "PKG-08",
+        "team": "mobile",
+        "title": "Checkout screens for mobile 4.3",
+        "hours": 100,
+        "source": "staffing-board:freeze-2026-09:12"
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "as-is",
+        "label": "As booked",
+        "moves": []
+      },
+      {
+        "id": "borrow-mobile",
+        "label": "Lend one Mobile engineer to Platform for the freeze; Mobile takes the unassigned on-call week",
+        "moves": [
+          {
+            "person_id": "deni-ok",
+            "to": "platform"
+          },
+          {
+            "duty": "oncall:2026-09-15",
+            "to": "mobile"
+          }
+        ]
+      }
+    ]
+  },
   "totals": {
     "net_feature_sprints_available": 84,
     "if_debt_target_honoured": "84 - (20% reserved) = ~67 sprints for new features",

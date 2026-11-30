@@ -21,6 +21,7 @@ What it prints (JSON on stdout):
                      Refused (exit 1) if `run` has a write word, as check-config W1 sees it
     mcp              {"mcp": server, "notes": ..., "fields": {...}, "drop_fields": [...]}
     none / missing   {"none": true} and exit 0
+    A `file` path that matches more than one file is refused (exit 1): use `glob`.
 
 `--get` takes a dotted path (`systems.0.id`; a number indexes a list) and prints
 just that value, so a report's Figures table can use it as a Check command.
@@ -78,12 +79,21 @@ def drop_list(key, sources_doc=None):
 # -- renames and drops -----------------------------------------------------
 
 def apply_fields(data, fields):
-    """Rename keys in every dict at any depth: fields = {helm_name: source_name}."""
+    """Rename keys in every dict at any depth: fields = {helm_name: source_name}.
+
+    When a dict has both `source_name` and a field already called `helm_name`, the
+    renamed field wins and the original `helm_name` field is not passed on, whatever
+    order the two appear in (HB-107): the config's map says what `helm_name` means."""
     if not fields:
         return data
     back = {source: helm for helm, source in fields.items()}
     if isinstance(data, dict):
-        return {back.get(k, k): apply_fields(v, fields) for k, v in data.items()}
+        out = {k: apply_fields(v, fields) for k, v in data.items()
+               if k not in back and not (k in fields and fields[k] in data)}
+        for k, v in data.items():
+            if k in back:
+                out[back[k]] = apply_fields(v, fields)
+        return out
     if isinstance(data, list):
         return [apply_fields(v, fields) for v in data]
     return data
@@ -165,6 +175,10 @@ def load(key, config=None, sources_doc=None):
         files = cc.resolve_files(src)
         if not files:
             raise SourceError(f"source '{key}': path {src.get('path')} matches no files")
+        if kind == "file" and len(files) > 1:  # one file, never the first of several (HB-106)
+            shown = ", ".join(cc.shown(f) for f in files[:3]) + (", ..." if len(files) > 3 else "")
+            raise SourceError(f"source '{key}': kind 'file' matched {len(files)} files ({shown}) - "
+                              "a file source is one file; use kind 'glob' to read them all")
         if kind != "docs" and all(f.suffix.lower() == ".json" for f in files):
             if kind == "file":
                 return clean(_read_json(files[0]), fields, names)

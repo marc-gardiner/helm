@@ -22,7 +22,6 @@ ls = load_script("load-source")
 
 
 class TestHB106(unittest.TestCase):
-    @bughunt
     def test_file_source_matching_two_files_is_refused_not_first_file(self):  # HB-106: load() reads files[0] silently
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -43,7 +42,6 @@ class TestHB106(unittest.TestCase):
 
 
 class TestHB107(unittest.TestCase):
-    @bughunt
     def test_rename_wins_over_a_field_already_called_the_helm_name(self):  # HB-107: result depends on key order
         fields = {"team": "team_id"}  # Helm's `team` is the squad id; the real file also has a display-name `team`
         with tempfile.TemporaryDirectory() as d:

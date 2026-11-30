@@ -4,7 +4,7 @@ A **source key** is a name for one piece of department data, such as `knowledge.
 
 | Kind | Fields | Meaning |
 |---|---|---|
-| `file` | `path` | One file in the fixture layout |
+| `file` | `path` | One file in the fixture layout (a pattern that matches more than one file is an error) |
 | `glob` | `path` | Several files in the fixture layout |
 | `docs` | `path` (file, folder or glob), `notes` | Documents in another layout. The skill reads them and pulls out the fields listed below; `notes` says where to look |
 | `command` | `run`, `notes` | A read-only CLI whose output is the data |
@@ -22,7 +22,7 @@ Every key section below has two lines under its `Mock:` line. `scripts/check-con
 - `Tier:` is exactly one of `private` (read for local reasoning only; never in a shared report), `internal` (may go to the leads or Marc's manager after the share check), or `shareable` (anyone in the org). A report's tier is the strictest tier of the keys it read (private > internal > shareable), printed in its header. `scripts/share-check.py` refuses a `--share` version whose tier, or any source's tier, is private.
 - `Drop fields:` is `none`, or a comma-separated list of backticked field names (`` `performance`, `salary` ``). `scripts/load-source.py` removes these fields, at any depth, before a skill sees the data. For a non-JSON source the loader lists them so the skill knows not to read them.
 
-A config entry may also carry a `fields` map, `fields = { helm_name = "source_name" }` (strings only), when a real source uses other field names. The loader renames `source_name` to `helm_name` in every record, at any depth, so the file is read as it is. A `fields` map may not rename a field onto, or away from, one of the key's dropped fields (E1). A key with a `fields` map or a non-empty `Drop fields` is read through `python scripts/load-source.py <key>`, not opened directly.
+A config entry may also carry a `fields` map, `fields = { helm_name = "source_name" }` (strings only), when a real source uses other field names. The loader renames `source_name` to `helm_name` in every record, at any depth, so the file is read as it is. When a record also has its own field called `helm_name`, the renamed field wins and that original field is left out, whatever order the two are in. A `fields` map may not rename a field onto, or away from, one of the key's dropped fields (E1). A key with a `fields` map or a non-empty `Drop fields` is read through `python scripts/load-source.py <key>`, not opened directly.
 
 ## Groups
 

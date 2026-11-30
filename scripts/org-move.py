@@ -11,7 +11,10 @@ Ownership comes from the world-model snapshot: the latest world-model-*.json in
 <output_dir> (or --snapshot PATH); with none there, the snapshot is rebuilt in
 memory with scripts/world-model.py. A unit whose owner is in dispute needs
 --from (or an answer recorded in the snapshot) - the move can't be costed from a
-guess. A bare id (payment-intents-api) is tried as system, repo, then path.
+guess. Before the move the unit (the system in the service map, the repo's or path's
+modules in code.activity, and its snapshot unit) counts as the current owner's: the
+snapshot's owner, else --from. A bare id (payment-intents-api) is tried as system, repo,
+then path.
 
 Per team, before and after (each number is a count from the sources):
   waits-on        other teams whose services it consumes (architecture.service-map)
@@ -196,10 +199,9 @@ def analyse(cfg, unit=None, to=None, frm=None, people=(), snapshot=None, modules
     mod_before = {f"{m['repo']}/{m['path']}": m.get("owner_team") for m in activity.get("modules") or []}
 
     result = {"snapshot": snap_from, "as_of": snap.get("as_of"), "unit": None, "no_data": missing}
-    before = team_state(org, smap, capacity, activity, snap, owner_before, mod_before, [])
-    result["before"] = before
-    result["misplaced_before"] = misplaced(org, smap, owner_before)
     if not unit:
+        result["before"] = team_state(org, smap, capacity, activity, snap, owner_before, mod_before, [])
+        result["misplaced_before"] = misplaced(org, smap, owner_before)
         return result
     if to not in squads:
         raise MoveError(f"--to {to!r} is not a team in org")
@@ -214,16 +216,26 @@ def analyse(cfg, unit=None, to=None, frm=None, people=(), snapshot=None, modules
     if current == to:
         raise MoveError(f"{u['id']} is already owned by {to}")
 
-    owner_after = dict(owner_before)
+    # Before the move the unit is `current`'s (the snapshot's owner, else --from), whatever the
+    # service map or code.activity happen to name: a disputed unit is never costed from a guess.
     name = u["id"].split(":", 1)[1]
+    own_prefix = f"{name}/" if u["kind"] == "repo" else name if u["kind"] == "path" else None
+    if u["kind"] == "system" and name in owner_before:
+        owner_before[name] = current
+    if own_prefix:
+        for m in mod_before:
+            if m.startswith(own_prefix):
+                mod_before[m] = current
+    snap_before = {"units": [dict(x, owner_team=current) if x["id"] == u["id"] else x
+                             for x in snap.get("units") or []]}
+    result["before"] = team_state(org, smap, capacity, activity, snap_before, owner_before, mod_before, [])
+    result["misplaced_before"] = misplaced(org, smap, owner_before)
+
+    owner_after = dict(owner_before)
     if u["kind"] == "system" and name in owner_after:
         owner_after[name] = to
     mod_after = dict(mod_before)
-    prefixes = list(modules)
-    if u["kind"] == "repo":
-        prefixes.append(f"{name}/")
-    elif u["kind"] == "path":
-        prefixes.append(name)
+    prefixes = list(modules) + ([own_prefix] if own_prefix else [])
     moved_modules = sorted(m for m in mod_after if any(m.startswith(p) for p in prefixes))
     for m in moved_modules:
         mod_after[m] = to

@@ -132,7 +132,6 @@ class TestHB311(unittest.TestCase):
 
 
 class TestHB312(unittest.TestCase):
-    @bughunt
     def test_from_sets_the_owner_before_the_move_for_a_system(self):  # HB-312: --from is ignored in the before state
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t)
@@ -147,7 +146,6 @@ class TestHB312(unittest.TestCase):
         self.assertEqual(before, owned, "before the move platform owns it, so it serves what it serves after the reverse move")
         self.assertNotEqual(before, after, "moving a service away from platform must change what platform serves")
 
-    @bughunt
     def test_from_sets_the_owner_before_the_move_for_a_path(self):  # HB-312: same for code modules (co-change)
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t)

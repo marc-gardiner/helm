@@ -270,6 +270,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** find `u`, `current` and the moved modules before `before = team_state(...)`; set the moved unit's before-owner to `current` in `owner_before` / `mod_before` (and count it in `current`'s `units` before); then build both states. Facts asked without `--unit` don't change. Check `tests/features/test_e9_org_design.py` and `tests/baseline/org-design-move.md` still pass (payment-intents-api is undisputed, so its numbers don't move).
 - **Ruling needed:** no (the docstring says what `--from` means). **Owner decision:** no.
 - **Greps:** `org-move`, `--from`, `owner_before`, `mod_before`, `disputed`; git log `org-move`, `org-design`.
+- **Status:** fixed. `analyse()` settles the unit and `current` before counting either state; before the move the system's service-map owner, the unit's own modules in `code.activity` (repo prefix or path) and its snapshot unit are `current`'s. Ruling (ordinary): modules named with `--modules` keep their `code.activity` owner before the move, since they are extra code that moves with a system and may not be the current owner's; only the unit's own modules are re-owned. `--from platform --to growth` now gives platform serves 8 → 6 (the mirror of 6 → 8), the path case 0 → 12; the no-`--unit` facts, the payment-intents-api sample report (claims-check 15 ok) and the E9 tests are unchanged.
 
 ### HB-313 · org-move: a `none` key reads as 0 (net sprints, teams waited on, co-change)
 

@@ -861,6 +861,7 @@ def check_people_names(c):
     names = doc["people"]
     c.check(f, "has source", "source" in doc, True)
     c.check(f, "display names are unique", len(set(names.values())), len(names))
+    c.check(f, "31 person ids, as mock-data/README.md says (jo-reyes included)", len(names), 31)  # HB-124
     for r in c.json("career/engineers.json")["engineers"]:
         c.check(f"{f} vs career/engineers.json", f"{r['id']} name", names.get(r["id"]), r["name"])
     for lid in lead_ids(c):
@@ -997,7 +998,8 @@ def check_principles(c):
 def check_drop_fields(c):
     """`performance` is a Drop field of career.engineers: every engineer record
     carries it (so the loader test has something to drop) and no other fixture
-    does, at any depth."""
+    does: no JSON fixture at any depth, and no Markdown fixture in its header
+    block (HB-123)."""
     eng = c.json("career/engineers.json")["engineers"]
     c.check("career/engineers.json", "every engineer has performance", all("performance" in r for r in eng), True)
 
@@ -1016,6 +1018,20 @@ def check_drop_fields(c):
         except (OSError, json.JSONDecodeError) as e:
             raise FixtureError(f"invalid JSON in {p}: {e}")
         c.check(rel, "has no `performance` field (a career.engineers Drop field)", has_key(node, "performance"), False)
+    # A Markdown fixture's fields are its header block between the first two `---` lines (HB-123).
+    for p in sorted(c.data.rglob("*.md")):
+        rel = p.relative_to(c.data).as_posix()
+        if rel == "README.md":
+            continue
+        try:
+            lines = p.read_text(encoding="utf-8-sig").splitlines()
+        except (OSError, UnicodeDecodeError) as e:
+            raise FixtureError(f"can't read {p}: {e}")
+        if not lines or lines[0].strip() != "---":
+            continue
+        end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
+        found = any(re.match(r"\s*performance\s*:", line, re.I) for line in lines[1:end])
+        c.check(rel, "has no `performance` field (a career.engineers Drop field)", found, False)
 
 
 F_DATA1_CHECKS = [
@@ -1455,6 +1471,8 @@ def check_release_checklists(c):
                 p.fields(f"{label} item", it, {"text", "evidence_required"})
         if "go_no_go_owner" in cl:
             p.need(cl["go_no_go_owner"] in people, f"{label}: go/no-go owner not on the roster")
+    c.check(f, "5 releases, as mock-data/README.md says (checkout-2026.09.22 included)",
+            len(data["releases"]), 5)  # HB-124
     for r in data["releases"]:
         v = r.get("version", "?")
         if not p.fields(v, r, {"version", "teams", "date", "checklist_team", "steps_done", "source"}):

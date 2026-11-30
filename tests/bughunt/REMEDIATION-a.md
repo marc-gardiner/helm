@@ -387,6 +387,7 @@ and fixture counts that pass a planted fault (HB-123, HB-124).
 - **Fix:** in `check_drop_fields`, also read every `*.md` fixture: a line in its header block (between the first two `---` lines) whose key is `performance` (`^performance\s*:`) fails. Why it works: the check then covers every fixture file kind the loader can serve.
 - **Needs a ruling:** no. **Owner decision:** no.
 - **Greps run:** `performance field`, `check_drop_fields`, `rglob`, `.md fixture`, `drop field` over the known sources; `git log ... --grep` for `performance`, `drop field`. Hits: HB-109 (the loader's Drop line), round-1 `rglob` (check-config docs folders). Not known.
+- **Status:** fixed (with HB-124). `check_drop_fields` also reads every Markdown fixture (not `README.md`): a `performance:` line in its header block (between the first two `---` lines) fails. `mock-data/README.md`'s Drop-field note says so.
 
 ### HB-124 · `mock-data/README.md` states 30 person ids and 4 releases; the fixtures hold 31 and 5
 
@@ -398,6 +399,7 @@ and fixture counts that pass a planted fault (HB-123, HB-124).
 - **Fix:** change `30 person ids` to `31 person ids` and `4 releases` to `5 releases`. Both extra records are documented plants (the README's own "Planted for tests" table names `jo-reyes` and `checkout-2026.09.22`), so the fixtures are right and the README is stale. Why it works: the dictionary then matches the data it describes.
 - **Needs a ruling:** no. **Owner decision:** no.
 - **Greps run:** `30 person`, `4 releases`, `people.names`, `jo-reyes`, `releases` over the known sources and the other lanes' remediation docs; `git log ... --grep` for `README`, `releases`. Hit: lane C mentions `jo-reyes` as the planted drift (not the count). Not known.
+- **Status:** fixed (with HB-123). The README now says 31 person ids and 5 releases: `jo-reyes` and `checkout-2026.09.22` were added on purpose during the build (both are plants), so the fixtures are right. check-fixtures has no check that reads the README's text, but it does pin README counts as constants ("two transcripts"), so it now pins these two the same way (`31 person ids`, `5 releases`); the ungated HB-124 test ties the README text to the fixtures.
 
 ### Areas swept, nothing found
 

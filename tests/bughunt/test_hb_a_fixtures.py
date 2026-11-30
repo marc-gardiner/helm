@@ -25,7 +25,6 @@ README = (MOCK / "README.md").read_text(encoding="utf-8")
 
 
 class TestHB123(unittest.TestCase):
-    @bughunt
     def test_a_performance_field_in_a_markdown_fixture_fails(self):  # HB-123: check_drop_fields reads only *.json
         with tempfile.TemporaryDirectory() as d:
             data = Path(d) / "mock-data"
@@ -42,7 +41,6 @@ class TestHB123(unittest.TestCase):
 
 
 class TestHB124(unittest.TestCase):
-    @bughunt
     def test_readme_counts_match_the_fixtures(self):  # HB-124: README says 30 person ids and 4 releases
         people = json.loads((MOCK / "people" / "names.json").read_text(encoding="utf-8"))["people"]
         releases = json.loads((MOCK / "release" / "checklists.json").read_text(encoding="utf-8"))["releases"]

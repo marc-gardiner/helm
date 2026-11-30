@@ -34,8 +34,8 @@ An owner is recorded only when Marc writes an answer into the snapshot (see `ans
 - [ ] Snapshot written with `python scripts/world-model.py --write` to `<output_dir>/world-model-<date>.json`, never anywhere in the repo outside `output_dir`, and `python scripts/check-snapshot.py <that file>` passes.
 - [ ] The snapshot holds person **ids** only; no display name from `people.names` appears in it.
 - [ ] Report opens with `templates/_header.md` (tier: private, because it reads private keys) and follows `templates/world-model.md`.
-- [ ] Conflicts table: every conflict the script lists, each with the question, what each source says (with its source ref and date), and who to ask.
-- [ ] Unowned units: every unit no source gives an owner, with the sources that mention it and the teams that consume it.
+- [ ] Conflicts table: every conflict the script lists (units, then workstreams from `workstream_conflicts`), each with the question, what each source says (with its source ref and date), and who to ask.
+- [ ] Unowned units: every unit (or `workstream:<id>`) no source gives an owner, with the sources that mention it and the teams that consume it.
 - [ ] Roster drift: people in the claims who are not on the roster, people on the roster no claim places, and team mismatches.
 - [ ] Repo claims the code host doesn't list (archived or deleted repos still claimed).
 - [ ] Answers so far: every unit with a recorded answer.

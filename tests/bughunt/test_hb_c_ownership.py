@@ -93,7 +93,6 @@ class TestHB309(unittest.TestCase):
 
 
 class TestHB310(unittest.TestCase):
-    @bughunt
     def test_workstream_conflict_is_listed(self):  # HB-310: two sources name different owners for a workstream; nothing lists it
         with tempfile.TemporaryDirectory() as t:
             def add(d):

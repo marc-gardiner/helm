@@ -16,6 +16,9 @@ Snapshot: `{output_dir}/world-model-{YYYY-MM-DD}.json` (check-snapshot: {n} erro
 | # | Question | Source A says | Source B says | Who to ask |
 |---|---|---|---|---|
 | {n} | {Who owns <kind> <unit>: <team> or <team>?} | {source ref (date): team} | {source ref (date): team} | {lead ids; newest claim} |
+| {n} | {Who owns workstream <id>: <team> or <team>?} | {source ref (date): team} | {source ref (date): team} | {lead ids; newest claim} |
+
+{Unit conflicts first, then every workstream conflict the script lists (`workstream_conflicts`).}
 
 ## Unowned units
 
@@ -45,3 +48,4 @@ to the unit in the latest snapshot and re-run `build`.}
 | Fact id | Figure | Value | Source | Check |
 |---|---|---|---|---|
 | world-model.conflicts | Units whose sources disagree | {n} | `org.ownership-claims` | `python scripts/world-model.py --fact world-model.conflicts` |
+| world-model.workstream-conflicts | Workstreams whose sources disagree | {n} | `org.ownership-claims` | `python scripts/world-model.py --fact world-model.workstream-conflicts` |

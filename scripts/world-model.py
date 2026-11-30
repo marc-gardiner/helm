@@ -18,7 +18,10 @@ Reads (through the config, with load-source.py's renames and drops):
 The snapshot follows plans/riva-todo-features.md Formats C and passes
 scripts/check-snapshot.py: a unit's owner_team is set only when every claim agrees
 (or an answer is recorded); otherwise it is null and the unit is in `conflicts`.
-Extra fields: `unowned` (units no source gives an owner), `roster_drift`,
+Extra fields: `workstream_conflicts` (workstreams whose claims name different teams, in
+the conflict shape with `workstream` for `unit`; not in `conflicts`, which holds units only,
+and not counted in world-model.conflicts), `unowned` (units, and `workstream:<id>`s, no
+source gives an owner), `roster_drift`,
 `stale_claims` (repo claims the code host doesn't list), `no_data` (keys that had no
 data), and per conflict the `question` and `teams`. People appear as ids only.
 
@@ -93,6 +96,21 @@ def read_answers(path):
         if isinstance(a, dict) and a.get("owner_team") and a.get("source") and a.get("date"):
             out[u.get("id")] = {"owner_team": a["owner_team"], "source": a["source"], "date": a["date"]}
     return out
+
+
+def dispute(kind, label, claims, lead_of):
+    """The question, teams, claims and who to ask for a unit or workstream whose claims
+    ({source, owner_team, as_of}) name more than one team."""
+    claimed = sorted({c["owner_team"] for c in claims})
+    newest = max(claims, key=lambda c: c["as_of"] or "")
+    leads = [f"{lead_of[t]} ({t} lead)" if lead_of.get(t) else f"the {t} lead" for t in claimed]
+    return {
+        "question": f"Who owns {kind} {label}: {' or '.join(claimed)}?",
+        "teams": claimed,
+        "claims": [f"{c['source']} ({c['as_of']}): {c['owner_team']}" for c in claims],
+        "ask": f"{' and '.join(leads)}; newest claim {newest['source']} ({newest['as_of']}) "
+               f"says {newest['owner_team']}; the director decides if they don't agree",
+    }
 
 
 def build(cfg, previous=None):
@@ -181,17 +199,7 @@ def build(cfg, previous=None):
         elif len(claimed) == 1:
             u["owner_team"] = claimed[0]
         elif len(claimed) > 1:
-            newest = max(u["claims"], key=lambda c: c["as_of"] or "")
-            leads = [f"{lead_of[t]} ({t} lead)" if lead_of.get(t) else f"the {t} lead" for t in claimed]
-            label = uid.split(":", 1)[1]
-            conflicts.append({
-                "unit": uid,
-                "question": f"Who owns {u['kind']} {label}: {' or '.join(claimed)}?",
-                "teams": claimed,
-                "claims": [f"{c['source']} ({c['as_of']}): {c['owner_team']}" for c in u["claims"]],
-                "ask": f"{' and '.join(leads)}; newest claim {newest['source']} ({newest['as_of']}) "
-                       f"says {newest['owner_team']}; the director decides if they don't agree",
-            })
+            conflicts.append({"unit": uid, **dispute(u["kind"], uid.split(":", 1)[1], u["claims"], lead_of)})
         else:
             name = uid.split(":", 1)[1]
             near = [t for t in consumers.get(name, []) if t in team_ids]
@@ -256,11 +264,20 @@ def build(cfg, previous=None):
     for c in raw:
         if c["kind"] == "workstream":
             ws_claims.setdefault(c["unit"], []).append(c)
-    workstreams = []
+    workstreams, ws_conflicts = [], []
     for wid, cs in ws_claims.items():
         owners = sorted({c["owner"] for c in cs if c["owner"]})
         workstreams.append({"id": wid, "name": humanize(wid), "owner_team": owners[0] if len(owners) == 1 else None,
                             "sme_ids": [], "claims": [f"{c['ref']}: {c['owner']}" for c in cs]})
+        # a workstream is not a unit (check-snapshot keeps `conflicts` to units), so its
+        # disagreements and gaps go in their own lists, in the same shape
+        if len(owners) > 1:
+            ws_conflicts.append({"workstream": wid, **dispute(
+                "workstream", wid, [{"source": c["ref"], "owner_team": c["owner"], "as_of": c["as_of"]}
+                                    for c in cs if c["owner"]], lead_of)})
+        elif not owners:
+            unowned.append({"unit": f"workstream:{wid}", "mentions": [c["ref"] for c in cs], "candidates": [],
+                            "ask": "the director assigns an owner; no source names one"})
 
     return {
         "as_of": asof,
@@ -271,6 +288,7 @@ def build(cfg, previous=None):
         "workstreams": workstreams,
         "units": [units[u] for u in order],
         "conflicts": conflicts,
+        "workstream_conflicts": ws_conflicts,
         "unowned": unowned,
         "roster_drift": drift,
         "stale_claims": stale,
@@ -285,6 +303,8 @@ def facts(snap):
         "world-model.units": len(snap["units"]),
         "world-model.conflicts": len(snap["conflicts"]),
         "world-model.conflict-units": [c["unit"] for c in snap["conflicts"]],
+        "world-model.workstream-conflicts": len(snap.get("workstream_conflicts") or []),
+        "world-model.workstream-conflict-ids": [c["workstream"] for c in snap.get("workstream_conflicts") or []],
         "world-model.unowned": len(snap["unowned"]),
         "world-model.unowned-units": [u["unit"] for u in snap["unowned"]],
         "world-model.roster-drift": len(d["in_claims_not_on_roster"]) + len(d["on_roster_not_in_claims"])
@@ -305,11 +325,13 @@ def facts(snap):
 
 
 def human(snap):
+    ws = snap.get("workstream_conflicts") or []
     out = [f"world-model snapshot as of {snap['as_of']}: {len(snap['units'])} units, "
-           f"{len(snap['conflicts'])} conflict(s), {len(snap['unowned'])} unowned", ""]
+           f"{len(snap['conflicts'])} conflict(s)" + (f" and {len(ws)} workstream conflict(s)" if ws else "")
+           + f", {len(snap['unowned'])} unowned", ""]
     out.append("Conflicts")
     out.append(kit.table([[i + 1, c["question"], " | ".join(c["claims"]), c["ask"]]
-                          for i, c in enumerate(snap["conflicts"])], ["#", "question", "claims", "ask"]))
+                          for i, c in enumerate(snap["conflicts"] + ws)], ["#", "question", "claims", "ask"]))
     out += ["", "Unowned units"]
     out.append(kit.table([[u["unit"], u["mentions"], u["ask"]] for u in snap["unowned"]], ["unit", "mentioned by", "ask"]))
     d = snap["roster_drift"]

@@ -84,6 +84,12 @@ def main():
     code, out = run(["tests/test_equivalence.py"])
     results.append(("test_equivalence.py (all skills)", code == 0, out))
 
+    # Regression tests from bug hunts. Unfixed repros are gated off (HELM_BUGHUNT=1
+    # runs them), so here they show as skipped and only fixed bugs must pass.
+    if list((REPO / "tests" / "bughunt").glob("test_*.py")):
+        code, out = run(["-m", "unittest", "discover", "-s", "tests/bughunt", "-p", "test_*.py"])
+        results.append(("tests/bughunt/ regression tests", code == 0, out))
+
     width = max(len(n) for n, _, _ in results)
     for name, ok, out in results:
         print(f"{'PASS' if ok else 'FAIL'}  {name}")

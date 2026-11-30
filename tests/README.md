@@ -36,8 +36,8 @@ Each is `helm.config.example.toml` with one change.
 | `docs-sample.toml` | `knowledge.ownership` from `docs-sample/system-ownership.md` | passes; used by the `docs` skill run |
 | `outdir.toml` | `output_dir = "~/.helm-test-output/"` | passes; used by the output skill run |
 
-E7 (local config not git-ignored) is a property of `.gitignore`, not of a config,
-so no config file tests it. The full list of codes is in `scripts/check-config.py`'s
+E7 (local config not git-ignored, or tracked by git anyway) is a property of the repo, not of a config,
+so no config file tests it; `tests/bughunt/test_hb_check_config_gates.py` (HB-001) does. The full list of codes is in `scripts/check-config.py`'s
 docstring.
 
 ## Skill-run tests — need a model

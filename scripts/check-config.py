@@ -24,15 +24,18 @@ Usage:
 Exit code: 0 if there are no errors (and, with --strict, no warnings), 1
 otherwise. Every message carries a code so tests can match it:
 
-    E1  config doesn't parse; unknown field or kind; missing required field; bad `today`
+    E1  config can't be read, isn't UTF-8 text, or doesn't parse; unknown field or
+        kind; missing required field; bad `today`
     E2  a file/glob/docs path or a context file doesn't exist or matches nothing
     E3  a skill names a key not in docs/SOURCES.md, or its "Data it reads" names
-        no keys at all (or is missing); a config key not in docs/SOURCES.md
+        no keys at all (or is missing); a config key not in docs/SOURCES.md; a
+        skill file isn't UTF-8 text
     E4  a docs/SOURCES.md key is missing from the config
-    E5  a skill or template still names a mock-data path
+    E5  a skill or template still names a mock-data path, or isn't UTF-8 text
     E6  output_dir is inside the repo but not git-ignored
-    E7  helm.config.local.toml is not git-ignored
-    W1  a command source contains a write word (create, update, delete, ...)
+    E7  helm.config.local.toml is not git-ignored, or git tracks it anyway
+    W1  a command's `run`, or an mcp source's `server` or `notes`, contains a
+        write word (create, update, delete, post, merge, rm, ...) or `--confirm`
     W2  a private path is inside the repo
     W3  every source a skill reads is none or missing, so it can't run
     W4  a docs/command/mcp source has no `notes`
@@ -69,11 +72,33 @@ KINDS = {
 }
 TOP_LEVEL = {"name", "today", "output_dir", "context", "private", "sources"}
 
-# Words that suggest a command changes something. A warning, not an error:
-# "create" can appear in a harmless flag name, so a person has to look.
-WRITE_VERBS = re.compile(
-    r"(--confirm\b|\b(create|update|delete|transition|push|send)\b)", re.IGNORECASE
-)
+# Words that suggest a command or MCP source changes something. A warning, not
+# an error: "create" can appear in a harmless flag name, so a person has to look.
+# The text is split into words first (on anything that isn't a letter, and at
+# camelCase humps), so `create_issue`, `updateCard` and `-X POST` are all seen.
+# Only whole words count, so `closed` and `--state=closed` stay quiet. Left out
+# on purpose: `write` (curl's read-only `--write-out`) and `comment` (in notes it
+# is nearly always the noun: "read each card's last comment").
+WRITE_WORDS = {
+    "create", "update", "delete", "transition", "push", "send",
+    "post", "put", "patch", "merge", "close", "rm", "del", "remove",
+    "commit", "apply", "edit", "move", "archive", "assign",
+}
+CONFIRM_FLAG = re.compile(r"--confirm\b", re.IGNORECASE)
+HARMLESS = re.compile(r"post-?mortems?", re.IGNORECASE)  # "post" here is not an HTTP POST
+WORD_PIECE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
+
+
+def write_word(text):
+    """The first write word in `text` (or `--confirm`), lower-cased; None if there is none."""
+    m = CONFIRM_FLAG.search(text)
+    if m:
+        return m.group(0)
+    for chunk in re.split(r"[^A-Za-z]+", HARMLESS.sub(" ", text)):
+        for piece in WORD_PIECE.findall(chunk):
+            if piece.lower() in WRITE_WORDS:
+                return piece.lower()
+    return None
 
 KEY_HEADING = re.compile(r"^### `([^`]+)`\s*$")
 KEY_TOKEN = re.compile(r"^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*(\.\*)?$")
@@ -147,20 +172,45 @@ def resolve_path(p, base=REPO):
     return path if path.is_absolute() else (base / path)
 
 
-def resolve_files(source, base=REPO):
-    """The files a file/glob/docs source points at (empty list if none match)."""
+def _has_pattern(path):
+    return any(ch in str(path) for ch in "*?[")
+
+
+def iter_files(source, base=REPO):
+    """Yield the files a file/glob/docs source points at, one at a time, in no set order.
+
+    A path that really exists as a file (or, for docs, a folder) wins over pattern
+    reading, so a folder called 'Q3 [draft]' is a folder, not a character class. A
+    'glob' source with a pattern is always read as a pattern.
+    """
     kind = source.get("kind")
     if kind not in ("file", "glob", "docs") or "path" not in source:
-        return []
+        return
     target = resolve_path(source["path"], base)
-    if any(ch in str(source["path"]) for ch in "*?["):
-        return sorted(Path(p).resolve() for p in globlib.glob(str(target), recursive=True)
-                      if Path(p).is_file())
-    if target.is_file():
-        return [target.resolve()]
-    if target.is_dir() and kind == "docs":
-        return sorted(p.resolve() for p in target.rglob("*") if p.is_file())
-    return []
+    pattern = _has_pattern(source["path"])
+    if kind != "glob" or not pattern:
+        if target.is_file():
+            yield target.resolve()
+            return
+        if target.is_dir() and kind == "docs":
+            for p in target.rglob("*"):
+                if p.is_file():
+                    yield p.resolve()
+            return
+    if pattern:
+        for p in globlib.iglob(str(target), recursive=True):
+            if Path(p).is_file():
+                yield Path(p).resolve()
+
+
+def resolve_files(source, base=REPO):
+    """The files a file/glob/docs source points at (empty list if none match)."""
+    return sorted(iter_files(source, base))
+
+
+def has_files(source, base=REPO):
+    """True if the source points at at least one file. Stops at the first one found."""
+    return next(iter_files(source, base), None) is not None
 
 
 def choose_config(cli_path=None):
@@ -187,12 +237,32 @@ def git_ignored(path):
     return None
 
 
+def git_tracked(path):
+    """True if git already tracks the file, False if not, None if git can't tell."""
+    try:
+        r = subprocess.run(["git", "ls-files", "--error-unmatch", "--", str(path)],
+                           cwd=REPO, capture_output=True)
+    except FileNotFoundError:
+        return None
+    if r.returncode in (0, 1):
+        return r.returncode == 0
+    return None
+
+
 def inside_repo(path):
     try:
         Path(path).resolve().relative_to(REPO)
         return True
     except ValueError:
         return False
+
+
+def shown(path):
+    """`path` relative to the repo (forward slashes) if it is inside it, else as given."""
+    try:
+        return Path(path).resolve().relative_to(REPO).as_posix()
+    except ValueError:
+        return str(path)
 
 
 # -- the checker -----------------------------------------------------------
@@ -202,6 +272,7 @@ class Checker:
         self.config_path = Path(config_path)
         self.errors, self.warnings = [], []
         self.config = None
+        self.unreadable = set()  # skill/template files that are not UTF-8 text
 
     def error(self, code, msg):
         self.errors.append(f"ERROR [{code}] {msg}")
@@ -223,10 +294,18 @@ class Checker:
 
     def load(self):
         try:
-            with open(self.config_path, "rb") as f:
-                self.config = tomllib.load(f)
+            raw = Path(self.config_path).read_bytes()
+            # utf-8-sig drops a leading byte-order mark (Windows Notepad and
+            # PowerShell's Out-File write one) and is plain UTF-8 otherwise.
+            self.config = tomllib.loads(raw.decode("utf-8-sig"))
         except FileNotFoundError:
             self.error("E1", f"config not found: {self.config_path}")
+            return False
+        except UnicodeDecodeError as e:
+            self.error("E1", f"config is not UTF-8 text: {self.config_path}: {e.reason} at byte {e.start}")
+            return False
+        except OSError as e:  # a folder, or a file we may not read
+            self.error("E1", f"config can't be read: {self.config_path}: {e.strerror or e}")
             return False
         except tomllib.TOMLDecodeError as e:
             self.error("E1", f"config does not parse: {self.config_path}: {e}")
@@ -271,7 +350,7 @@ class Checker:
                 self.error("E1", f"source '{key}': must be a table like {{ kind = \"file\", path = \"...\" }}")
                 continue
             kind = src.get("kind")
-            if kind not in KINDS:
+            if not isinstance(kind, str) or kind not in KINDS:
                 self.error("E1", f"source '{key}': unknown kind {kind!r} "
                                  f"(expected one of: {', '.join(KINDS)})")
                 continue
@@ -283,18 +362,27 @@ class Checker:
             if key not in keys:
                 self.error("E3", f"source '{key}' is set in the config but not defined in docs/SOURCES.md")
             if kind in ("file", "glob", "docs") and "path" in src:
-                if not resolve_files(src):
+                if not has_files(src):
                     what = "matches no files" if kind == "glob" else "does not exist"
                     self.error("E2", f"source '{key}': path {src['path']} {what}")
-                elif kind == "file" and any(ch in src["path"] for ch in "*?["):
+                elif kind == "file" and _has_pattern(src["path"]) and not resolve_path(src["path"]).is_file():
                     self.error("E1", f"source '{key}': kind 'file' takes one path, not a pattern - use kind 'glob'")
             if kind in ("docs", "command", "mcp") and not src.get("notes"):
                 self.warn("W4", f"source '{key}': kind '{kind}' has no 'notes' saying where to look")
             if kind == "command" and "run" in src:
-                m = WRITE_VERBS.search(str(src["run"]))
-                if m:
-                    self.warn("W1", f"source '{key}': command contains a write word '{m.group(0)}' "
+                w = write_word(str(src["run"]))
+                if w:
+                    self.warn("W1", f"source '{key}': command contains a write word '{w}' "
                                     f"- sources must be read-only: {src['run']}")
+            if kind == "mcp":
+                # An mcp source has no command to scan; its notes tell the skill
+                # which operations to use, so they must not ask for a write.
+                for field in ("server", "notes"):
+                    w = write_word(str(src.get(field, "")))
+                    if w:
+                        self.warn("W1", f"source '{key}': mcp {field} contains a write word '{w}' "
+                                        f"- sources must be read-only: {src[field]}")
+                        break
         for key in keys:
             if key not in sources:
                 self.error("E4", f"key '{key}' (docs/SOURCES.md) is missing from the config "
@@ -307,7 +395,12 @@ class Checker:
         self.table = []
         for f in skill_files():
             skill = f.parent.name
-            text = f.read_text(encoding="utf-8")
+            try:
+                text = f.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                self.unreadable.add(f)
+                self.error("E3", f"skill '{skill}': {shown(f)} is not UTF-8 text, so it can't be checked")
+                continue
             refs, unparsed = skill_refs(text)
             for b in unparsed:
                 self.error("E3", f"skill '{skill}': a 'Data it reads' bullet names no source key: {b[:80]}")
@@ -344,9 +437,16 @@ class Checker:
     def check_no_mock_paths(self):
         files = skill_files() + sorted(TEMPLATES_DIR.glob("*.md"))
         for f in files:
-            for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if f in self.unreadable:  # already reported as E3
+                continue
+            try:
+                text = f.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                self.error("E5", f"{shown(f)} is not UTF-8 text, so it can't be checked for mock-data/ paths")
+                continue
+            for n, line in enumerate(text.splitlines(), 1):
                 if re.search(r"mock-data[/\\]", line):
-                    self.error("E5", f"{f.relative_to(REPO).as_posix()}:{n} still names a mock-data/ path "
+                    self.error("E5", f"{shown(f)}:{n} still names a mock-data/ path "
                                      f"- use a source key")
 
     # E6 — reports must not land where git will see them
@@ -369,6 +469,10 @@ class Checker:
         ignored = git_ignored(LOCAL_CONFIG)
         if ignored is False:
             self.error("E7", "helm.config.local.toml is not in .gitignore")
+        elif git_tracked(LOCAL_CONFIG) is True:
+            # A .gitignore rule does not stop git committing a file it already tracks.
+            self.error("E7", "helm.config.local.toml is tracked by git even though it is ignored "
+                             "- run `git rm --cached helm.config.local.toml`")
 
     # W2 — private data should never live in the repo
     def check_private(self):
@@ -397,15 +501,17 @@ def main(argv=None):
     ap.add_argument("--skills", help="folder of <skill>/SKILL.md to check instead of .claude/skills (for tests)")
     args = ap.parse_args(argv)
 
+    # On Windows a pipe or file is written in the ANSI code page (cp1252), which can't hold every
+    # character in a path or message. Print such a character as an escape code instead of crashing.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+
     global SKILLS_DIR
     if args.skills:
         SKILLS_DIR = Path(args.skills).resolve()
     path, label = choose_config(args.config)
-    try:
-        shown = path.resolve().relative_to(REPO).as_posix()
-    except ValueError:
-        shown = str(path)
-    print(f"Config: {shown} ({label})")
+    print(f"Config: {shown(path)} ({label})")
     c = Checker(path)
     c.run()
     if not args.quiet:

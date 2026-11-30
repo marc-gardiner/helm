@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- `check-config.py` E2 stops at the first file it finds in a `docs` folder or pattern instead of walking the whole tree to learn it isn't empty; `resolve_files` still returns every file for the equivalence test. (HB-012)
+- `check-config.py` no longer gives a false `E2 does not exist` for a real file or docs folder whose path has a `[` (for example `Q3 [draft]`): a path that exists is used as it is, and only a `glob` source (or a path that doesn't exist) is read as a pattern. (HB-010)
+- `check-config.py` no longer crashes when its output goes to a Windows pipe or file and a path or message holds a character outside cp1252 (Cyrillic, a tick, an arrow); such a character is printed as an escape code. (HB-009)
+- `check-config.py` reports a coded error (E1 for the config, E3 for a skill, E5 for a template) instead of crashing when a config, skill or template isn't UTF-8 text (for example saved as cp1252 by PowerShell 5.1). (HB-006)
+- `check-config.py` E5 reports the leftover `mock-data/` path instead of crashing when `--skills` points at a folder outside the repo. (HB-011)
+- `check-config.py` accepts a config saved with a UTF-8 byte-order mark (Windows Notepad, PowerShell `Out-File`) instead of a false `E1 does not parse`. (HB-007)
+- `check-config.py` reports `E1 config can't be read` instead of crashing when `--config` / `HELM_CONFIG` names a folder or a file it can't open. (HB-008)
+- `check-config.py` reports `E1 unknown kind` instead of crashing when a source's `kind` is a list or table. (HB-005)
+- `check-config.py` E7 now also fails when `helm.config.local.toml` is git-ignored but already tracked by git (the ignore rule alone doesn't stop it being committed). (HB-001)
+- `check-config.py` W1 now finds write words inside names (`create_issue`, `updateCard`), knows more of them (`post`, `merge`, `rm`, `commit`, `apply`, `close`, ...), and checks `mcp` sources' `server` and `notes`, not just `command` sources. (HB-002, HB-003, HB-004)
+
 ## [v2.2.0] — 2026-11-29
 
 Skills now read **named sources** through a config file instead of hard-coded

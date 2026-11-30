@@ -57,7 +57,6 @@ POLICY = json.loads((REPO / "mock-data" / "policies" / "incident.json").read_tex
 
 
 class TestHB205(unittest.TestCase):
-    @bughunt
     def test_resolved_escalation_pickup_does_not_grow_with_today(self):  # HB-205: no first_response -> pickup runs to today even when resolved
         es = escalation_stats()
         esc = {"key": "ESC-900", "priority": "P2", "severity": "SEV-3", "team": "ledger", "type": "bug",

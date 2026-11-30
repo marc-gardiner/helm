@@ -31,7 +31,8 @@ fields. A timestamp with no UTC offset is read as UTC; a `today` may be a
 quoted string or an unquoted TOML date. Read-only. Standard library only.
 
 Rules (the same ones mock-data/README.md "Planted for tests" states):
-  pickup breach   first_response - created > pickup_sla_hours[priority]
+  pickup breach   first_response - created > pickup_sla_hours[priority]; with no
+                  first_response, resolved (or today 00:00Z for an open one) - created
   update gap      longest gap between first response, updates and resolved (or
                   today 00:00Z for an open one) > update_interval_hours[priority]
   no channel      priority in channel_required and no `channel`
@@ -136,7 +137,10 @@ def escalation_rows(escs, policy, now):
         created = utc(e["created"])
         end = utc(e["resolved"]) if e.get("resolved") else now
         first = utc(e["first_response"]) if e.get("first_response") else None
-        pickup = hours(created, first if first else now)
+        # No first response logged: the resolution was the first human response (policies.incident:
+        # "pickup = first human response"), so a closed escalation's pickup stops there; an open one
+        # still counts to today (HB-205).
+        pickup = hours(created, first if first else end)
         points = ([first] if first else [created]) + sorted(utc(u) for u in e.get("updates") or []) + [end]
         gap = max((hours(a, b) for a, b in zip(points, points[1:])), default=0.0)
         prio, sev = e.get("priority"), e.get("severity")

@@ -93,7 +93,7 @@ otherwise a weak write-up ranks below no write-up at all.
 
 | Check | Rule |
 |---|---|
-| Pickup breach | first response − created > `pickup_sla_hours[priority]` |
+| Pickup breach | first response − created > `pickup_sla_hours[priority]` (no first response: resolved, or today for an open one) |
 | Update gap | longest gap between first response, each update, and resolved (or today for an open one) > `update_interval_hours[priority]` |
 | No channel | priority is in `channel_required` and the escalation has no channel |
 | Trigger miss | pickup later than the severity trigger's `within_minutes` |

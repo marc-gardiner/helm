@@ -1,11 +1,11 @@
 # Ramp tracker — marc — 2026-09-01
 
 Config: example · As of: 2026-09-01 · Tier: private
-Sources: `plan.onboarding`, `commitments.todo`, `calendar.events`
+Sources: `plan.onboarding`, `commitments.todo`, `calendar.events`, `code.pull-requests`
 
 ## Summary
 - **Main finding:** the 30-day goals are done on time, but two of the three 60-day goals are not, and the day-60 deadline is in 3 days: the weekly leads update has 1 of 4 weeks, and the weekly delivery-risk review has no evidence at all.
-- **Headline numbers:** goals 8: done 3, open 4, no evidence 1 (G60-3) (`plan.onboarding`, `commitments.todo`, `calendar.events`); G60-2 progress 1 of 4; measures baselined 3 of 4, 1 overdue (`plan.onboarding`).
+- **Headline numbers:** goals 8: done 3, open 4, no evidence 1 (G60-3) (`plan.onboarding`, `commitments.todo`, `calendar.events`); G60-2 progress 1 of 4; measures baselined 3 of 4, 1 overdue (`plan.onboarding`); first merged PR 9 days after the start (`code.pull-requests`).
 - **Decisions asked for:** whether to ask the manager to move the G60-2 and G60-3 deadlines, or to book the delivery-risk review this week (Marc, by 2026-09-04).
 - **Open questions:** is there a regretted-departures baseline anywhere, given it was due 2026-08-05? (Marc / HR partner)
 
@@ -31,6 +31,14 @@ Sources: `plan.onboarding`, `commitments.todo`, `calendar.events`
 | Lead 1:1s held as scheduled | 2026-09-04 | baselined | T-026 (todo.md:45) |
 | Regretted departures in the department | 2026-08-05 | no evidence (overdue) | none: no linked item |
 
+## First merged PR
+
+| PR (source) | Merged | Days from plan start | Phase | Merged since the start |
+|---|---|---|---|---|
+| ci-pipeline#72, a docs fix to the CI README (github:ci-pipeline/pull/72) | 2026-07-15 | 9 | day 30 | 1 |
+
+The plan has no PR goal, so this is context, not a status: access and review worked in the second week. For an engineer's plan, the same row is the first ramp signal to read.
+
 ## Next actions
 
 | Goal | Action | By | Draft TODO line |
@@ -54,3 +62,8 @@ Sources: `plan.onboarding`, `commitments.todo`, `calendar.events`
 | ramp.G60-3.status | G60-3 status | no evidence | `calendar.events` | `python scripts/ramp-tracker.py --fact ramp.G60-3.status` |
 | ramp.measures-baselined | measures with a baseline | 3 | `plan.onboarding`, `commitments.todo` | `python scripts/ramp-tracker.py --fact ramp.measures-baselined` |
 | ramp.measures-overdue | measures past their baseline date with none | 1 | `plan.onboarding` | `python scripts/ramp-tracker.py --fact ramp.measures-overdue` |
+| ramp.first-pr | the owner's first merged PR | ci-pipeline#72 | `code.pull-requests` | `python scripts/ramp-tracker.py --fact ramp.first-pr` |
+| ramp.first-pr-merged | when it merged | 2026-07-15 | `code.pull-requests` | `python scripts/ramp-tracker.py --fact ramp.first-pr-merged` |
+| ramp.first-pr-days | days from plan start to the first merged PR | 9 | `plan.onboarding`, `code.pull-requests` | `python scripts/ramp-tracker.py --fact ramp.first-pr-days` |
+| ramp.first-pr-phase | the phase it landed in | day 30 | `plan.onboarding`, `code.pull-requests` | `python scripts/ramp-tracker.py --fact ramp.first-pr-phase` |
+| ramp.prs-merged | PRs merged since the plan started | 1 | `code.pull-requests` | `python scripts/ramp-tracker.py --fact ramp.prs-merged` |

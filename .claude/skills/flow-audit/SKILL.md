@@ -6,12 +6,14 @@ description: >
   cycle-time health, a cross-team dependency and critical-path map for active initiatives, and a
   ranked shortlist of interventions with named owners and their tradeoffs. From real tickets it
   adds a dated metrics baseline (saved so the next run shows the change), stuck tickets, commit vs
-  done per team per sprint, the escalation share of sprint capacity, and what each board orders
-  work by. Workload signals are team-level only. Reads its configured sources directly; ticket
+  done per team per sprint, the escalation share of sprint capacity, what each board orders
+  work by, and per-team merge-to-release time and revert rate from pull requests. Workload
+  signals are team-level only. Reads its configured sources directly; ticket
   figures come from `scripts/flow-stats.py`. Activate on "flow audit", "/flow-audit", "sprint
   bottleneck audit", "where are we slow", "DORA review", "dependency map", "what's blocking
   delivery", "metrics baseline", "what changed since the baseline", "stuck tickets", "commit vs
-  done", "how much of the sprint goes to escalations". Produces a report in the configured
+  done", "how much of the sprint goes to escalations", "merge-to-release time", "revert rate".
+  Produces a report in the configured
   output_dir; it does not change any board, ticket, or config.
 ---
 
@@ -38,7 +40,8 @@ workload per person.
 - [ ] DORA table per squad with a trend arrow (▲▼▬) for each metric vs the 4-sprint baseline, regressions flagged.
 - [ ] Flow-health table: WIP vs limit, cycle time, say/do ratio, context-switch index — per squad, current sprint.
 - [ ] A Mermaid dependency graph for each active initiative, with the critical path and the slipping node marked.
-- [ ] **Metrics baseline** saved to `<output_dir>/flow-baseline-<date>.json` (PR lead time, deploys, CFR, MTTR, escalation time to resolve, commit/done, escalation share, stuck tickets — per team), and a **change table** against the latest earlier baseline, or "no earlier baseline". Merge-to-release and revert rate say "no data" until a source holds them.
+- [ ] **Metrics baseline** saved to `<output_dir>/flow-baseline-<date>.json` (PR lead time, deploys, CFR, MTTR, escalation time to resolve, commit/done, escalation share, stuck tickets, merge-to-release days, revert rate — per team), and a **change table** against the latest earlier baseline, or "no earlier baseline". With `code.pull-requests` none, merge-to-release and revert rate say "no data for code.pull-requests".
+- [ ] **Merge to release and reverts**: per team, merged PRs, released, awaiting release, median merge-to-release days, revert rate; and every revert merged but not yet released, with the days it has waited. Team-level only: PR numbers, never authors.
 - [ ] **Stuck tickets**: each ticket over 10 days in its current in-progress status, and each ticket whose assignee sits outside the ticket's team (the teams, not the person).
 - [ ] **Commit vs done** per team per sprint in story points, with the **escalation share** of done points.
 - [ ] **Board order**: what each board orders its backlog by, flagged when it is not rank or priority.
@@ -56,6 +59,7 @@ workload per person.
 - `org` — squad list, leads, headcount, sprint dates
 - `work.tickets` — tickets with status, team, sprints, points, time in status
 - `work.boards` — board order, columns and WIP limits (configuration, read only)
+- `code.pull-requests` — merge, release and revert per PR, for merge-to-release time and revert rate per team (never per author)
 - `incidents.escalations` — which tickets are escalation work; escalation time to resolve
 - `career.engineers` — each assignee's team, only to spot work outside the team
 
@@ -77,7 +81,7 @@ workload) but carry no figure.
 ### 0 — Scope
 Parse `$ARGUMENTS`. Default: all squads, all four sprints of history. A single
 squad name narrows every section to that squad. A sprint range (e.g., `S17-S18` in the mock data's numbering)
-narrows the trend window. `--baseline` runs only phases 4–8 (the ticket script, the baseline and its change table).
+narrows the trend window. `--baseline` runs only phases 4–8a (the ticket script, the baseline and its change table).
 Follow the resolution rule in `CLAUDE.md`; a key that is `none` gets "no data for
 <key>" and its section is skipped.
 
@@ -104,7 +108,7 @@ slips again, what misses.
 `python scripts/flow-stats.py --write-baseline` prints every table below, saves
 `<output_dir>/flow-baseline-<today>.json`, and compares with the latest earlier
 baseline in `<output_dir>` (a file dated before today). `--facts` lists every fact
-id. Phases 5–8 read from this output only; never count tickets by hand.
+id. Phases 5–8a read from this output only; never count tickets or PRs by hand.
 
 ### 5 — Commit vs done and escalation share
 Per team per sprint: committed points, done points, done %, escalation points done,
@@ -124,12 +128,24 @@ say how many held. With no earlier baseline, write "First baseline: no earlier o
 to compare with" — the next run will compare against this one. If the script
 passed over an earlier baseline it couldn't read (a `Note:` line), say so and name
 the file. Name the metrics
-that have no source ("no data for merge-to-release and revert rate").
+that have no source (with `code.pull-requests` none: "no data for code.pull-requests"
+for merge-to-release and revert rate).
 
 ### 8 — Board order
 Each board's backlog order, columns and WIP limits. A board ordered by creation date
 (or anything but rank or priority) is a finding: the next item taken is the oldest,
 not the most valuable. Compare the board WIP limits with `metrics.flow`'s.
+
+### 8a — Merge to release and reverts
+From the script's pull-request table: per team, merged PRs, released, awaiting
+release, median days from merge to release, and revert rate (reverted changes ÷
+changes, where a change is a merged PR that is not itself a revert). Name the
+slowest team from merge to release and read it with its `metrics.dora` lead time
+and deploy frequency: a long wait after merge is batching, not slow coding. Read
+the revert rate next to CFR. Then list every revert merged but not released, with
+the days it has waited and the release it waits for: until it ships, the change it
+reverts may still be live, which is a customer problem, not a flow statistic. PRs
+by number only; never group a figure by author.
 
 ### 9 — Ranked interventions
 The top 3 changes, ranked by (delivery impact × how soon it lands) ÷ cost. Each:

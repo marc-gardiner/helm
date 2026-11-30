@@ -68,8 +68,40 @@ Unmapped: {clusters with no code home}.
 
 **Result:** {verdict} — overlap {n}% ({matches} of {hot or pain}). {What it means for the paydown case, either way.}
 
+## Customer impact (the `impact` mode)
+
+> With `impact` only: this section, under its own header and Summary, is the whole
+> report. Test table first, then the pairings. Every figure comes from
+> `scripts/release-impact.py`. Delete this note.
+
+**Test (fixed before the data was read)**
+
+| Term | Definition |
+|---|---|
+| event | a release live on or before today (`release.checklists`, plus releases named by released PRs) |
+| products | the products whose repos the release's PRs touched (by team when it has none) |
+| before / after | up to 3 weeks before the release week / the release week and up to 2 after |
+| worse / better | tickets per week up / down 25%+, or CSAT down / up 5+ points |
+| caveats | already rising · short after-window · overlaps another release · a shipped PR was reverted later |
+
+Not shipped yet (nothing to line up): {versions and dates}.
+
+| Release | Date | Product | Tickets/week (change) | CSAT % (change) | Escalations | Signal | Caveats | Label |
+|---|---|---|---|---|---|---|---|---|
+| {version} | {date} | {product} | {before} → {after} ({±n%}) | {before} → {after} ({±n}) | {n} → {n} | worse / better / no clear move | {caveats or none} | correlation, not cause |
+
+**Reading the worse and better pairings**
+
+### {version} / {product} — {signal}
+- **What moved:** {tickets and CSAT, in words}
+- **What else could explain it:** {each caveat as a plain alternative}
+- **What would confirm it:** {the specific check, and who can run it}
+
+**No clear move:** {the releases that left no mark the test can see — not the same as no effect}.
+
 ## Figures
 
 | Fact id | Figure | Value | Source | Check |
 |---|---|---|---|---|
 | codehealth.verdict | do hot spots and support pain line up | {verdict} | `code.activity`, `support.tickets` | `python scripts/code-pain-match.py --map {...} --fact codehealth.verdict` |
+| impact.worse | release × product pairings that moved worse | {n} | `support.trends`, `release.checklists`, `code.pull-requests` | `python scripts/release-impact.py --fact impact.worse` |

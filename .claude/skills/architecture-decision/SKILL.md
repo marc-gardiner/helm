@@ -42,9 +42,9 @@ are **drafts** in the report, for Marc to apply.
 
 ### `reconcile`
 - [ ] Header from `templates/_header.md` (Tier: internal) and the Summary block.
-- [ ] Every in-flight record in `decisions` (status `proposed`: notices of intent and undecided records) with its linked tickets, their status, the last activity date and the days since, from `python scripts/decision-status.py`.
-- [ ] Every in-flight record idle 90+ days, or with no linked ticket, flagged **stale** (in the mock data, NOI-003: last activity 2026-05-12, 112 days).
-- [ ] Pull-request links listed and marked "no data for PR activity" — no source key carries it yet. Never guess PR activity.
+- [ ] Every in-flight record in `decisions` (status `proposed`: notices of intent and undecided records) with its linked tickets and PRs, their status, the last activity date (ticket or PR) and the days since, from `python scripts/decision-status.py`.
+- [ ] Every in-flight record idle 90+ days, or with no linked ticket or PR, flagged **stale** (in the mock data, NOI-003: last activity 2026-05-12, 112 days).
+- [ ] A **PR links** table: every PR link in the log (decided records too), whether the PR exists, is merged, and is released, with the date, from `code.pull-requests`. A link the source does not hold is "not found" (a wrong number, or a repo the source does not cover): never guess its state. With `code.pull-requests` none, write "no data for code.pull-requests" for each link.
 - [ ] Decided records that break a principle listed, with whether the record shows the exception the principle asks for (in the mock data, DEC-004 breaks P3).
 - [ ] A **Draft page edits** table: record, field (owner / status / activity note / open question), current value, proposed value, why. Drafts only, marked "not applied".
 - [ ] Figures table; `python scripts/claims-check.py` and `python scripts/drift-check.py` pass on the report.
@@ -67,6 +67,7 @@ are **drafts** in the report, for Marc to apply.
 - `quality.adr-log` — the decision log, statuses, `decision_needed_by`, `blocks`, `coverage_gaps`
 - `decisions` — decision records and notices of intent: status, owner, linked tickets and PRs, the principles each upholds or breaks
 - `work.tickets` — the status and last activity (`updated`) of each ticket a decision record links
+- `code.pull-requests` — the state (open / merged / released / reverted) and last activity of each PR a decision record links
 - `principles` — the engineering principles and the initiative tests every draft is gated on
 - `quality.shift-left` — squad practice, for enforcement and gate-risk
 - `initiatives` — milestones and cross-squad dependencies
@@ -84,8 +85,10 @@ Parse `$ARGUMENTS`: `review` (default), `reconcile`, `draft <slug|DEC-id|NOI-id>
   against practice — in the mock data, ADR-014 (contract tests mandatory) vs Growth's
   "partial" is the worked example. List coverage gaps.
 - **reconcile:** run `python scripts/decision-status.py` (and `--json` for the
-  detail). Take every count, date and idle-days figure from it; never count by
-  hand. For each stale or ownerless in-flight record, read its `open[]` questions
+  detail). Take every count, date, idle-days figure and PR state from it; never
+  count by hand. A merged PR that is not released is not live yet: say which
+  release it waits for. A decided record whose PR is not found or not merged
+  is a finding (the decision may not be in force). For each stale or ownerless in-flight record, read its `open[]` questions
   and its linked tickets, then draft the page edit that would make the record
   true again: an activity note ("no linked activity since <date>"), an owner to
   confirm, or a proposal to decide or withdraw it by a date. For each record that

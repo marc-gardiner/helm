@@ -92,7 +92,16 @@ ALLOWED_WIDENING = {
     # Roadmap item 7: vendor-renewals portfolio states cost per engineer, from the
     # engineering headcount in org (internal, not the private career.engineers).
     "vendor-renewals": {"org"},
+    # Roadmap item 3, the pull-request key: decision-log PR links resolve to merged /
+    # released; flow-audit's merge-to-release time and revert rate per team;
+    # ramp-tracker's time to the plan owner's first merged PR.
+    "architecture-decision": {"code.pull-requests"},
+    "ramp-tracker": {"code.pull-requests"},
+    # Roadmap item 4, the customer-impact loop (`support-triage impact`): releases and
+    # the PRs they shipped against weekly support tickets, CSAT and escalations.
+    "support-triage": {"support.trends", "release.checklists", "code.pull-requests", "incidents.escalations"},
 }
+ALLOWED_WIDENING["flow-audit"] = ALLOWED_WIDENING["flow-audit"] | {"code.pull-requests"}
 
 
 def key_files(keys, config):

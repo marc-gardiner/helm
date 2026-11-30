@@ -7,6 +7,10 @@ order are the ones mock-data/README.md "Planted for tests" states.
 tests/baseline/flow-audit-baseline.md is a skill run of `flow-audit --baseline` on
 the example config, compared with the earlier-baseline fixture
 tests/fixtures/flow/flow-baseline-2026-08-18.json.
+Item 3 (a pull-request source key): merge-to-release time and revert rate per team
+come from `code.pull-requests`, team-level only. Planted: medians ledger 4, platform
+9.5, growth 5, mobile 8 days; revert rates 25 / 14 / 22 / 20%; three reverts merged
+but not released (auth-service#416 has waited 20 days).
 """
 
 import json
@@ -91,6 +95,41 @@ class TestPlantedFigures(unittest.TestCase):
         self.assertIn("not read: career.engineers is private", out)
 
 
+class TestPullRequests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.f = facts()
+
+    def test_merge_to_release_and_revert_rate_per_team(self):
+        want = {"ledger": ("4", "25", "10", "8", "2"), "platform": ("9.5", "14", "8", "6", "2"),
+                "growth": ("5", "22", "11", "9", "2"), "mobile": ("8", "20", "6", "5", "1")}
+        for team, (m2r, rate, merged, released, waiting) in want.items():
+            got = tuple(self.f[f"flow.pr.{team}.{k}"] for k in
+                        ("merge-to-release-days", "revert-rate-pct", "merged", "released", "awaiting-release"))
+            self.assertEqual(got, (m2r, rate, merged, released, waiting), team)
+            self.assertEqual(self.f[f"flow.baseline.{team}.merge-to-release-days"], m2r)
+
+    def test_reverts_waiting_for_a_release(self):
+        self.assertEqual(self.f["flow.pr.unreleased-reverts"],
+                         "auth-service#416 (20 days), growth-web#667 (5 days), mobile-app#320 (4 days)")
+
+    def test_pr_with_no_team_counts_nowhere(self):
+        # ci-pipeline#72 is by the director (team null): Platform's eight merges leave it out.
+        self.assertEqual(self.f["flow.pr.platform.merged"], "8")
+
+    def test_none_source_says_no_data(self):
+        with tempfile.TemporaryDirectory() as t:
+            cfg = config_with(t, sources={"code.pull-requests": '{ kind = "none" }'})
+            code, out, err = run_script("flow-stats", "--config", cfg, "--write-baseline")
+            self.assertEqual(code, 0, err)
+            self.assertIn("no data for code.pull-requests", out)
+            base = json.loads((Path(t) / "flow-baseline-2026-09-01.json").read_text(encoding="utf-8"))
+            self.assertIsNone(base["metrics"]["platform.revert-rate-pct"])  # no data, not a guess
+            self.assertEqual(base["no_source"]["revert-rate-pct"], "no data for code.pull-requests")
+            code, _, _ = run_script("flow-stats", "--config", cfg, "--fact", "flow.pr.platform.merged")
+            self.assertEqual(code, 1)
+
+
 class TestBaseline(unittest.TestCase):
     def test_baseline_written_and_second_run_shows_change(self):
         with tempfile.TemporaryDirectory() as t:
@@ -102,7 +141,9 @@ class TestBaseline(unittest.TestCase):
             base = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(base["as_of"], "2026-09-01")
             self.assertEqual(base["metrics"]["ledger.cfr-pct"], 22)
-            self.assertIsNone(base["metrics"]["dept.revert-rate-pct"])  # no source: no data, not a guess
+            self.assertEqual(base["metrics"]["platform.merge-to-release-days"], 9.5)
+            self.assertEqual(base["metrics"]["ledger.revert-rate-pct"], 25)
+            self.assertEqual(base["no_source"], {})
             self.assertIn("No earlier baseline", out)
 
             # A run on the same day doesn't compare the baseline with itself.
@@ -166,7 +207,9 @@ class TestBaselineReport(unittest.TestCase):
     def test_report_shows_change_and_names_missing_metrics(self):
         text = REPORT.read_text(encoding="utf-8")
         self.assertIn("Baseline and change since 2026-08-18", text)
-        self.assertIn("No data for merge-to-release time and revert rate", text)
+        self.assertIn("## Merge to release and reverts", text)
+        self.assertIn("| platform | 8 | 6 | 2 | 9.5 | 7 | 1 | 14% |", text)
+        self.assertNotIn("No data for merge-to-release", text)
         for key in ("PLT-205", "LED-125", "GRW-307", "PLT-212"):
             self.assertIn(key, text)
 

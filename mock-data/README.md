@@ -88,9 +88,11 @@ of this file.
 | `release/checklists.json` | 5 team checklists (seven stages each) and 5 releases with the steps done, evidence and skip reasons |
 | `security/findings.json` | 5 findings from the repo maps, with owner team and ticket where known |
 | `code/activity.json` | 11 code modules: 90-day churn, defect fixes, owner, co-change |
+| `support/trends.json` | 13 weeks (2026-06-01 to 2026-08-30) of support tickets and CSAT for 5 products, and which repos, teams, support clusters and escalation products each covers. The four August weeks hold the `support/tickets.json` clusters' tickets |
+| `code/pull-requests.json` | 38 pull requests: 36 merged 2026-07-06 to 2026-08-31 and 2 still open, with author, team, the release that shipped each (versions from `release.checklists` where they exist), and 6 revert pairs |
 | `tools/ai-adoption.json` | 4 AI tools: seats, SDLC stages, 30-day active users where an export exists |
 
-Through-line hooks: ESC-104 is INC-241 and ESC-111 is INC-252; REV-04's untracked crash-rate alert is why INC-252 was found from store reviews; the `payments-api` ownership conflict is through-line 16; NOI-003 is the CI-runner spike that stalled after the S16 retro (ADR-017); DEC-004 (defer the Ledger QA backfill) is the decision behind through-line 7; the activity-feed duplicate pair is the dashboard-latency cluster nobody prioritised.
+Through-line hooks: ESC-104 is INC-241 and ESC-111 is INC-252; REV-04's untracked crash-rate alert is why INC-252 was found from store reviews; the `payments-api` ownership conflict is through-line 16; NOI-003 is the CI-runner spike that stalled after the S16 retro (ADR-017); DEC-004 (defer the Ledger QA backfill) is the decision behind through-line 7; the activity-feed duplicate pair is the dashboard-latency cluster nobody prioritised. In `code.pull-requests`, `mobile-app#314` (analytics SDK 3.0, shipped in mobile-4.2.0) is the INC-252 crash and `mobile-app#320` reverts it; `web-checkout#241` (decline codes, shipped 2026-08-18) is reverted by a hotfix the day after ESC-112; Platform's revert `auth-service#416` waits for the auth-v2-cutover batch (through-line 1); `ci-pipeline#77` is NOI-003's idle spike.
 
 ## Conventions
 
@@ -205,6 +207,15 @@ Expected results a test should find in the fixtures. "Today" is 2026-09-01; open
 | `quality.flaky-tests` | Quarantine | `quarantined` true | 4: FT-02, FT-05, FT-08, FT-11. First seen 90+ days before 2026-09-01: FT-01, FT-02, FT-05, FT-11 (so three quarantined tests are also chronic) |
 | `quality.flaky-tests` | Ownership | `owner_team` null; `owner_team` not `team` | no owner: **FT-05** (data-pipelines). Owned by another team: **FT-06** (growth-web, Platform) and **FT-13** (mobile-app, Growth: the disputed `mobile-app/sdk/analytics/` path) |
 | `quality.flaky-tests` | Interest score (`tech-debt`) | team flake rate: above 5% = 4, 2% to 5% = 3, above 0 = 2, none = 1 | Growth 4 (TD-06), Ledger 3 (TD-01 stays 5 on CFR), Mobile 3 (no register item: propose one), Platform 2 |
+| `code.pull-requests` | Merge to release per team | median days from `merged` to `released`, over merged PRs (reverts too) that are released | ledger **4**, platform **9.5** (slowest: it batches), growth 5, mobile 8 |
+| `code.pull-requests` | Revert rate per team | reverted changes ÷ changes (a change is a merged PR that is not itself a revert) | ledger **25%** (2 of 8: payments-api#487, web-checkout#241), growth 22% (2 of 9), mobile 20% (1 of 5), platform 14% (1 of 7) |
+| `code.pull-requests` | Reverts merged, not released | a revert PR with `merged` set and `released` null | 3: **auth-service#416** (20 days, waits for auth-v2-cutover), growth-web#667 (5 days, no release planned), mobile-app#320 (4 days; users were rolled back in the store) |
+| `code.pull-requests` | PR with no team | `team` null (author outside the squads) | exactly 1: **ci-pipeline#72** (`marc`), counted in no team figure. It is the plan owner's first merged PR: 2026-07-15, **9 days** after `plan.onboarding`'s start, inside day 30 |
+| `support.trends` | Release × product pairings (`support-triage impact`, `scripts/release-impact.py`) | 3 weeks before the release week vs the release week + 2; worse at tickets +25% or CSAT −5 points | 11 shipped releases (3 from `release.checklists`, 8 named only by released PRs), **13 pairings, 4 worse, 0 better**. Not shipped: auth-v2-cutover, checkout-2026.09.22 |
+| `support.trends` | The sharp one | | **mobile-4.2.0 / mobile-app**: tickets 4.0 → 131.0 a week, CSAT 86.3 → 58.0 (−28.3), caveats: short after-window, reverted later `mobile-app#314` (INC-252) |
+| `support.trends` | Worse, with caveats | | ledger-2026.08.2 / payments (+29%, CSAT −5.4; already rising, overlaps two Ledger releases); growth-2026.08.1 / dashboard (+34%; overlaps growth-2026.08.3; it shipped the activity-feed change behind the N+1 cluster); growth-2026.08.3 / dashboard (+44%; already rising, short after-window) |
+| `support.trends` | No clear move | | the other 9, including mobile-4.1.3 (shipped clean, as the S16 retro says) and the checkout pairings around ESC-112 |
+| `code.pull-requests` | Decision-log PR links | each `pr:` link in `decisions` looked up here | DEC-001: auth-service#418 merged 2026-08-27, not released (auth-v2-cutover); web-checkout#233 released 2026-08-04. NOI-003: ci-pipeline#77 open since 2026-05-04 (last touched 05-06, before PLT-208, so NOI-003 stays 112 days idle). NOI-002: **payments-api#540 not found** (planted dangling link) |
 
 Commit vs done per squad per sprint, in story points. Committed = points of tickets whose `sprints` include the sprint; done = points of done tickets resolved inside the sprint's dates; escalation share = escalation-linked done points / done points.
 

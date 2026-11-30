@@ -4,8 +4,9 @@
     python scripts/ramp-tracker.py [--config PATH] [--json | --fact ID]
 
 Reads `plan.onboarding` (goals, measures), `commitments.todo` (the evidence: items
-in the `Done` section are done) and `calendar.events` (recurring meetings, for a
-goal whose evidence rule names the calendar). Today is the config's `today`.
+in the `Done` section are done), `calendar.events` (recurring meetings, for a
+goal whose evidence rule names the calendar) and `code.pull-requests` (the plan
+owner's first merged PR). Today is the config's `today`.
 
 Per goal:
   linked     the goal's linked_items that exist in commitments.todo
@@ -21,6 +22,12 @@ Per goal:
   on time    for done goals: the latest Done item's `do` date <= deadline
 Per measure: baselined (every linked item Done), open (some not Done), no evidence
 (no linked item found in commitments.todo); overdue when not baselined and baseline_by is before today.
+First PR: the plan owner's (`owner_id`) PRs merged on or after `plan_start` and on
+or before today; the first is the earliest merge. Days = merged - plan_start; the
+phase is the first of 30 / 60 / 90 it falls inside ("after day 90" past that).
+With none merged yet: "none merged". With `code.pull-requests` none: "no data
+for code.pull-requests". Facts: ramp.first-pr, ramp.first-pr-merged,
+ramp.first-pr-days, ramp.first-pr-phase, ramp.prs-merged.
 
 Read-only. Standard library only.
 """
@@ -65,13 +72,35 @@ def calendar_matches(goal_text, events):
     return sorted(out.values())
 
 
+PR_FACTS = ("ramp.first-pr", "ramp.first-pr-merged", "ramp.first-pr-days", "ramp.first-pr-phase", "ramp.prs-merged")
+
+
+def first_pr(prs_data, owner, plan_start, today):
+    """The owner's merged PRs since the plan started, earliest first, and the first one's figures."""
+    start = ft.as_date(plan_start)
+    mine = sorted((p for p in prs_data.get("pull_requests") or []
+                   if p.get("author_id") == owner and p.get("merged")
+                   and start <= ft.as_date(p["merged"]) <= today),
+                  key=lambda p: (p["merged"], p.get("repo"), p.get("number")))
+    if not mine:
+        return {"merged_count": 0, "first": None, "days_since_start": (today - start).days}
+    p = mine[0]
+    days = (ft.as_date(p["merged"]) - start).days
+    phase = next((f"day {n}" for n in (30, 60, 90) if days <= n), "after day 90")
+    return {"merged_count": len(mine), "days_since_start": (today - start).days,
+            "first": {"pr": f"{p['repo']}#{p['number']}", "title": p.get("title"), "opened": p.get("opened"),
+                      "merged": p["merged"], "days": days, "phase": phase, "source": p.get("source")}}
+
+
 def compute(cfg, args):
     plan = ft.load("plan.onboarding", cfg)
     if ft.no_data(plan):
         return {"no_data": ["plan.onboarding"], "facts": {"ramp.goals": ft.no_data_text("plan.onboarding")}}
     todo = ft.load("commitments.todo", cfg)
     cal = ft.load("calendar.events", cfg)
-    missing = [k for k, d in (("commitments.todo", todo), ("calendar.events", cal)) if ft.no_data(d)]
+    prs = ft.load("code.pull-requests", cfg)
+    missing = [k for k, d in (("commitments.todo", todo), ("calendar.events", cal), ("code.pull-requests", prs))
+               if ft.no_data(d)]
     items = {} if ft.no_data(todo) else {i["id"]: i for i in todo.get("items", [])}
     events = [] if ft.no_data(cal) else cal.get("events", [])
     today = ft.today(cfg)
@@ -133,8 +162,21 @@ def compute(cfg, args):
     for g in goals:
         facts[f"ramp.{g['goal_id']}.status"] = g["status"]
         facts[f"ramp.{g['goal_id']}.progress"] = g["progress"]
+    pr = None
+    if "code.pull-requests" in missing:
+        facts.update({k: ft.no_data_text("code.pull-requests") for k in PR_FACTS})
+    else:
+        pr = first_pr(prs, plan.get("owner_id"), plan.get("plan_start"), today)
+        f = pr["first"]
+        facts.update({
+            "ramp.first-pr": f["pr"] if f else "none merged",
+            "ramp.first-pr-merged": f["merged"] if f else "none merged",
+            "ramp.first-pr-days": f["days"] if f else "none merged",
+            "ramp.first-pr-phase": f["phase"] if f else "none merged",
+            "ramp.prs-merged": pr["merged_count"],
+        })
     return {"as_of": str(today), "plan_start": plan.get("plan_start"), "owner_id": plan.get("owner_id"),
-            "no_data": missing, "goals": goals, "measures": measures, "facts": facts}
+            "no_data": missing, "goals": goals, "measures": measures, "first_pr": pr, "facts": facts}
 
 
 def render(res):
@@ -153,6 +195,16 @@ def render(res):
     print(f"{'measure':<56} {'baseline by':<11} status")
     for m in res["measures"]:
         print(f"{m['text'][:56]:<56} {m['baseline_by']:<11} {m['status']}{' (overdue)' if m['overdue'] else ''}")
+    print()
+    pr = res.get("first_pr")
+    if pr is None:
+        print(f"First merged PR: {ft.no_data_text('code.pull-requests')}")
+    elif pr["first"] is None:
+        print(f"First merged PR: none merged in {pr['days_since_start']} days since the plan started")
+    else:
+        f = pr["first"]
+        print(f"First merged PR: {f['pr']} merged {f['merged']}, {f['days']} days after the plan started "
+              f"(inside {f['phase']}; {f['source']}). Merged since the start: {pr['merged_count']}")
 
 
 if __name__ == "__main__":

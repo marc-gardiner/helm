@@ -112,6 +112,11 @@ def main():
         code, out = run(["-m", "unittest", "discover", "-s", "tests/features", "-p", "test_*.py"])
         results.append(("tests/features/ feature tests", code == 0, out))
 
+    # The local UI (ui/server.py): security, inventory, reports, checks, figures, runs, and its --smoke mode.
+    if list((REPO / "tests" / "ui").glob("test_*.py")):
+        code, out = run(["-m", "unittest", "discover", "-s", "tests/ui", "-p", "test_*.py"])
+        results.append(("tests/ui/ UI tests (with --smoke)", code == 0, out))
+
     width = max(len(n) for n, _, _ in results)
     for name, ok, out in results:
         print(f"{'PASS' if ok else 'FAIL'}  {name}")

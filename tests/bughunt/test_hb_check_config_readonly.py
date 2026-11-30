@@ -64,7 +64,6 @@ READ_ONLY = [
 
 
 class TestHB020(unittest.TestCase):
-    @bughunt
     def test_obvious_write_commands_warn_w1(self):  # HB-020: W1 passes SQL DROP/INSERT/TRUNCATE, curl -d/--data/-F/-T, gh api -f, gh issue comment, gh secret set
         for run in WRITES:
             with self.subTest(run=run):

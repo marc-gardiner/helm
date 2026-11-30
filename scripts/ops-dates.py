@@ -36,7 +36,9 @@ a 90-day one: ops.items-in-window.<w>, ops.items.<type>.<w>,
 ops.credentials-in-window.<w>, ops.anniversaries-in-window.<w>,
 ops.birthdays-in-window.<w>, ops.opted-out-skipped.<w>, ops.todo-due-in-window.<w>,
 ops.unassigned-oncall-weeks.<w>; and ops.credential-days-left.<id>. Pass the same
---horizon/--max-tier in a Check.
+--horizon/--max-tier in a Check. A key with no data (none, docs, mcp) leaves out
+the figures that need it (`--fact` exits 1), and `--shout-outs` exits 1 without
+people.dates.
 
 Read-only: the draft is printed, never written or posted. Standard library only.
 """
@@ -58,6 +60,16 @@ PRIVATE_KEYS = ("commitments.todo", "people.dates", "people.leave")
 TIER_ORDER = ("shareable", "internal", "private")
 
 
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these, so the key counts as "no data", never as empty (HB-203;
+    the same test as fact_tool.is_placeholder)."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
+
+
 def day(s):
     try:
         return dt.date.fromisoformat(str(s)[:10])
@@ -72,7 +84,7 @@ def today_of(config):
 
 def load(key, config, read, missing):
     data = ls.load(key, config)
-    if data.get("none"):
+    if data.get("none") or is_placeholder(data):  # not JSON is no data too, never empty (HB-203)
         missing.append(key)
         return None
     read.append(key)
@@ -231,20 +243,23 @@ def compute(config=None, horizon=90, max_tier="private"):
     meta = ls.cc.load_source_meta()
     tiers = [(meta.get(k) or {}).get("tier") for k in read]
     w = f"{horizon}d" + ("" if allow_private else "-internal")  # window-dependent facts carry the window
-    facts = {
-        f"ops.items-in-window.{w}": len(items),
-        f"ops.credentials-in-window.{w}": by_type.get("credential", 0),
-        f"ops.unassigned-oncall-weeks.{w}": sum(1 for i in items if i.get("unassigned_oncall")),
-    }
+    # A figure is set only when its key was read: a key with no data leaves its figures out, never
+    # a 0 (HB-215). The item totals count what was read; the report lists the gaps.
+    facts = {f"ops.items-in-window.{w}": len(items)}
+    if "credentials.expiry" in read:
+        facts[f"ops.credentials-in-window.{w}"] = by_type.get("credential", 0)
+    if "incidents.oncall-rota" in read:
+        facts[f"ops.unassigned-oncall-weeks.{w}"] = sum(1 for i in items if i.get("unassigned_oncall"))
     for t, n in by_type.items():
         facts[f"ops.items.{t}.{w}"] = n
     for i in items:
         if i["type"] == "credential":
             facts[f"ops.credential-days-left.{i['id']}"] = i["days_left"]
-    if allow_private:
+    if "people.dates" in read:
         facts[f"ops.anniversaries-in-window.{w}"] = sum(1 for p in people if p["kind"] == "anniversary")
         facts[f"ops.birthdays-in-window.{w}"] = sum(1 for p in people if p["kind"] == "birthday")
         facts[f"ops.opted-out-skipped.{w}"] = len(skipped)
+    if "commitments.todo" in read:
         facts[f"ops.todo-due-in-window.{w}"] = by_type.get("commitment", 0)
     return {"today": today.isoformat(), "end": end.isoformat(), "horizon_days": horizon, "max_tier": max_tier,
             "sources_read": read, "no_data": missing, "tier": ls.cc.strictest_tier([t for t in tiers if t]),
@@ -315,6 +330,9 @@ def main(argv=None):
     elif args.shout_outs:
         if args.max_tier != "private":
             print("ops-dates: the shout-out draft needs people.dates (private); drop --max-tier", file=sys.stderr)
+            return 1
+        if "people.dates" in res["no_data"]:  # never "Nothing to celebrate" for dates it couldn't read (HB-215)
+            print("ops-dates: no data for people.dates; no shout-out draft", file=sys.stderr)
             return 1
         print(shout_outs(res), end="")
     elif args.json:

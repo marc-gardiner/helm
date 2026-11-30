@@ -6,8 +6,20 @@
 Fails (exit 1) when any of these is true:
   - the header has no `Tier:`, or says `private`
   - the header has no `Sources:` keys, or a listed key's tier (docs/SOURCES.md)
-    is private or unknown
+    is private or unknown. Every `Sources:` line counts, and the lines a long
+    one wraps onto; a known key on them counts with or without backticks.
+  - the rest of the header, or any cell of a Figures table (the Source column,
+    a Check that runs `load-source.py <key>`, a column headed otherwise), names a
+    key the Sources line doesn't list; that key's tier counts too. Outside
+    backticks a key is matched as a whole word, and a key with no dot (`okrs`,
+    `meetings`) is matched outside the Sources line only when backticked, so
+    ordinary words don't count.
+  - a Figures table has no `Source` column
   - the header tier is less strict than the strictest tier of its sources
+    (header keys and Figures keys together)
+  - the header has no `Config:`, or it names another config than the one in force
+    (`example`, `local`, or a path), so the leak check would use another
+    config's names than the ones beside the report's data
   - the leak check finds a person's or customer's name, or can't run
 
 The leak check is the `checks.leak` source: a `command` run with the report's path
@@ -48,10 +60,30 @@ def tier_problems(parsed, meta):
         problems.append(f"the header tier '{parsed['tier']}' is not one of {', '.join(cc.TIERS)}")
     elif tier == "private":
         problems.append("the header tier is private")
-    if not parsed["sources"]:
+    known = set(meta)
+    keys = list(parsed["sources"])
+    # a known key on a Sources line counts with or without backticks (HB-117)
+    keys += [k for k in rp.mentioned_keys(parsed.get("sources_text", ""), known, bare_words=True) if k not in keys]
+    if not keys:
         problems.append("the header has no 'Sources:' keys, so its tier can't be confirmed")
+    for key in rp.mentioned_keys(parsed.get("header", ""), known):  # anywhere else in the header (HB-117)
+        if key not in keys:
+            keys.append(key)
+            problems.append(f"the header names `{key}`, which its Sources line doesn't list")
+    for line, columns in parsed.get("figures_tables", []):  # HB-116
+        if "source" not in columns:
+            problems.append(f"the Figures table at line {line} has no 'Source' column, "
+                            "so the keys its figures come from can't be confirmed")
+    for row in parsed["figures"]:
+        # a Figures row's Source is a key the report read too (HB-104), and so is a known
+        # key in any other cell, such as a Check that runs load-source.py <key> (HB-116)
+        cited = rp.figure_keys(row) + rp.mentioned_keys(" | ".join(row.get("cells", [])), known)
+        for key in cited:
+            if key not in keys:
+                keys.append(key)
+                problems.append(f"the Figures table cites `{key}`, which the header's Sources line doesn't list")
     source_tiers = []
-    for key in parsed["sources"]:
+    for key in keys:
         t = (meta.get(key) or {}).get("tier")
         if t is None:
             problems.append(f"source `{key}` has no tier in docs/SOURCES.md")
@@ -63,6 +95,17 @@ def tier_problems(parsed, meta):
     if tier in cc.TIERS and strictest and cc.TIERS.index(tier) > cc.TIERS.index(strictest):
         problems.append(f"the header says {tier}, but its sources are {strictest}")
     return problems
+
+
+def config_problems(parsed, config_path):
+    """A reason to fail when the report's `Config:` isn't the config in force (HB-114)."""
+    named = parsed.get("config")
+    if not named:
+        return ["the header has no 'Config:', so the leak check can't be matched to the report's config"]
+    if not rp.config_matches(named, config_path):
+        return [f"the report was built with config '{named}', but this check uses {cc.shown(config_path)}; "
+                f"run it with --config {rp.config_file(named).as_posix()}"]
+    return []
 
 
 def leak_check(report, config, config_path):
@@ -99,8 +142,14 @@ def main(argv=None):
     except ls.SourceError as e:
         print(f"share-check: {e}")
         return 1
-    parsed = rp.read_report(report)
+    try:
+        parsed = rp.read_report(report)
+    except rp.ReportError as e:
+        print(f"share-check: {e}")
+        print("NOT SAFE to share")
+        return 1
     problems = tier_problems(parsed, cc.load_source_meta())
+    problems += config_problems(parsed, config_path)
     ok, leak_out = leak_check(report, config, config_path)
     print(f"share-check: {report} --share {args.share}")
     print(f"  tier: {parsed['tier'] or 'none'}; sources: {', '.join(parsed['sources']) or 'none'}")

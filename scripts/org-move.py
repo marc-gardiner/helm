@@ -11,7 +11,10 @@ Ownership comes from the world-model snapshot: the latest world-model-*.json in
 <output_dir> (or --snapshot PATH); with none there, the snapshot is rebuilt in
 memory with scripts/world-model.py. A unit whose owner is in dispute needs
 --from (or an answer recorded in the snapshot) - the move can't be costed from a
-guess. A bare id (payment-intents-api) is tried as system, repo, then path.
+guess. Before the move the unit (the system in the service map, the repo's or path's
+modules in code.activity, and its snapshot unit) counts as the current owner's: the
+snapshot's owner, else --from. A bare id (payment-intents-api) is tried as system, repo,
+then path.
 
 Per team, before and after (each number is a count from the sources):
   waits-on        other teams whose services it consumes (architecture.service-map)
@@ -26,10 +29,20 @@ Per team, before and after (each number is a count from the sources):
 And for the moved system: holders (knowledge.ownership primary / secondary) in the
 receiving team after the move, and the department's platform-shaped services
 held by non-platform teams (misplaced).
+
+A snapshot read from a file must pass scripts/check-snapshot.py; one that fails stops the
+run (exit 1, naming the file and the first error). A key with no data (`none`, missing, or
+not readable as JSON) is never read as 0: every fact counted from it reads "no data for
+<key>" (net-sprints: planning.capacity; waits-on, dependencies, serves, high-friction-*,
+misplaced, cross-team-waits: architecture.service-map; co-change-out: code.activity;
+holders.*: knowledge.ownership). With no data for `org` there are no teams: every
+per-team fact (`<team>.<metric>.before|after|change`), `misplaced.*` and `cross-team-waits.*` reads "no data for
+org", the human output says so, and a move stops with "no data for org" (exit 1).
 Read-only. Standard library only.
 """
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -38,20 +51,39 @@ import script_kit as kit  # noqa: E402
 
 METRICS = ("waits-on", "dependencies", "serves", "high-friction-in", "high-friction-out", "co-change-out", "units",
            "engineers", "net-sprints", "headcount", "cost")
+# the key each metric is counted from: with that key's data missing the metric reads "no data for <key>"
+DEPENDS = {"waits-on": "architecture.service-map", "dependencies": "architecture.service-map",
+           "serves": "architecture.service-map", "high-friction-in": "architecture.service-map",
+           "high-friction-out": "architecture.service-map", "co-change-out": "code.activity",
+           "net-sprints": "planning.capacity", "misplaced": "architecture.service-map",
+           "cross-team-waits": "architecture.service-map", "holders": "knowledge.ownership"}
 
 
 class MoveError(Exception):
     pass
 
 
-def load_snapshot(cfg, path=None):
+def read_snapshot(path):
+    """A snapshot file, only if check-snapshot passes it: other skills must not read a bad one."""
     import json
+    shown = kit.ls.cc.shown(Path(path))
+    snap = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    errors = kit.load_script("check-snapshot").check(snap)
+    if errors:
+        more = f" (and {len(errors) - 1} more)" if len(errors) > 1 else ""
+        raise MoveError(f"{shown} fails check-snapshot: {errors[0]}{more}; re-run "
+                        "`python scripts/world-model.py --write` (record an answer instead of setting "
+                        "owner_team by hand), or pass --snapshot with a good one")
+    return snap, shown
+
+
+def load_snapshot(cfg, path=None):
     if path:
-        return json.loads(Path(path).read_text(encoding="utf-8-sig")), kit.ls.cc.shown(path)
+        return read_snapshot(path)
     out = kit.output_dir(cfg)
     files = sorted(out.glob("world-model-*.json")) if out.is_dir() else []
     if files:
-        return json.loads(files[-1].read_text(encoding="utf-8-sig")), kit.ls.cc.shown(files[-1])
+        return read_snapshot(files[-1])
     wm = kit.load_script("world-model")
     return wm.build(cfg), "rebuilt by scripts/world-model.py (no snapshot in output_dir)"
 
@@ -150,12 +182,13 @@ def misplaced(org, smap, owner_of_service):
 
 
 def analyse(cfg, unit=None, to=None, frm=None, people=(), snapshot=None, modules=()):
-    org = kit.load("org", cfg)
-    smap = kit.load("architecture.service-map", cfg)
-    capacity = kit.load("planning.capacity", cfg)
-    activity = kit.load("code.activity", cfg)
-    knowledge = kit.load("knowledge.ownership", cfg)
-    engineers = kit.load("career.engineers", cfg)
+    missing = []  # keys with no data: the metrics counted from them read "no data for <key>"
+    org = kit.load("org", cfg, missing)
+    smap = kit.load("architecture.service-map", cfg, missing)
+    capacity = kit.load("planning.capacity", cfg, missing)
+    activity = kit.load("code.activity", cfg, missing)
+    knowledge = kit.load("knowledge.ownership", cfg, missing)
+    engineers = kit.load("career.engineers", cfg, missing)
     snap, snap_from = load_snapshot(cfg, snapshot)
     squads = {s["id"]: s for s in org.get("squads") or []}
     roster = {e["id"]: e.get("squad") for e in engineers.get("engineers") or []}
@@ -168,12 +201,13 @@ def analyse(cfg, unit=None, to=None, frm=None, people=(), snapshot=None, modules
             owner_before[sid] = u["owner_team"]
     mod_before = {f"{m['repo']}/{m['path']}": m.get("owner_team") for m in activity.get("modules") or []}
 
-    result = {"snapshot": snap_from, "as_of": snap.get("as_of"), "unit": None}
-    before = team_state(org, smap, capacity, activity, snap, owner_before, mod_before, [])
-    result["before"] = before
-    result["misplaced_before"] = misplaced(org, smap, owner_before)
+    result = {"snapshot": snap_from, "as_of": snap.get("as_of"), "unit": None, "no_data": missing}
     if not unit:
+        result["before"] = team_state(org, smap, capacity, activity, snap, owner_before, mod_before, [])
+        result["misplaced_before"] = misplaced(org, smap, owner_before)
         return result
+    if "org" in missing:
+        raise MoveError("no data for org: there are no teams to move a unit between")
     if to not in squads:
         raise MoveError(f"--to {to!r} is not a team in org")
     u = find_unit(snap, unit)
@@ -187,16 +221,26 @@ def analyse(cfg, unit=None, to=None, frm=None, people=(), snapshot=None, modules
     if current == to:
         raise MoveError(f"{u['id']} is already owned by {to}")
 
-    owner_after = dict(owner_before)
+    # Before the move the unit is `current`'s (the snapshot's owner, else --from), whatever the
+    # service map or code.activity happen to name: a disputed unit is never costed from a guess.
     name = u["id"].split(":", 1)[1]
+    own_prefix = f"{name}/" if u["kind"] == "repo" else name if u["kind"] == "path" else None
+    if u["kind"] == "system" and name in owner_before:
+        owner_before[name] = current
+    if own_prefix:
+        for m in mod_before:
+            if m.startswith(own_prefix):
+                mod_before[m] = current
+    snap_before = {"units": [dict(x, owner_team=current) if x["id"] == u["id"] else x
+                             for x in snap.get("units") or []]}
+    result["before"] = team_state(org, smap, capacity, activity, snap_before, owner_before, mod_before, [])
+    result["misplaced_before"] = misplaced(org, smap, owner_before)
+
+    owner_after = dict(owner_before)
     if u["kind"] == "system" and name in owner_after:
         owner_after[name] = to
     mod_after = dict(mod_before)
-    prefixes = list(modules)
-    if u["kind"] == "repo":
-        prefixes.append(f"{name}/")
-    elif u["kind"] == "path":
-        prefixes.append(name)
+    prefixes = list(modules) + ([own_prefix] if own_prefix else [])
     moved_modules = sorted(m for m in mod_after if any(m.startswith(p) for p in prefixes))
     for m in moved_modules:
         mod_after[m] = to
@@ -228,6 +272,7 @@ def analyse(cfg, unit=None, to=None, frm=None, people=(), snapshot=None, modules
         "unit": u["id"], "from": current, "to": to, "people": list(people), "moved_modules": moved_modules,
         "after": after, "misplaced_after": misplaced(org, smap, owner_after), "holders": holders,
         "owner_disputed": not u.get("owner_team"),
+        "unit_kind": u["kind"],
     })
     return result
 
@@ -255,7 +300,29 @@ def facts(r):
         f["modules-moved"] = len(r["moved_modules"])
     else:
         f["cross-team-waits.before"] = sum(len(s["waits-on"]) for s in r["before"].values())
+    missing = r.get("no_data") or []
+    if "knowledge.ownership" in missing and r.get("unit_kind") == "system":
+        f["holders.primary-in-new-team"] = f["holders.secondary-in-new-team"] = None
+    for k in f:
+        parts = k.split(".")
+        metric = parts[1] if len(parts) == 3 else parts[0]
+        if DEPENDS.get(metric) in missing:
+            f[k] = kit.no_data_text([DEPENDS[metric]])
+    if "org" in missing:  # no teams: nothing counted over the team list is a count
+        for k in f:
+            if k.startswith(("misplaced.", "cross-team-waits.")):
+                f[k] = kit.no_data_text(["org"])
     return f
+
+
+def no_data_lines(r):
+    missing = r.get("no_data") or []
+    hit = [k for k in dict.fromkeys(DEPENDS.values()) if k in missing]
+    lines = [kit.no_data_text([k]) + ": " + ", ".join(m for m, d in DEPENDS.items() if d == k) + " not counted"
+             for k in hit]
+    if "org" in missing:
+        lines.insert(0, kit.no_data_text(["org"]) + ": the teams, misplaced and cross-team-waits are not counted")
+    return lines
 
 
 def human(r):
@@ -265,7 +332,7 @@ def human(r):
         out.append(kit.table([[t] + [s[m] if not isinstance(s[m], list) else ", ".join(s[m]) or "-" for m in METRICS]
                               for t, s in r["before"].items()], ["team", *METRICS]))
         out.append(f"\nplatform-shaped services held by non-platform teams: {', '.join(r['misplaced_before']) or 'none'}")
-        return "\n".join(out)
+        return "\n".join(out + no_data_lines(r))
     out.append(f"move {r['unit']}: {r['from']} -> {r['to']}"
                + (f", with {', '.join(r['people'])}" if r["people"] else ", no people move")
                + (f"; modules moved: {', '.join(r['moved_modules'])}" if r["moved_modules"] else "; no code modules move"))
@@ -284,7 +351,7 @@ def human(r):
         out.append(f"holders in {r['to']} after the move: primary {len(h['primary_in_new_team'])}, "
                    f"secondary {len(h['secondary_in_new_team'])}; primary left behind: "
                    f"{', '.join(h['primary_left_behind']) or 'none'}")
-    return "\n".join(out)
+    return "\n".join(out + no_data_lines(r))
 
 
 def main(argv=None):
@@ -312,7 +379,12 @@ def main(argv=None):
         print(f"org-move: {e}", file=sys.stderr)
         return 1
     if args.fact:
-        return kit.print_fact(facts(r), args.fact)
+        f = facts(r)
+        m = re.fullmatch(r"[^.]+\.([a-z-]+)\.(before|after|change)", args.fact)
+        if "org" in (r.get("no_data") or []) and args.fact not in f and m and m.group(1) in METRICS:
+            print(kit.no_data_text(["org"]))
+            return 0
+        return kit.print_fact(f, args.fact)
     if args.json:
         kit.print_json(r)
     else:

@@ -34,8 +34,8 @@ An owner is recorded only when Marc writes an answer into the snapshot (see `ans
 - [ ] Snapshot written with `python scripts/world-model.py --write` to `<output_dir>/world-model-<date>.json`, never anywhere in the repo outside `output_dir`, and `python scripts/check-snapshot.py <that file>` passes.
 - [ ] The snapshot holds person **ids** only; no display name from `people.names` appears in it.
 - [ ] Report opens with `templates/_header.md` (tier: private, because it reads private keys) and follows `templates/world-model.md`.
-- [ ] Conflicts table: every conflict the script lists, each with the question, what each source says (with its source ref and date), and who to ask.
-- [ ] Unowned units: every unit no source gives an owner, with the sources that mention it and the teams that consume it.
+- [ ] Conflicts table: every conflict the script lists (units, then workstreams from `workstream_conflicts`), each with the question, what each source says (with its source ref and date), and who to ask.
+- [ ] Unowned units: every unit (or `workstream:<id>`) no source gives an owner, with the sources that mention it and the teams that consume it.
 - [ ] Roster drift: people in the claims who are not on the roster, people on the roster no claim places, and team mismatches.
 - [ ] Repo claims the code host doesn't list (archived or deleted repos still claimed).
 - [ ] Answers so far: every unit with a recorded answer.
@@ -70,7 +70,8 @@ fails, stop and report the errors — other skills must not read a bad snapshot.
 ### 2 — Read the results
 Run `python scripts/world-model.py` (tables) or `--json`. Take every count and list
 from it, never from your own reading of the claims: conflicts, unowned units, roster
-drift, stale repo claims, answers. For each conflict, add one line of context on why
+drift, stale repo claims, answers. A count that reads "no data for <key>" goes in the
+report as that (a missing roster or code-host list is not drift or a gone repo). For each conflict, add one line of context on why
 it matters (e.g., in the mock data, the payments-api conflict sits on the checkout
 critical path); keep the script's "ask".
 

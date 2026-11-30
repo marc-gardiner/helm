@@ -40,21 +40,19 @@ Built and tested on mock data (see `CHANGELOG.md`). Still open:
 - [ ] **Plan open questions for Marc** — where real reports go, reuse vs port the Riva checks, team-level workload only (built that way), `project-charter` timing (a first version is built), Phase 1 scope
 - [ ] **Tier choice to confirm** — the freeze window is an argument to `release-readiness` because only `people.leave` (private) holds it. (Settled 2026-11-29: `career.engineers` stays private, so the full `flow-audit` and `operating-rhythm` reports are private; `flow-stats.py --no-private` gives the internal version for leads.)
 
+## Parked for Marc (bug loop round 2)
+
+Each is proven by a gated repro in `tests/bughunt/` (run with `HELM_BUGHUNT=1`); options and a pick are in the PR description.
+
+- [ ] HB-214 — `operating-rhythm`: "meetings booked" counts solo focus blocks and a declined event (56 vs 47 real meetings); the fix changes a figure `mock-data/README.md` states
+- [ ] HB-222 + HB-333 — a system nobody owns (bus factor 0): `knowledge-map` labels it "one departure away" with no transfer plan, and `risk-signals` leaves it out of every risk fact; how to rank it is a scoring-rule decision
+- [ ] HB-324 follow-up — `project-charter`: does a bare team ("Platform") count as a milestone owner? The fix reworded the house rule to say yes; the original said no
+
 ## Mock test data
 
 Open questions from the 2026-11 smoke test. `scripts/check-fixtures.py` passes; Kai's missing watch-list entry is its one remaining warning.
 
 - [ ] Judgement calls to settle: lead-score scale vs readiness labels, Kai missing from the watch list, the Datawatch saving ($60k vs $93.6k linear), the Savings Plan saving baseline, whether the observability passthrough is Datawatch, three (not two) platform capabilities in stream teams, debt-paydown candidates counted in demand, and per-squad sizes for roadmap candidates
-
-## Proven bugs not yet fixed (bug loop 2026-11-29, batch 2)
-
-Each has a gated failing repro in `tests/bughunt/` (run with `HELM_BUGHUNT=1`) and fix instructions in `tests/bughunt/REMEDIATION.md`. Fixing one = make its repro pass, drop the gate.
-
-- [ ] HB-013 + HB-014 — `okr-review` draft mode uses `planning.capacity` without declaring it, and the equivalence test misses the dropped input
-- [ ] HB-015 + HB-016 — `run-tests.py`: the skills-bad case uses the active config (false fail under `HELM_CONFIG` or a local config); `command-confirm.toml` passes even when it also has an error
-- [ ] HB-017 — `test_equivalence.py`'s widening allowance lists today's fixture files, so adding a valid post-mortem or initiative fails the suite
-- [ ] HB-018 + HB-019 — `check-fixtures.py`: attrition-rate tolerance too loose; `check_meetings` mishandles quarterly cadence, a 1:1 in hours, and a monthly 1:1
-- [ ] HB-020 — W1 misses SQL `DROP`/`INSERT`/`TRUNCATE`, `curl -d/-F/-T`, `gh api -f`, `gh issue comment`, `gh secret set`
 
 ## Extensions to existing skills
 

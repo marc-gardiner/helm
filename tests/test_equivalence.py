@@ -9,12 +9,14 @@ For every skill, compare two sets of files:
   after  — the source keys in the skill's "Data it reads" section now,
            resolved through a config (default helm.config.example.toml).
 
-The two sets must be identical, apart from the deliberate changes listed in
-ALLOWED_WIDENING below (each one must actually occur, so the list can't rot),
-and files read through PLAN_KEYS: keys defined in docs/SOURCES.md now that did
-not exist at PLAN_BASE (57efcc6, before plans/riva-todo-features.md). A skill
-that starts reading one of those new keys is a deliberate widening by that plan.
-Dropping an input is still a failure.
+The two sets must be identical, apart from the files of allowed keys. A skill may
+read all of a key that is listed for it in ALLOWED_WIDENING below (each entry must
+actually widen the skill, so the list can't rot), or of a plan key: a key defined
+in docs/SOURCES.md now that did not exist at PLAN_BASE (57efcc6, before
+plans/riva-todo-features.md), which no old skill text can have meant. Because the
+allowances are keys, not files, a new fixture file under an allowed key is not a
+widening. Dropping an input is still a failure, and so is an old single-file read
+that now pulls in a whole multi-file key not allowed for that skill.
 
 Usage:
     python tests/test_equivalence.py [--base REF] [--plan-base REF] [--config PATH] [--verbose]
@@ -43,57 +45,56 @@ BEFORE_EXTRA = {
     "operating-rhythm": ["mock-data/retros/*.md"],  # "`.../oncall-rota.json` + retros"
 }
 
-# Deliberate widenings: the old skill read one mock file by its mock name; the
-# new one names the whole source and describes the record, so it works on real data.
+# Deliberate widenings, by source key: the skill may now read the whole key. The old
+# skill read one mock file by its mock name (or didn't read the key at all); the new
+# one names the whole source and describes the record, so it works on real data.
+# Listed as keys, not files, so a new fixture file under an allowed key (a fourth
+# post-mortem) is covered and a new file under any other key still fails. Each entry
+# must actually widen the skill (new files, or a whole multi-file key where the old
+# text named one file), so the list can't rot. Keys added by the plan are allowed
+# the same way without being listed (see plan_keys).
 ALLOWED_WIDENING = {
-    "security-posture": {
-        "mock-data/incidents/INC-241.md",
-        "mock-data/incidents/INC-252.md",
-    },  # was INC-247.md only; now `incidents.postmortems`
+    # Was INC-247.md only; now all of `incidents.postmortems`. `initiatives` is a glob
+    # key that holds one file today, so only the key-level check can see it widen.
+    "security-posture": {"incidents.postmortems", "initiatives"},
     # E3 (plans/riva-todo-features.md): flow-audit reads each assignee's team from
     # `career.engineers` to flag work done outside the ticket's team (team-level only).
-    "flow-audit": {"mock-data/career/engineers.json"},
+    "flow-audit": {"career.engineers"},
     # plans/riva-todo-features.md E16: "who books which meetings" splits calendar
     # organizers into engineering (squad leads in `org`, engineers in
     # `career.engineers`) vs outside engineering.
-    "operating-rhythm": {
-        "mock-data/org.json",
-        "mock-data/career/engineers.json",
-    },
+    "operating-rhythm": {"org", "career.engineers", "initiatives"},
     # plans/riva-todo-features.md E13: manager mode's 30-day insights read the support
     # backlog (an old key exec-brief never read before) for themes and quick wins.
-    "exec-brief": {"mock-data/support/tickets.json"},
+    "exec-brief": {"support.tickets"},
     # plans/riva-todo-features.md E4: the hours mode needs the roster (person moves)
     # and the on-call rota (on-call hours inside the window).
-    "capacity-plan": {
-        "mock-data/career/engineers.json",
-        "mock-data/incidents/oncall-rota.json",
-    },
+    "capacity-plan": {"career.engineers", "incidents.oncall-rota"},
     # E8: the requisition business case cites the capacity-in-hours figures, whose
     # script reads the on-call rota and the team roster in org.
-    "hiring-kit": {
-        "mock-data/incidents/oncall-rota.json",
-        "mock-data/org.json",
-    },
+    "hiring-kit": {"incidents.oncall-rota", "org"},
     # E7: bus-factor.py takes who is a squad lead (counts 0.5) from org.
-    "knowledge-map": {"mock-data/org.json"},
+    "knowledge-map": {"org"},
     # E21: the paydown check compares a package lead's level with the owning team's
     # engineers, and leaves the squad leads in org out of that comparison.
-    "tech-debt": {"mock-data/career/engineers.json", "mock-data/org.json"},
+    "tech-debt": {"career.engineers", "org"},
 }
 
-# The same deliberate change seen at the key level. A file-set comparison can't
-# see a widening when the mock glob happens to hold one file (initiatives/ has
-# only unified-checkout.json), so this also fails when an old single-file read
-# now maps to a multi-file (glob) key that the old text didn't already cover.
-ALLOWED_KEY_WIDENING = {
-    "security-posture": {"incidents.postmortems", "initiatives"},
-    "operating-rhythm": {"initiatives"},
-}
+
+def key_files(keys, config):
+    """Every file the given source keys resolve to through the config."""
+    files = set()
+    for k in keys:
+        src = config["sources"].get(k)
+        if isinstance(src, dict):
+            files |= set(cc.resolve_files(src))
+    return files
 
 
 def key_widenings(paths, config):
-    """Glob keys that an old single-file path now pulls in whole."""
+    """Glob keys that an old single-file path now pulls in whole. A file-set comparison
+    can't see this when the glob happens to hold one file (initiatives/ has only
+    unified-checkout.json)."""
     single, globbed = [], set()
     for p in paths:
         p = p.replace("<lead-id>", "*")
@@ -111,6 +112,7 @@ def key_widenings(paths, config):
     return out
 
 TOKEN = re.compile(r"`([^`]+)`")
+SHORT_PATH = re.compile(r"[\w.-]+(?:/[\w.-]+)+\.(?:json|md)")
 
 
 def git_show(ref, path):
@@ -127,10 +129,16 @@ def base_skills(ref):
 
 def before_paths(text):
     """mock-data paths named in a skill's old text, including the short forms
-    used after a full path on the same line (`flow.json`, `career/engineers.json`)."""
+    used after a full path on the same line (`flow.json`, `career/engineers.json`)
+    and folder-qualified names on any line (`planning/capacity.json`) that exist
+    under mock-data/."""
     paths = []
     for line in text.splitlines():
         if "mock-data/" not in line:
+            # A folder-qualified fixture name (`planning/capacity.json`) is enough to find
+            # the file even with no full path on the line; bare names still need one.
+            paths += [f"mock-data/{tok}" for tok in TOKEN.findall(line)
+                      if SHORT_PATH.fullmatch(tok) and (REPO / "mock-data" / tok).is_file()]
             continue
         prev_dir = None
         for tok in TOKEN.findall(line):
@@ -236,37 +244,34 @@ def main(argv=None):
             continue
         new = (REPO / path).read_text(encoding="utf-8")
         after = after_files(new, config, keys)
-        allowed = {(REPO / p).resolve() for p in ALLOWED_WIDENING.get(skill, set())}
+        allowed_keys = ALLOWED_WIDENING.get(skill, set())
         refs, _ = cc.skill_refs(new)
         after_keys = {k for r in refs for k in cc.expand_ref(r, keys)}
         used_plan_keys = sorted(after_keys & new_keys)
-        plan_files = set()
-        for k in used_plan_keys:
-            src = config["sources"].get(k)
-            if isinstance(src, dict):
-                plan_files |= set(cc.resolve_files(src))
+        # One rule for both allowances: the skill may read all of an allowed key.
+        allowed = key_files((allowed_keys | set(used_plan_keys)) & after_keys, config)
         dropped = before - after
-        widened = after - before - allowed - plan_files
-        unused = allowed - (after - before)
+        widened = after - before - allowed
         old_paths = before_paths(old) + BEFORE_EXTRA.get(skill, [])
         kw = key_widenings(old_paths, config) & after_keys - new_keys
-        allowed_kw = ALLOWED_KEY_WIDENING.get(skill, set())
-        key_widened = kw - allowed_kw
-        key_unused = allowed_kw - kw
-        ok = not (dropped or widened or unused or key_widened or key_unused)
-        note = "ok" + (" (allowed widening)" if (allowed or allowed_kw) and ok else "")
+        key_widened = kw - allowed_keys
+        # A listed key must widen the skill: new files, or a whole key the old text named one file of.
+        unused = {k for k in allowed_keys
+                  if k not in after_keys or not (key_files({k}, config) - before or k in kw)}
+        ok = not (dropped or widened or unused or key_widened)
+        note = "ok" + (" (allowed widening)" if allowed_keys and ok else "")
         if used_plan_keys and ok:
             note += f" (+ plan keys: {', '.join(used_plan_keys)})"
         print(f"{skill:<22} {len(before):>6} {len(after):>6}  {note if ok else 'FAIL'}")
         if not ok:
             failures += 1
-            for label, s in (("dropped", dropped), ("widened", widened), ("allowance not used", unused)):
+            for label, s in (("dropped", dropped), ("widened", widened)):
                 for p in rel(s):
                     print(f"    {label}: {p}")
             for k in sorted(key_widened):
                 print(f"    widened to whole key (old text named one file): {k}")
-            for k in sorted(key_unused):
-                print(f"    key allowance not used: {k}")
+            for k in sorted(unused):
+                print(f"    allowance not used: {k}")
         elif args.verbose:
             for p in rel(after):
                 print(f"    {p}")

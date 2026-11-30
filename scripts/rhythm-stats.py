@@ -27,7 +27,11 @@ Rules (the same every run, so figures can be re-checked):
     original slot, then the earliest). Every move has another attendee, so every
     move is marked "needs their OK". No other meeting moves.
   - *Organizer group*: engineering = the calendar owner, a squad lead in `org`, or
-    an engineer in `career.engineers`; anyone else is outside engineering.
+    an engineer in `career.engineers`; anyone else is outside engineering. With
+    no data for `org` or `career.engineers` (none, docs, mcp) the two can't be
+    told apart: the engineering/outside facts are left out and only the
+    per-organizer counts are given. No data for `calendar.events` gives no
+    figures at all.
   - *Recording coverage*: per recurring series with 3+ attendees, recorded count
     of the occurrences; "not stated" when no occurrence carries `recorded`.
 
@@ -181,6 +185,20 @@ def hours(m):
     return int(h) if h == int(h) else round(h, 2)
 
 
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these, so the key counts as "no data", never as empty (HB-213;
+    the same test as escalation-stats and fact_tool.is_placeholder)."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
+
+
+def no_data(data):
+    return not isinstance(data, dict) or bool(data.get("none")) or is_placeholder(data)
+
+
 def owner_of(events):
     c = Counter(e.get("organizer_id") for e in events if e.get("my_response") == "organizer")
     return c.most_common(1)[0][0] if c else None
@@ -188,7 +206,7 @@ def owner_of(events):
 
 def compute(config=None):
     cal = ls.load("calendar.events", config)
-    if cal.get("none"):
+    if no_data(cal):  # a docs / mcp calendar is no data too, never an empty week (HB-213)
         return {"none": ["calendar.events"]}
     events = [parse(e) for e in cal.get("events") or []]
     win = cal.get("window") or {}
@@ -197,13 +215,13 @@ def compute(config=None):
     org = ls.load("org", config)
     eng = ls.load("career.engineers", config)
     owner = owner_of(events)
-    leads = {s.get("lead") for s in (org.get("squads") or [])} if not org.get("none") else set()
-    engineers = {p.get("id") for p in (eng.get("engineers") or [])} if not eng.get("none") else set()
+    leads = {s.get("lead") for s in (org.get("squads") or [])} if not no_data(org) else set()
+    engineers = {p.get("id") for p in (eng.get("engineers") or [])} if not no_data(eng) else set()
 
     weeks = sorted({monday(e["_day"]) for e in events})
     res = {"owner": owner, "rules": {"day": "09:00-17:00", "focus_min_stretch": FOCUS_MIN,
                                       "short_gap_under": SHORT_GAP}, "weeks": [], "moves": [], "facts": {},
-           "none": [k for k, d in (("org", org), ("career.engineers", eng)) if d.get("none")]}
+           "none": [k for k, d in (("org", org), ("career.engineers", eng)) if no_data(d)]}
     facts = res["facts"]
     tot = Counter()
     for w in weeks:
@@ -240,8 +258,15 @@ def compute(config=None):
     res["organizers"] = {g: dict(sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))) for g, c in groups.items()}
     res["organizer_roles"] = {pid: ("owner" if pid == owner else "lead" if pid in leads else
                                     "engineer" if pid in engineers else "outside") for pid in by_org}
-    facts["rhythm.organizers.engineering"] = sum(groups["engineering"].values())
-    facts["rhythm.organizers.outside"] = sum(groups["outside"].values())
+    res["organizer_counts"] = dict(sorted(by_org.items(), key=lambda kv: (-kv[1], str(kv[0]))))
+    if res["none"]:
+        # Without org (squad leads) or career.engineers, engineering can't be told apart from
+        # outside: a lead or engineer would be counted outside. The split is left out, never a
+        # guess (HB-213); the per-organizer counts stay.
+        res["organizers"] = None
+    else:
+        facts["rhythm.organizers.engineering"] = sum(groups["engineering"].values())
+        facts["rhythm.organizers.outside"] = sum(groups["outside"].values())
     for pid, n in by_org.items():
         facts[f"rhythm.organizer.{pid}"] = n
 
@@ -265,7 +290,7 @@ def show(res):
         print("no data for calendar.events")
         return
     for k in res.get("none") or []:
-        print(f"no data for {k} (organizer groups use what is left)")
+        print(f"no data for {k} (engineering can't be told apart from outside: the split is left out)")
     print(f"Calendar owner: {res['owner']}. Working day 09:00-17:00; focus = stretches of 60+ min with no meeting.\n")
     print(f"{'Week':<11} {'Events':>6} {'Mtgs':>5} {'1:1s':>5} {'1:1 days':>11} {'Short gaps':>11} "
           f"{'Focus blocks h':>14} {'Focus h':>14}")
@@ -282,8 +307,12 @@ def show(res):
     if not res["moves"]:
         print("  none")
     print("\nWho books the meetings:")
-    for g, c in res["organizers"].items():
-        print(f"  {g}: {sum(c.values())}  " + ", ".join(f"{k} {v}" for k, v in c.items()))
+    if res["organizers"] is None:
+        print(f"  engineering vs outside: can't tell apart (no data for {', '.join(res['none'])})")
+        print("  by organizer: " + ", ".join(f"{k} {v}" for k, v in res["organizer_counts"].items()))
+    else:
+        for g, c in res["organizers"].items():
+            print(f"  {g}: {sum(c.values())}  " + ", ".join(f"{k} {v}" for k, v in c.items()))
     print("\nRecording coverage (recurring series, 3+ attendees):")
     for r in res["recording"]:
         print(f"  {r['series_id']:<20} {r['title']:<32} {r['coverage']}")

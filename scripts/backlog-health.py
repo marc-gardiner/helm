@@ -5,7 +5,8 @@
 
 Reads `work.tickets` (and `decisions`, for tickets a decision or notice links).
 Today is the config's `today`. "Open" = status_category is not done; "backlog" =
-status_category to-do. Idle days = today - updated.
+status_category to-do. Idle days = today - updated. `--team all` is every team (the
+default); a team id that no ticket has stops the run (exit 1, naming it).
 
 Hygiene rules (open tickets):
   stale                 idle >= 90 days
@@ -24,14 +25,23 @@ Bug-bankruptcy rules (every backlog ticket lands in exactly one bucket):
                from a decision), or idle 30-89 days
   keep         idle < 30 days
 
-Proposals: close = auto-close; merge = each duplicate pair (keep the one with
-acceptance criteria, else the older); split = backlog tickets of 13+ points.
+Proposals: close = auto-close; merge = duplicates grouped into clusters (pairs that
+share a ticket join one cluster): each cluster keeps one ticket (one with acceptance
+criteria, else the oldest) and every other ticket in it is merged into that one, once;
+split = backlog tickets of 13+ points. The duplicate rule counts tickets (each once);
+`backlog.duplicate-pairs` counts the alike pairs.
 
 Score for Product (backlog tickets, minus auto-close and merged-away duplicates):
   score = (priority value + risk boost) / size
   priority value Highest 8, High 5, Medium 3, Low 1, Lowest 1; risk boost +3 for a
   protected label; size = story_points (3 when missing, shown as guessed).
   Ties break on priority value, then the older ticket first.
+
+No data (a key `none`, missing, or not readable as JSON): with `work.tickets` missing
+every `backlog.*` fact reads "no data for work.tickets", exit 0. With `decisions`
+missing the buckets are computed as if no ticket were linked, and the output says
+"no data for decisions" (`--json`: `no_data`), since the auto-close list was not
+checked for decision links.
 
 Proposes only; changes nothing. Standard library only.
 """
@@ -92,6 +102,33 @@ def home_teams(tickets):
     return out
 
 
+def clusters(pairs):
+    """Alike pairs joined into groups: two pairs that share a ticket are one group. Each group is
+    a list of tickets in first-seen order; groups in the order their first ticket was seen."""
+    parent, order = {}, []
+
+    def find(k):
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+
+    by_key = {}
+    for a, b, _ in pairs:
+        for t in (a, b):
+            if t["key"] not in parent:
+                parent[t["key"]] = t["key"]
+                order.append(t["key"])
+                by_key[t["key"]] = t
+        ra, rb = find(a["key"]), find(b["key"])
+        if ra != rb:
+            parent[rb] = ra
+    groups = {}
+    for k in order:
+        groups.setdefault(find(k), []).append(by_key[k])
+    return list(groups.values())
+
+
 def decision_links(decisions):
     if ft.no_data(decisions):
         return set()
@@ -100,14 +137,20 @@ def decision_links(decisions):
 
 def compute(cfg, args):
     tickets_src = ft.load("work.tickets", cfg)
-    if ft.no_data(tickets_src):
-        msg = ft.no_data_text("work.tickets")
-        return {"no_data": ["work.tickets"], "facts": {"backlog.open": msg}}
+    decisions = ft.load("decisions", cfg)
+    no_data = [k for k, d in (("work.tickets", tickets_src), ("decisions", decisions)) if ft.no_data(d)]
+    if "work.tickets" in no_data:
+        tickets_src = {}  # computed on nothing only to list every fact id; each one then reads "no data"
     today = ft.today(cfg)
-    linked = decision_links(ft.load("decisions", cfg))
+    linked = decision_links(decisions)
     tickets = tickets_src.get("tickets", [])
+    if args.team == "all":  # the skill's word for the default: every team
+        args.team = None
     if args.team:
         tickets_all = tickets
+        if "work.tickets" not in no_data and not any(t["team"] == args.team for t in tickets):
+            raise ValueError(f"no team {args.team!r} in work.tickets (teams: "
+                             f"{', '.join(sorted({t['team'] for t in tickets})) or 'none'})")
         tickets = [t for t in tickets if t["team"] == args.team]
     else:
         tickets_all = tickets
@@ -142,7 +185,9 @@ def compute(cfg, args):
                 if r > SIMILARITY:
                     pairs.append((a, b, round(r, 2)))
     for a, b, _ in pairs:
-        hits["duplicate"] += [a["key"], b["key"]]
+        for k in (a["key"], b["key"]):
+            if k not in hits["duplicate"]:
+                hits["duplicate"].append(k)
 
     bucket = {}
     for t in backlog:
@@ -156,14 +201,15 @@ def compute(cfg, args):
     buckets = {name: [k for k, b in bucket.items() if b == name] for name, _ in BUCKETS}
 
     merges = []
-    for a, b, r in pairs:
-        keep, drop = (a, b)
-        if a.get("has_acceptance_criteria") is not b.get("has_acceptance_criteria"):
-            keep, drop = (a, b) if a.get("has_acceptance_criteria") else (b, a)
-        elif a["created"] > b["created"]:
-            keep, drop = b, a
-        merges.append({"merge": drop["key"], "into": keep["key"], "similarity": r,
-                       "component": sorted(set(a["components"]) & set(b["components"]))})
+    for group in clusters(pairs):
+        # Keeper: has acceptance criteria, then the oldest, then the first seen.
+        keep = min(group, key=lambda t: (not t.get("has_acceptance_criteria"), t["created"]))
+        for t in group:
+            if t is keep:
+                continue
+            merges.append({"merge": t["key"], "into": keep["key"],
+                           "similarity": round(similarity(t["summary"], keep["summary"]), 2),
+                           "component": sorted(set(t.get("components", [])) & set(keep.get("components", [])))})
     splits = [t["key"] for t in backlog if (t.get("story_points") or 0) >= SPLIT_POINTS]
     merged_away = {m["merge"] for m in merges}
 
@@ -209,8 +255,11 @@ def compute(cfg, args):
         "backlog.ranked": len(ranked),
         "backlog.top-ranked": ranked[0]["key"] if ranked else "none",
     }
+    if "work.tickets" in no_data:
+        msg = ft.no_data_text("work.tickets")
+        return {"no_data": no_data, "no_data_prefix": {"backlog.": msg}, "facts": {k: msg for k in facts}}
     return {
-        "as_of": str(today), "team": args.team or "all",
+        "as_of": str(today), "team": args.team or "all", "no_data": no_data,
         "rules": [{"rule": n, "definition": d, "count": len(hits[n]), "keys": hits[n]} for n, d in RULES],
         "bankruptcy": [{"bucket": n, "definition": d, "count": len(buckets[n]), "keys": buckets[n]}
                        for n, d in BUCKETS],
@@ -223,11 +272,15 @@ def compute(cfg, args):
 
 
 def render(res):
-    if res.get("no_data"):
+    if "work.tickets" in res["no_data"]:
         print(ft.no_data_text("work.tickets"))
         return
     print(f"Backlog health — team {res['team']} — as of {res['as_of']}")
     print()
+    if "decisions" in res["no_data"]:
+        print(f"{ft.no_data_text('decisions')}: decision links were not checked; the auto-close list may hold "
+              "tickets a decision still needs")
+        print()
     print(f"{'rule':<22} {'count':>5}  keys")
     for r in res["rules"]:
         print(f"{r['rule']:<22} {r['count']:>5}  {', '.join(r['keys'])}")

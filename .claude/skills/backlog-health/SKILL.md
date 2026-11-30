@@ -32,7 +32,7 @@ from another team", so the report can go to Product.
 - [ ] Header and summary from `templates/_header.md`; then the sections of `templates/backlog-health.md`.
 - [ ] Counts per rule table, every count from `scripts/backlog-health.py`, each in the Figures table with its `--fact` Check.
 - [ ] Rule table: rule, definition, count, sample keys — six hygiene rules and the three bankruptcy buckets.
-- [ ] Every duplicate pair found, with the merge direction (keep the one with acceptance criteria, else the older).
+- [ ] Every duplicate pair found, with the merge direction. Alike tickets form one cluster (pairs that share a ticket join up); each cluster keeps one ticket (the one with acceptance criteria, else the oldest) and every other ticket in it merges into that one, once.
 - [ ] Proposed actions by key: close (auto-close bucket), revalidate, merge, split — and nothing is closed.
 - [ ] Ranked backlog for Product: rank, key, team, priority, value, boost, size, score, ready — the inputs visible.
 - [ ] `python scripts/claims-check.py <report>` passes; no person id or name in the report (`python scripts/leak-check.py <report>` passes).
@@ -74,8 +74,10 @@ as guessed). Highest score first; ties go to the higher priority, then the older
 ### 0 — Scope
 Parse `$ARGUMENTS`: a team id, or `all` (default). Resolve the keys through the config
 (CLAUDE.md resolution rule). If `work.tickets` is none, write "no data for
-`work.tickets`" and stop. If `decisions` is none, say so: no ticket is protected by a
-decision link, and the auto-close list may hold tickets a decision still needs.
+`work.tickets`" and stop. If `decisions` has no data (none, or a source the script
+can't read, such as Markdown records; the script's output then says "no data for
+decisions"), say so: no ticket is protected by a decision link, and the auto-close list
+may hold tickets a decision still needs.
 
 ### 1 — Compute
 Run `python scripts/backlog-health.py --json` (add `--team <id>` for one team). Every
@@ -101,7 +103,10 @@ a critical fix), so Product reads the ranking as an input.
 ### 5 — Write the report
 Fill `templates/backlog-health.md` under the `templates/_header.md` block. Every
 number in the summary goes in the Figures table with its Check
-(`python scripts/backlog-health.py --fact <id>`). Save to
+(`python scripts/backlog-health.py --fact <id>`). A report for one team scopes both: Fact id
+`backlog.<team>.<fact>` (e.g. `backlog.ledger.stale`) and Check
+`python scripts/backlog-health.py --team <team> --fact backlog.<fact>`; only the all-teams report uses
+the bare `backlog.<fact>`, so two reports of one day never give one id two numbers. Save to
 `<output_dir>/backlog-health-<team>-<date>.md`, then run
 `python scripts/claims-check.py <report>` and `python scripts/leak-check.py <report>`
 and fix any failure before handing it over.

@@ -9,8 +9,9 @@ ways, so a report's Figures table can cite it in the `Check` column:
 
 Keys are read through scripts/load-source.py (its renames and drops apply). The
 config is --config, else HELM_CONFIG, else helm.config.local.toml, else the example.
-A key set to `none` (or missing) is not an error: the script reports "no data for
-<key>" for the facts that depend on it. Read-only. Standard library only.
+A key set to `none` (or missing), or one the script can't read as JSON (a `docs`
+source, a Markdown file, an `mcp` source), is not an error: the script reports "no
+data for <key>" for the facts that depend on it. Never zero. Read-only. Standard library only.
 """
 
 import argparse
@@ -29,9 +30,20 @@ _spec.loader.exec_module(ls)
 SourceError = ls.SourceError
 
 
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these; the skill reads them itself."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
+
+
 def no_data(data):
-    """True when a loaded key is `none` (or missing from the config)."""
-    return isinstance(data, dict) and data.get("none") is True
+    """True when a loaded key is `none` (or missing from the config), or is a loader
+    placeholder the script can't read (see is_placeholder). Either way the script reports
+    "no data for <key>" rather than treating the key as an empty list."""
+    return isinstance(data, dict) and (data.get("none") is True or is_placeholder(data))
 
 
 def no_data_text(key):
@@ -44,10 +56,15 @@ def load(key, cfg):
 
 
 def today(cfg):
-    """The config's `today`, or the real date."""
+    """The config's `today` as a plain date, or the real date. A TOML date-time (`today = 2026-09-01T09:00:00`,
+    which check-config accepts) means its day, as in script_kit.today; a string is read by its first ten characters."""
     t = cfg.get("today")
+    if isinstance(t, dt.datetime):
+        return t.date()
+    if isinstance(t, dt.date):
+        return t
     if t:
-        return t if isinstance(t, dt.date) else dt.date.fromisoformat(str(t))
+        return dt.date.fromisoformat(str(t)[:10])
     return dt.date.today()
 
 
@@ -72,7 +89,9 @@ def run(description, compute, render, argv=None, add_args=None):
     """Parse the common flags, run `compute(cfg, args)` -> {"facts": {...}, ...}, print.
 
     `render(result)` prints the human table. Exit 0 on success, 1 when a source
-    can't be read or --fact names an unknown fact.
+    can't be read or --fact names an unknown fact. A result may carry
+    `no_data_prefix` ({"okr.": "no data for okrs"}): an unlisted id with that prefix
+    prints the text, exit 0.
     """
     ap = argparse.ArgumentParser(description=description)
     ap.add_argument("--config", help="config file (default: HELM_CONFIG, then local, then example)")
@@ -93,6 +112,12 @@ def run(description, compute, render, argv=None, add_args=None):
         return 1
     facts = result["facts"]
     if args.fact:
+        # A key with no data: a per-item id (okr.<KR>.score) the facts dict can't list still
+        # answers "no data for <key>" when it has the prefix the script names.
+        prefix = next((p for p in result.get("no_data_prefix") or {} if args.fact.startswith(p)), None)
+        if args.fact not in facts and prefix is not None:
+            print(result["no_data_prefix"][prefix])
+            return 0
         if args.fact not in facts:
             print(f"{prog}: unknown fact '{args.fact}'. Known: {', '.join(facts)}", file=sys.stderr)
             return 1

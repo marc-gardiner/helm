@@ -18,12 +18,25 @@ Reads (through the config, with load-source.py's renames and drops):
 The snapshot follows plans/riva-todo-features.md Formats C and passes
 scripts/check-snapshot.py: a unit's owner_team is set only when every claim agrees
 (or an answer is recorded); otherwise it is null and the unit is in `conflicts`.
-Extra fields: `unowned` (units no source gives an owner), `roster_drift`,
-`stale_claims` (repo claims the code host doesn't list), and per conflict the
-`question` and `teams`. People appear as ids only.
+Extra fields: `workstream_conflicts` (workstreams whose claims name different teams, in
+the conflict shape with `workstream` for `unit`; not in `conflicts`, which holds units only,
+and not counted in world-model.conflicts), `unowned` (units, and `workstream:<id>`s, no
+source gives an owner), `roster_drift`,
+`stale_claims` (repo claims the code host doesn't list), `no_data` (keys that had no
+data), and per conflict the `question` and `teams`. People appear as ids only.
+
+A key with no data (`none`, missing, or a source the script can't read as JSON) is never a
+finding: with `repos.settings` missing, no repo is called gone (`in_code_host` is null and
+the stale-claims fact reads "no data for repos.settings"); with `career.engineers` or
+`org.ownership-claims` missing, roster drift is unknown (`roster_drift.no_data` names the
+key and the drift facts read "no data for <key>"). Every person claim is compared with the
+roster; `world-model.team-mismatch` counts people, not claims.
 
 Answers: when an earlier snapshot in <output_dir> (or --previous PATH) records
-`answer: {owner_team, source, date}` on a unit, the answer is carried forward.
+`answer: {owner_team, source, date}` on a unit, the answer is carried forward. An earlier
+snapshot that can't be read, or a --previous that is not a file, stops the run (exit 1, naming the file)
+so no answer is lost.
+`org` with no data stops it too, and --write refuses a snapshot that fails check-snapshot.
 
 Read-only on every source. --write writes one file, into output_dir only.
 Standard library only.
@@ -65,13 +78,19 @@ def latest_previous(out_dir):
 
 
 def read_answers(path):
-    """{unit id: answer} from an earlier snapshot ({} if none or unreadable)."""
+    """{unit id: answer} from an earlier snapshot ({} if there is none).
+
+    A snapshot that exists but can't be read (a stray comma in a hand edit) is an error, not
+    "no answers": carrying on would drop the recorded answers and --write would overwrite it."""
     if not path or not Path(path).is_file():
         return {}
     try:
         snap = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return {}
+        if not isinstance(snap, dict):
+            raise ValueError("not a snapshot object")
+    except (OSError, ValueError) as e:  # UnicodeDecodeError and JSONDecodeError are ValueErrors
+        raise kit.ls.SourceError(f"can't read the earlier snapshot {kit.ls.cc.shown(Path(path))}: {e}; "
+                                 "fix it or pass --previous") from e
     out = {}
     for u in snap.get("units") or []:
         a = u.get("answer") if isinstance(u, dict) else None
@@ -80,17 +99,35 @@ def read_answers(path):
     return out
 
 
+def dispute(kind, label, claims, lead_of):
+    """The question, teams, claims and who to ask for a unit or workstream whose claims
+    ({source, owner_team, as_of}) name more than one team."""
+    claimed = sorted({c["owner_team"] for c in claims})
+    newest = max(claims, key=lambda c: c["as_of"] or "")
+    leads = [f"{lead_of[t]} ({t} lead)" if lead_of.get(t) else f"the {t} lead" for t in claimed]
+    return {
+        "question": f"Who owns {kind} {label}: {' or '.join(claimed)}?",
+        "teams": claimed,
+        "claims": [f"{c['source']} ({c['as_of']}): {c['owner_team']}" for c in claims],
+        "ask": f"{' and '.join(leads)}; newest claim {newest['source']} ({newest['as_of']}) "
+               f"says {newest['owner_team']}; the director decides if they don't agree",
+    }
+
+
 def build(cfg, previous=None):
     """The snapshot dict (Formats C plus the extra fields)."""
     asof = kit.today(cfg).isoformat()
-    claims_data = kit.load("org.ownership-claims", cfg)
-    org = kit.load("org", cfg)
-    engineers = kit.load("career.engineers", cfg)
-    settings = kit.load("repos.settings", cfg)
-    knowledge = kit.load("knowledge.ownership", cfg)
-    service_map = kit.load("architecture.service-map", cfg)
-    names = kit.load("people.names", cfg)
+    missing = []  # keys with no data: what depends on them reads "no data for <key>"
+    claims_data = kit.load("org.ownership-claims", cfg, missing)
+    org = kit.load("org", cfg, missing)
+    engineers = kit.load("career.engineers", cfg, missing)
+    settings = kit.load("repos.settings", cfg, missing)
+    knowledge = kit.load("knowledge.ownership", cfg, missing)
+    service_map = kit.load("architecture.service-map", cfg, missing)
+    names = kit.load("people.names", cfg, missing)
 
+    if not org:
+        raise kit.ls.SourceError("no data for org: the snapshot needs the teams")
     squads = org.get("squads") or []
     team_ids = {s["id"] for s in squads}
     lead_of = {s["id"]: s.get("lead", "") for s in squads}
@@ -163,17 +200,7 @@ def build(cfg, previous=None):
         elif len(claimed) == 1:
             u["owner_team"] = claimed[0]
         elif len(claimed) > 1:
-            newest = max(u["claims"], key=lambda c: c["as_of"] or "")
-            leads = [f"{lead_of[t]} ({t} lead)" if lead_of.get(t) else f"the {t} lead" for t in claimed]
-            label = uid.split(":", 1)[1]
-            conflicts.append({
-                "unit": uid,
-                "question": f"Who owns {u['kind']} {label}: {' or '.join(claimed)}?",
-                "teams": claimed,
-                "claims": [f"{c['source']} ({c['as_of']}): {c['owner_team']}" for c in u["claims"]],
-                "ask": f"{' and '.join(leads)}; newest claim {newest['source']} ({newest['as_of']}) "
-                       f"says {newest['owner_team']}; the director decides if they don't agree",
-            })
+            conflicts.append({"unit": uid, **dispute(u["kind"], uid.split(":", 1)[1], u["claims"], lead_of)})
         else:
             name = uid.split(":", 1)[1]
             near = [t for t in consumers.get(name, []) if t in team_ids]
@@ -199,29 +226,38 @@ def build(cfg, previous=None):
     people = [p for p in roster.values() if p["team"] in team_ids]
 
     person_claims = [c for c in raw if c["kind"] == "person"]
-    claimed_people = {}
+    claimed_people = {}  # every claim per person, not only the first
     for c in person_claims:
-        claimed_people.setdefault(c["unit"], c)
+        claimed_people.setdefault(c["unit"], []).append(c)
     named = set((names.get("people") or {}).keys())
+    # Drift compares the claims with the roster: with either side missing it is unknown, not "everyone".
+    drift_missing = [k for k in ("org.ownership-claims", "career.engineers") if k in missing]
+    compare = {} if drift_missing else claimed_people
     drift = {
-        "in_claims_not_on_roster": [{"id": pid, "claimed_team": c["owner"], "source": c["ref"]}
-                                    for pid, c in claimed_people.items() if pid not in roster],
-        "on_roster_not_in_claims": [{"id": pid, "roster_team": p["team"]}
+        "in_claims_not_on_roster": [{"id": pid, "claimed_team": ", ".join(dict.fromkeys(c["owner"] for c in cs)),
+                                     "source": ", ".join(c["ref"] for c in cs)}
+                                    for pid, cs in compare.items() if pid not in roster],
+        "on_roster_not_in_claims": [] if drift_missing else
+                                   [{"id": pid, "roster_team": p["team"]}
                                     for pid, p in roster.items() if pid not in claimed_people],
         "team_mismatch": [{"id": pid, "roster_team": roster[pid]["team"], "claimed_team": c["owner"], "source": c["ref"]}
-                          for pid, c in claimed_people.items() if pid in roster and c["owner"] != roster[pid]["team"]],
+                          for pid, cs in compare.items() if pid in roster
+                          for c in cs if c["owner"] != roster[pid]["team"]],
         "no_display_name": sorted(pid for pid in set(roster) | set(claimed_people) if names and pid not in named),
+        "no_data": drift_missing,
     }
 
     repo_ids = list(dict.fromkeys(list(settings_repos) + [u["repo"] for u in units.values() if u["kind"] == "repo"]))
     repos = []
     stale = []
+    host_known = "repos.settings" not in missing  # "not in the list" means "gone" only when there is a list
     for rid in repo_ids:
         r = settings_repos.get(rid, {})
         unit = units.get(f"repo:{rid}", {})
         repos.append({"id": rid, "product": r.get("product", ""), "owner_team": unit.get("owner_team"),
-                      "archived": bool(r.get("archived", False)), "in_code_host": rid in settings_repos})
-        if rid not in settings_repos:
+                      "archived": bool(r.get("archived", False)),
+                      "in_code_host": (rid in settings_repos) if host_known else None})
+        if host_known and rid not in settings_repos:
             stale.append({"repo": rid, "claims": [c["source"] for c in unit.get("claims", [])],
                           "ask": "confirm the repo is archived or gone, then drop the claim from its source"})
 
@@ -229,11 +265,20 @@ def build(cfg, previous=None):
     for c in raw:
         if c["kind"] == "workstream":
             ws_claims.setdefault(c["unit"], []).append(c)
-    workstreams = []
+    workstreams, ws_conflicts = [], []
     for wid, cs in ws_claims.items():
         owners = sorted({c["owner"] for c in cs if c["owner"]})
         workstreams.append({"id": wid, "name": humanize(wid), "owner_team": owners[0] if len(owners) == 1 else None,
                             "sme_ids": [], "claims": [f"{c['ref']}: {c['owner']}" for c in cs]})
+        # a workstream is not a unit (check-snapshot keeps `conflicts` to units), so its
+        # disagreements and gaps go in their own lists, in the same shape
+        if len(owners) > 1:
+            ws_conflicts.append({"workstream": wid, **dispute(
+                "workstream", wid, [{"source": c["ref"], "owner_team": c["owner"], "as_of": c["as_of"]}
+                                    for c in cs if c["owner"]], lead_of)})
+        elif not owners:
+            unowned.append({"unit": f"workstream:{wid}", "mentions": [c["ref"] for c in cs], "candidates": [],
+                            "ask": "the director assigns an owner; no source names one"})
 
     return {
         "as_of": asof,
@@ -244,38 +289,50 @@ def build(cfg, previous=None):
         "workstreams": workstreams,
         "units": [units[u] for u in order],
         "conflicts": conflicts,
+        "workstream_conflicts": ws_conflicts,
         "unowned": unowned,
         "roster_drift": drift,
         "stale_claims": stale,
+        "no_data": missing,
     }
 
 
 def facts(snap):
     d = snap["roster_drift"]
     answered = [u for u in snap["units"] if u.get("answer")]
-    return {
+    out = {
         "world-model.units": len(snap["units"]),
         "world-model.conflicts": len(snap["conflicts"]),
         "world-model.conflict-units": [c["unit"] for c in snap["conflicts"]],
+        "world-model.workstream-conflicts": len(snap.get("workstream_conflicts") or []),
+        "world-model.workstream-conflict-ids": [c["workstream"] for c in snap.get("workstream_conflicts") or []],
         "world-model.unowned": len(snap["unowned"]),
         "world-model.unowned-units": [u["unit"] for u in snap["unowned"]],
         "world-model.roster-drift": len(d["in_claims_not_on_roster"]) + len(d["on_roster_not_in_claims"])
-                                    + len(d["team_mismatch"]),
+                                    + len({x["id"] for x in d["team_mismatch"]}),
         "world-model.claims-not-on-roster": [x["id"] for x in d["in_claims_not_on_roster"]],
         "world-model.roster-not-in-claims": [x["id"] for x in d["on_roster_not_in_claims"]],
-        "world-model.team-mismatch": len(d["team_mismatch"]),
+        "world-model.team-mismatch": len({x["id"] for x in d["team_mismatch"]}),  # people, not claims
         "world-model.stale-repo-claims": [s["repo"] for s in snap["stale_claims"]],
         "world-model.answers": len(answered),
         "world-model.owned-units": sum(1 for u in snap["units"] if u["owner_team"]),
     }
+    if d.get("no_data"):
+        for k in ("roster-drift", "claims-not-on-roster", "roster-not-in-claims", "team-mismatch"):
+            out[f"world-model.{k}"] = kit.no_data_text(d["no_data"])
+    if "repos.settings" in snap.get("no_data", []):
+        out["world-model.stale-repo-claims"] = kit.no_data_text(["repos.settings"])
+    return out
 
 
 def human(snap):
+    ws = snap.get("workstream_conflicts") or []
     out = [f"world-model snapshot as of {snap['as_of']}: {len(snap['units'])} units, "
-           f"{len(snap['conflicts'])} conflict(s), {len(snap['unowned'])} unowned", ""]
+           f"{len(snap['conflicts'])} conflict(s)" + (f" and {len(ws)} workstream conflict(s)" if ws else "")
+           + f", {len(snap['unowned'])} unowned", ""]
     out.append("Conflicts")
     out.append(kit.table([[i + 1, c["question"], " | ".join(c["claims"]), c["ask"]]
-                          for i, c in enumerate(snap["conflicts"])], ["#", "question", "claims", "ask"]))
+                          for i, c in enumerate(snap["conflicts"] + ws)], ["#", "question", "claims", "ask"]))
     out += ["", "Unowned units"]
     out.append(kit.table([[u["unit"], u["mentions"], u["ask"]] for u in snap["unowned"]], ["unit", "mentioned by", "ask"]))
     d = snap["roster_drift"]
@@ -284,9 +341,14 @@ def human(snap):
     rows += [["on roster, not in claims", x["id"], x["roster_team"], ""] for x in d["on_roster_not_in_claims"]]
     rows += [["team differs", x["id"], f"{x['roster_team']} vs {x['claimed_team']}", x["source"]] for x in d["team_mismatch"]]
     rows += [["no display name", pid, "", ""] for pid in d["no_display_name"]]
+    if d.get("no_data"):
+        out.append(kit.no_data_text(d["no_data"]))
     out.append(kit.table(rows, ["drift", "person id", "team", "source"]))
     out += ["", "Repo claims the code host doesn't list"]
-    out.append(kit.table([[s["repo"], s["claims"], s["ask"]] for s in snap["stale_claims"]], ["repo", "claims", "ask"]))
+    if "repos.settings" in snap.get("no_data", []):
+        out.append(kit.no_data_text(["repos.settings"]))
+    else:
+        out.append(kit.table([[s["repo"], s["claims"], s["ask"]] for s in snap["stale_claims"]], ["repo", "claims", "ask"]))
     answered = [u for u in snap["units"] if u.get("answer")]
     out += ["", "Answers so far"]
     out.append(kit.table([[u["id"], u["answer"]["owner_team"], u["answer"]["source"], u["answer"]["date"]]
@@ -306,6 +368,8 @@ def main(argv=None):
     try:
         cfg = kit.config(args.config)
         out_dir = kit.output_dir(cfg)
+        if args.previous and not Path(args.previous).is_file():  # a named file that's missing is a typo, not "no answers"
+            raise kit.ls.SourceError(f"no such file for --previous: {args.previous}")
         previous = args.previous or latest_previous(out_dir)
         snap = build(cfg, previous)
     except kit.ls.SourceError as e:
@@ -314,6 +378,12 @@ def main(argv=None):
     if args.fact:
         return kit.print_fact(facts(snap), args.fact)
     if args.write:
+        errors = kit.load_script("check-snapshot").check(snap)
+        if errors:  # never leave a snapshot other skills would read as the latest and that fails the check
+            print("world-model: the snapshot fails check-snapshot, so nothing was written:", file=sys.stderr)
+            for e in errors:
+                print(f"  {e}", file=sys.stderr)
+            return 1
         out_dir.mkdir(parents=True, exist_ok=True)
         target = out_dir / f"world-model-{snap['as_of']}.json"
         target.write_text(json.dumps(snap, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

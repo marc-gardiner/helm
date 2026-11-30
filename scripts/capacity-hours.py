@@ -20,6 +20,7 @@ The window, assumptions, packages, dedicated work and scenarios come from the
 `freeze_window` of `people.leave`. Scenarios: every scenario in that block, plus
 "custom" when --move is given. A move is `person:<id>=<team>` or `duty:<id>=<team>`,
 where a duty is a package id, a dedicated id, `oncall:<week_of>` or `escalations:<team>`.
+A move or --scenario that names nothing the data holds stops the run (exit 1, naming it).
 
 Workload is team-level only: nothing here prints a number next to a person.
 Fact ids: capacity.window.*, capacity.hours.<scenario>.<team>.<measure>,
@@ -80,6 +81,9 @@ def gather(cfg, start=None, end=None):
     if not (s and e):
         raise SystemExit("capacity-hours: no window: pass --start and --end")
     hv = dict(hv)
+    # Every duty a move may name, from the booked plan (even when this window counts it as 0).
+    duty_ids = ({p.get("id") for p in hv.get("packages") or []} | {i.get("id") for i in hv.get("dedicated") or []}
+                | {f"oncall:{w.get('week_of')}" for w in (rota or {}).get("rota") or []})
     if win and (td.d(s), td.d(e)) != (td.d(win.get("start", s)), td.d(win.get("end", e))):
         # Packages and dedicated work are booked for the hours_view window only.
         notes.append(f"window {s} to {e} is not the booked window ({win.get('start')} to {win.get('end')}): "
@@ -95,7 +99,7 @@ def gather(cfg, start=None, end=None):
         "cap": cap or {}, "hv": hv, "leave": (leave or {}).get("leave", []), "rota": (rota or {}).get("rota", []),
         "escalations": (esc or {}).get("escalations", []), "engineers": engineers, "teams": teams,
         "start": td.d(s), "end": td.d(e), "label": win.get("label") if not start else None,
-        "today": td.today(cfg), "notes": notes,
+        "today": td.today(cfg), "notes": notes, "duty_ids": duty_ids,
         "hpd": hv.get("hours_per_day", DEFAULTS["hours_per_day"]),
         "oncall": hv.get("oncall_hours_per_weekday", DEFAULTS["oncall_hours_per_weekday"]),
         "esc_each": hv.get("escalation_hours_each", DEFAULTS["escalation_hours_each"]),
@@ -128,6 +132,11 @@ def compute(g, scenario, history):
     for pid in person_to:
         if pid not in g["engineers"]:
             raise SystemExit(f"capacity-hours: scenario {scenario['id']}: {pid} is not an engineer on the roster")
+    known = g["duty_ids"] | {f"escalations:{t}" for t in set(g["teams"]) | set(history)}
+    for duty in duty_to:
+        if duty not in known:
+            raise SystemExit(f"capacity-hours: scenario {scenario['id']}: no package, dedicated item, "
+                             f"rota week or team called {duty!r}")
     teams = sorted(set(g["teams"]) | set(person_to.values()) | set(duty_to.values()))
     days = td.weekdays(g["start"], g["end"])
     per_person = len(days) * g["hpd"]
@@ -179,6 +188,10 @@ def run(cfg, start=None, end=None, only=None, moves=None):
     if moves:
         scenarios.append({"id": "custom", "label": "Moves given on the command line", "moves": moves})
     if only:
+        have = [s["id"] for s in scenarios]
+        for want in only:
+            if want not in have:
+                raise SystemExit(f"capacity-hours: no scenario {want!r} (have: {', '.join(have)})")
         scenarios = [s for s in scenarios if s["id"] in only]
     history = escalation_history(g)
     facts = {"capacity.window.start": g["start"].isoformat(), "capacity.window.end": g["end"].isoformat()}

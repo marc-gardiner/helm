@@ -67,7 +67,7 @@ of this file.
 | `credentials/expiry.json` | 6 expiring API tokens, certificates and keys, with the owning squad |
 | `principles.json` | 6 engineering principles (P1–P6) and the 2 initiative tests (T1, T2) |
 
-`career/engineers.json` also carries a `performance` field on every record. It is a Drop field: the loader removes it, no skill reads it, and `check-fixtures.py` fails if any other fixture carries a `performance` field.
+`career/engineers.json` also carries a `performance` field on every record. It is a Drop field: the loader removes it, no skill reads it, and `check-fixtures.py` fails if any other fixture carries a `performance` field (a JSON key at any depth, or a line in a Markdown fixture's header block).
 
 ### Operations, delivery and code files (added for `plans/riva-todo-features.md`)
 
@@ -84,7 +84,7 @@ of this file.
 | `ci/usage.json` | August CI minutes and cost by repo, workflow and runner, the rates, and the 34 runs the totals come from |
 | `decisions/decisions.json` | 3 decision records and 2 notices of intent, with principles upheld or broken and linked tickets |
 | `org/ownership-claims.json` | 66 ownership claims from CODEOWNERS, repo pages, the data-flow diagram and the team-topology config (repos, paths, systems, workstreams, people) |
-| `release/checklists.json` | 5 team checklists (seven stages each) and 4 releases with the steps done, evidence and skip reasons |
+| `release/checklists.json` | 5 team checklists (seven stages each) and 5 releases with the steps done, evidence and skip reasons |
 | `security/findings.json` | 5 findings from the repo maps, with owner team and ticket where known |
 | `code/activity.json` | 11 code modules: 90-day churn, defect fixes, owner, co-change |
 | `tools/ai-adoption.json` | 4 AI tools: seats, SDLC stages, 30-day active users where an export exists |
@@ -142,7 +142,7 @@ Items planted on purpose so a skill's "done when" check has something definite t
 | `plan.onboarding` | 8 goals | Done: `G30-1` (`T-026`), `G30-2` (`T-027`), `G60-1` (`T-028`). Open: `G60-2` (1 of the 4 weekly updates done), `G90-1`, `G90-2`, `G90-3`. No evidence: `G60-3` (no linked items and no calendar series for it). The day-60 deadline is 2026-09-04; day 90 falls on a Sunday, so its deadline is 2026-10-02 |
 | `calendar.events` | Week 1 (2026-08-31 to 09-04) is fragmented | Week 1: 34 events, 8 one-to-ones spread over 4 days at different times, 4.5 focus hours. Week 2: 22 events, 6.5 focus hours |
 | `calendar.events` | Recording and organizers | The leads standup is recorded 0 of 10 times; Platform sprint planning, the Product / Eng sync, the architecture forum and the sprint review are recorded; incident review and the retro are not. Organizers: Engineering (`marc` 37, leads 6, `jomo-adeyemi` 1), Product (`pm-lee` 6), the VP (`vp-morgan` 6) |
-| `people.names` | 30 person ids, including `marc`, `vp-morgan` (Morgan Hayes), `pm-lee` (Jordan Lee); customers Kestrel Freight, Marlow Dental Group, Opal Street Bakery | The leak check catches each name. One `incidents.escalations` record must carry the customer "Kestrel Freight" |
+| `people.names` | 31 person ids, including `marc`, `vp-morgan` (Morgan Hayes), `pm-lee` (Jordan Lee); customers Kestrel Freight, Marlow Dental Group, Opal Street Bakery | The leak check catches each name. One `incidents.escalations` record must carry the customer "Kestrel Freight" |
 | `principles` | `P2` (no batching beyond a week), `P4` (buy commodity), `P6` (platform owner for shared capabilities) | Platform's release batching breaks `P2`; ADR-018 is a `P4` decision; `payment-intents-api` inside Ledger breaks `P6` |
 | `career.engineers` | A `performance` field on all 23 records | The loader drops it: `load-source.py career.engineers` prints no `performance` field. No other fixture carries one |
 Expected results a test should find in the fixtures. "Today" is 2026-09-01; open escalations are measured to 2026-09-01T00:00:00Z. The numbers were computed by script from the files, not by hand; `scripts/check-fixtures.py` checks the fields, cross-references and stated figures they rest on.

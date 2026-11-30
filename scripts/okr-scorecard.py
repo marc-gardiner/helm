@@ -18,6 +18,9 @@ Reads `okrs`. Per key result (KR):
             moves), or of its "id" line when "current" is on another record's line
 Owner status and confidence are reported as given, never changed.
 
+When `okrs` has no data (none, missing, or not readable as JSON), every fact id,
+including the per-KR ones (okr.<KR>.score), reads "no data for okrs", exit 0.
+
 Read-only. Standard library only.
 """
 
@@ -69,9 +72,10 @@ def score(kr):
 
 def compute(cfg, args):
     data = ft.load(KEY, cfg)
-    if ft.no_data(data):
-        return {"no_data": [KEY], "facts": {"okr.krs": ft.no_data_text(KEY)}}
-    lines = id_lines(cfg)
+    missing = ft.no_data(data)
+    if missing:
+        data = {}  # computed on nothing only to list every fact id; each one then reads "no data"
+    lines = {} if missing else id_lines(cfg)
     krs = []
     for o in data.get("objectives", []):
         for kr in o.get("key_results", []):
@@ -95,6 +99,9 @@ def compute(cfg, args):
         if k["gap"] is not None:
             facts[f"okr.{k['id']}.gap"] = k["gap"]
         facts[f"okr.{k['id']}.source"] = k["source"]
+    if missing:
+        msg = ft.no_data_text(KEY)
+        return {"no_data": [KEY], "no_data_prefix": {"okr.": msg}, "facts": {k: msg for k in facts}}
     return {"quarter": data.get("quarter"), "quarter_end": data.get("quarter_end"), "as_of": data.get("as_of"),
             "no_data": [], "krs": krs, "facts": facts}
 

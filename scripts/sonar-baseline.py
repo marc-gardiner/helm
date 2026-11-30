@@ -11,7 +11,9 @@ coverage condition can't fail), whether new code meets it, blocker + critical
 issues, scanner version. Per team: projects, how many measure mutation score, the
 mean of those scores, and a status (all / partial "k of n" / not measured).
 The numbers are the source's own, so they match the Sonar CLI's output for the
-same projects. Read-only. Standard library only.
+same projects. With `quality.sonar` set to none, missing, or not readable as JSON (a `docs`
+source), every `sonar.*` / `mutation.*` fact reads "no data for quality.sonar" (exit 0),
+never 0. Read-only. Standard library only.
 """
 
 import argparse
@@ -113,13 +115,25 @@ def main(argv=None):
     kit.setup_streams()
     try:
         cfg = kit.config(args.config)
-        if kit.is_none("quality.sonar", cfg):
-            print("no data for quality.sonar", file=sys.stderr)
-            return 1
-        b = baseline(cfg)
+        missing = []
+        kit.load("quality.sonar", cfg, missing)
+        b = None if missing else baseline(cfg)
     except kit.ls.SourceError as e:
         print(f"sonar-baseline: {e}", file=sys.stderr)
         return 1
+    if b is None:  # no data is not an error and never 0
+        text = kit.no_data_text(["quality.sonar"])
+        if args.fact:
+            if args.fact != "list" and not args.fact.startswith(("sonar.", "mutation.")):
+                print(f"no fact {args.fact!r}; with no data every sonar.* and mutation.* fact reads {text!r}",
+                      file=sys.stderr)
+                return 1
+            print(text)
+        elif args.json:
+            kit.print_json({"as_of": None, "no_data": ["quality.sonar"]})
+        else:
+            print(text)
+        return 0
     if args.fact:
         return kit.print_fact(facts(b), args.fact)
     if args.json:

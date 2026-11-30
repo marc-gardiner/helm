@@ -44,7 +44,6 @@ def run_py(args, cwd, env):
 
 
 class TestHB013(unittest.TestCase):
-    @bughunt
     def test_old_okr_review_capacity_read_is_in_the_before_set(self):  # HB-013: before_paths misses a short path on a line with no "mock-data/", so a dropped input passes
         te = load_te()
         path = ".claude/skills/okr-review/SKILL.md"
@@ -59,7 +58,6 @@ class TestHB013(unittest.TestCase):
 
 
 class TestHB014(unittest.TestCase):
-    @bughunt
     def test_every_key_a_skill_uses_is_declared_in_data_it_reads(self):  # HB-014: okr-review draft mode uses planning.capacity but doesn't declare it
         cc = load("cc_bughunt", REPO / "scripts" / "check-config.py")
         keys = cc.load_source_keys()
@@ -77,10 +75,25 @@ class TestHB014(unittest.TestCase):
 
 
 class TestHB015(unittest.TestCase):
-    @bughunt
     def test_suite_result_does_not_depend_on_the_active_config(self):  # HB-015: the skills-bad case checks against HELM_CONFIG / helm.config.local.toml
-        env = {**ENV, "HELM_CONFIG": "tests/configs/missing-key.toml"}
-        code, out = run_py(["tests/run-tests.py"], REPO, env)
+        # Drive the real run-tests.py main() with HELM_CONFIG set, running its real
+        # check-config cases but stubbing the other steps: running the whole suite here
+        # would re-run this test inside itself, without end, now that it is ungated.
+        rt = load("rt_hb015", REPO / "tests" / "run-tests.py")
+        real_run = rt.run
+        rt.run = lambda args: real_run(args) if args[0] == "scripts/check-config.py" else (0, "stubbed")
+        saved = os.environ.get("HELM_CONFIG")
+        os.environ["HELM_CONFIG"] = "tests/configs/missing-key.toml"
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                code = rt.main()
+        finally:
+            if saved is None:
+                os.environ.pop("HELM_CONFIG", None)
+            else:
+                os.environ["HELM_CONFIG"] = saved
+        out = buf.getvalue()
         self.assertIn("PASS  tests/skills-bad/", out,
                       "with HELM_CONFIG set (as the skill-run tests tell a session to do), the "
                       "skills-bad case picks up that config's own error")
@@ -140,7 +153,6 @@ class TestHB016(unittest.TestCase):
         (root / "scripts" / "check-fixtures.py").write_text("print('0 failed')\n", encoding="utf-8")
         (root / "tests" / "test_equivalence.py").write_text("print('22/22 skills match')\n", encoding="utf-8")
 
-    @bughunt
     def test_command_confirm_case_fails_when_the_config_has_an_error(self):  # HB-016: command-confirm only checks "fails with --strict", not "warns only"
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
@@ -186,7 +198,6 @@ class TestHB017(unittest.TestCase):
                 code = te.main(["--config", str(root / "config.toml")])
             return code, buf.getvalue()
 
-    @bughunt
     def test_adding_a_fixture_file_is_not_a_skill_widening(self):  # HB-017: ALLOWED_WIDENING lists today's fixture files, so a new fixture fails the suite
         code, out = self.run_equivalence({})
         self.assertEqual(code, 0, "harness problem — the unchanged copy should match:\n" + out)

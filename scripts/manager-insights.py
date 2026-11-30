@@ -96,21 +96,25 @@ def compute(cfg, args):
         why = nd(next(k for k in ("work.tickets", "org", "incidents.escalations") if ft.no_data(data[k])))
         facts["mgr.last-sprint"] = facts["mgr.escalation-share"] = facts["mgr.escalation-share-by-team"] = why
     else:
-        done_sprints = [s for s in org["sprints"] if ft.as_date(s["end"]) < today]
-        s = max(done_sprints, key=lambda x: x["end"])
-        s0, s1 = ft.as_date(s["start"]), ft.as_date(s["end"])
-        linked = {k for e in esc["escalations"] for k in e.get("linked", [])}
-        done, escp = Counter(), Counter()
-        for t in tix["tickets"]:
-            if t["status_category"] == "done" and t.get("resolved") and s0 <= ft.as_date(t["resolved"]) <= s1:
-                pts = t.get("story_points") or 0
-                done[t["team"]] += pts
-                if t["key"] in linked:
-                    escp[t["team"]] += pts
-        share = {team: ft.pct(escp[team], done[team]) for team in done}
-        facts["mgr.last-sprint"] = s["id"]
-        facts["mgr.escalation-share"] = ft.pct(sum(escp.values()), sum(done.values()))
-        facts["mgr.escalation-share-by-team"] = per_team(Counter({k: f"{v}%" for k, v in share.items()}))
+        done_sprints = [s for s in org.get("sprints") or [] if ft.as_date(s["end"]) < today]
+        if not done_sprints:
+            why = f"no finished sprint before {today}"
+            facts["mgr.last-sprint"] = facts["mgr.escalation-share"] = facts["mgr.escalation-share-by-team"] = why
+        else:
+            s = max(done_sprints, key=lambda x: x["end"])
+            s0, s1 = ft.as_date(s["start"]), ft.as_date(s["end"])
+            linked = {k for e in esc["escalations"] for k in e.get("linked", [])}
+            done, escp = Counter(), Counter()
+            for t in tix["tickets"]:
+                if t["status_category"] == "done" and t.get("resolved") and s0 <= ft.as_date(t["resolved"]) <= s1:
+                    pts = t.get("story_points") or 0
+                    done[t["team"]] += pts
+                    if t["key"] in linked:
+                        escp[t["team"]] += pts
+            share = {team: ft.pct(escp[team], done[team]) for team in done}
+            facts["mgr.last-sprint"] = s["id"]
+            facts["mgr.escalation-share"] = ft.pct(sum(escp.values()), sum(done.values()))
+            facts["mgr.escalation-share-by-team"] = per_team(Counter({k: f"{v}%" for k, v in share.items()}))
     if ft.no_data(tix):
         facts["mgr.stuck-tickets"] = nd("work.tickets")
     else:

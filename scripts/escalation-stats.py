@@ -15,20 +15,31 @@ scripts/load-source.py:
   work.tickets           to match each review action to its ticket
   alerts.rules           alert owner, route, fires and actions
   org.ownership-claims   who owns each alert's service (and, when one is in
-                         output_dir, the world-model snapshot `world-model*.json`)
+                         output_dir, the newest world-model snapshot `world-model-<date>.json`
+                         that check-snapshot.py passes; units match with or
+                         without world-model's `system:` / `repo:` prefix)
   incidents.oncall-rota  who is on call each week, and the pools
   people.leave           booked leave, against the rota
   people.names           to turn the rota's display names into person ids
+                         (a rota name it doesn't know is shown as "unmatched", never
+                         as the name; with it `none`, the leave-clash and short-pool
+                         figures are left out)
 
-A key that is `none` or missing is reported as "no data for <key>" and the
+A key that is `none` or missing, or one the script can't read as JSON (a `docs`
+source, a Markdown file, an `mcp` source), is reported as "no data for <key>" and the
 figures that need it are left out (their --fact exits 1). Person ids only,
 never display names. Never reads the private-only `customer` / `customer_impact`
-fields. Read-only. Standard library only.
+fields. A timestamp with no UTC offset is read as UTC; a `today` may be a
+quoted string or an unquoted TOML date. Read-only. Standard library only.
 
 Rules (the same ones mock-data/README.md "Planted for tests" states):
-  pickup breach   first_response - created > pickup_sla_hours[priority]
+  pickup breach   first_response - created > pickup_sla_hours[priority]; with no
+                  first_response, resolved (or today 00:00Z for an open one) - created
   update gap      longest gap between first response, updates and resolved (or
-                  today 00:00Z for an open one) > update_interval_hours[priority]
+                  today 00:00Z for an open one) > update_interval_hours[priority];
+                  an update after the end (posted once resolved) doesn't count
+  as-of           an escalation created after today 00:00Z is listed but not
+                  measured (no pickup, gap or breach; a note names it)
   no channel      priority in channel_required and no `channel`
   trigger miss    pickup later than the severity trigger's within_minutes
   action status   ticket done -> done; not done and not updated for 30+ days ->
@@ -52,6 +63,9 @@ REPO = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("load_source", REPO / "scripts" / "load-source.py")
 ls = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ls)
+_spec = importlib.util.spec_from_file_location("team_data", REPO / "scripts" / "team_data.py")
+td = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(td)  # the snapshot readers, shared with bus-factor and paydown-check
 
 STALE_DAYS = 30
 NOISY_FIRES = 50
@@ -64,7 +78,9 @@ KEYS = ("incidents.escalations", "policies.incident", "incidents.reviews", "work
 # -- helpers ---------------------------------------------------------------
 
 def utc(s):
-    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    """An ISO 8601 timestamp as an aware datetime; one with no offset is read as UTC (HB-206)."""
+    d = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
 
 
 def hours(a, b):
@@ -82,7 +98,21 @@ def median(xs):
 
 def today_of(cfg):
     t = cfg.get("today")
-    return dt.date.fromisoformat(t) if t else dt.date.today()
+    if isinstance(t, dt.datetime):  # a TOML datetime (unquoted) is a date too; keep the day
+        return t.date()
+    if isinstance(t, dt.date):  # an unquoted TOML date is already a date (HB-200)
+        return t
+    return dt.date.fromisoformat(str(t)) if t else dt.date.today()
+
+
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these, so the key counts as "no data", never as empty (HB-203;
+    the same test as fact_tool.is_placeholder)."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
 
 
 def load_all(cfg):
@@ -95,8 +125,8 @@ def load_all(cfg):
             out[key] = None
             notes.append(f"no data for {key} ({e})")
             continue
-        if not isinstance(data, dict) or data.get("none"):
-            out[key] = None
+        if not isinstance(data, dict) or data.get("none") or is_placeholder(data):
+            out[key] = None  # a docs / non-JSON / mcp source is no data too, never an empty list (HB-203)
             notes.append(f"no data for {key}")
         else:
             out[key] = data
@@ -115,24 +145,36 @@ def escalation_rows(escs, policy, now):
         created = utc(e["created"])
         end = utc(e["resolved"]) if e.get("resolved") else now
         first = utc(e["first_response"]) if e.get("first_response") else None
-        pickup = hours(created, first if first else now)
-        points = ([first] if first else [created]) + sorted(utc(u) for u in e.get("updates") or []) + [end]
+        # No first response logged: the resolution was the first human response (policies.incident:
+        # "pickup = first human response"), so a closed escalation's pickup stops there; an open one
+        # still counts to today (HB-205).
+        pickup = hours(created, first if first else end)
+        # Only updates while the escalation was open count: a note added after it was resolved (an
+        # RCA link) is not an open gap (policies.incident: "while the escalation is open"; HB-217).
+        updates = sorted(u for u in (utc(x) for x in e.get("updates") or []) if u <= end)
+        points = ([first] if first else [created]) + updates + [end]
         gap = max((hours(a, b) for a, b in zip(points, points[1:])), default=0.0)
+        # Created after the as-of moment (today 00:00Z): it did not exist yet as of the report's date,
+        # so its pickup and update gap are unknown, not negative. Listed, never measured (HB-216).
+        after = created > now
+        if after:
+            pickup = gap = None
         prio, sev = e.get("priority"), e.get("severity")
         trig = triggers.get(sev)
         row = {
             "key": e["key"], "team": e.get("team"), "type": e.get("type"), "priority": prio,
             "severity": sev, "product": e.get("product"), "status": e.get("status"),
             "open": not e.get("resolved"),
+            "created_after_as_of": after,
             "pickup_hours": r2(pickup), "pickup_sla_hours": pickup_sla.get(prio),
-            "pickup_breach": prio in pickup_sla and pickup > pickup_sla[prio],
+            "pickup_breach": not after and prio in pickup_sla and pickup > pickup_sla[prio],
             "longest_update_gap_hours": r2(gap), "update_interval_hours": update_int.get(prio),
-            "update_gap_breach": prio in update_int and gap > update_int[prio],
+            "update_gap_breach": not after and prio in update_int and gap > update_int[prio],
             "channel": e.get("channel"),
             "no_channel": prio in channel_req and not e.get("channel"),
             "resolve_hours": r2(hours(created, utc(e["resolved"]))) if e.get("resolved") else None,
             "trigger_within_minutes": trig.get("within_minutes") if trig else None,
-            "trigger_miss": bool(trig) and pickup * 60 > trig["within_minutes"],
+            "trigger_miss": not after and bool(trig) and pickup * 60 > trig["within_minutes"],
             "source": e.get("source", e["key"]),
             "_pickup": pickup,
             "_resolve": hours(created, utc(e["resolved"])) if e.get("resolved") else None,
@@ -203,20 +245,13 @@ def action_rows(reviews, tickets, today):
 
 # -- alerts and who owns them ---------------------------------------------
 
-def find_snapshot(cfg):
-    out = cfg.get("output_dir")
-    if not out:
+def find_snapshot(cfg, skipped=None):
+    """(path, snapshot) or (None, None): team_data's reader, so every script picks the same file
+    (the newest valid `world-model-<date>.json` in <output_dir> itself)."""
+    if not cfg.get("output_dir"):
         return None, None
-    folder = ls.cc.resolve_path(out)
-    found = sorted(folder.glob("world-model*.json")) if folder.is_dir() else []
-    for path in reversed(found):
-        try:
-            snap = json.loads(path.read_text(encoding="utf-8-sig"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            continue
-        if isinstance(snap, dict) and isinstance(snap.get("units"), list):
-            return path, snap
-    return None, None
+    found = td.find_snapshot(cfg, skipped)
+    return found if found else (None, None)
 
 
 def claimed_owner(claims, unit):
@@ -236,10 +271,14 @@ def claimed_owner(claims, unit):
 def snapshot_owner(snap, unit):
     if not snap:
         return None
-    for u in snap.get("units") or []:
-        if u.get("id") == unit or (u.get("kind") in ("system", "repo") and unit in (u.get("repo"), u.get("path"))):
-            return {"owner_team": u.get("owner_team"),
-                    "conflict": any(c.get("unit") == u.get("id") for c in snap.get("conflicts") or [])}
+    # world-model.py writes `system:x` / `repo:x`; an alert names the service `x` (HB-218).
+    u = td.snapshot_unit(snap, unit)
+    if u is None:
+        u = next((u for u in snap.get("units") or [] if isinstance(u, dict)
+                  and u.get("kind") in ("system", "repo") and unit and unit in (u.get("repo"), u.get("path"))), None)
+    if u is not None:
+        return {"owner_team": u.get("owner_team"),
+                "conflict": any(c.get("unit") == u.get("id") for c in snap.get("conflicts") or [])}
     return {"owner_team": None, "conflict": False, "missing": True}
 
 
@@ -281,15 +320,22 @@ def name_to_id(names):
     return back
 
 
+UNMATCHED = "unmatched (not in people.names)"
+
+
 def as_id(who, back):
+    """The person id for a rota name. A name people.names doesn't know becomes UNMATCHED, never the
+    name itself: the rota holds display names, and they must not reach the output (HB-207)."""
     if not who:
         return None
-    return back.get(str(who).casefold(), str(who))
+    return back.get(str(who).casefold(), UNMATCHED)
 
 
 def cover_rows(rota, leave, names):
     back = name_to_id(names)
-    leaves = [(l["person_id"], dt.date.fromisoformat(l["start"]), dt.date.fromisoformat(l["end"]), l)
+    # Leave is whole days: a datetime ("2026-09-09T00:00:00") is cut to its date (HB-226).
+    leaves = [(l["person_id"], dt.date.fromisoformat(str(l["start"])[:10]),
+               dt.date.fromisoformat(str(l["end"])[:10]), l)
               for l in (leave or {}).get("leave") or []]
     pools = (rota or {}).get("pools") or {}
     weeks, clashes = [], []
@@ -298,6 +344,8 @@ def cover_rows(rota, leave, names):
         end = start + dt.timedelta(days=6)
 
         def away(pid):
+            if pid == UNMATCHED:
+                return []
             return [l for p, s, e, l in leaves if p == pid and s <= end and e >= start]
 
         squad = w.get("squad")
@@ -361,6 +409,10 @@ def compute(cfg):
                 facts[f"{base}.median-resolve-hours"] = g["median_resolve_hours"]
                 facts[f"{base}.breaches"] = g["breaches"]
         for r in rows:
+            if r["created_after_as_of"]:
+                res["no_data"].append(f"{r['key']} was created after the as-of time ({now:%Y-%m-%dT%H:%MZ}): "
+                                      "listed, pickup and update gap not measured")
+                continue
             facts[f"escalations.{r['key']}.pickup-hours"] = r["pickup_hours"]
             facts[f"escalations.{r['key']}.longest-update-gap-hours"] = r["longest_update_gap_hours"]
         for b in res["severity_paths"]["policy"]:
@@ -381,7 +433,9 @@ def compute(cfg):
     alerts = data["alerts.rules"]
     if alerts is not None:
         claims = data["org.ownership-claims"]
-        snap_path, snap = find_snapshot(cfg)
+        skipped = []
+        snap_path, snap = find_snapshot(cfg, skipped)
+        res["no_data"].extend(skipped)
         res["snapshot"] = ls.cc.shown(snap_path) if snap_path else "no snapshot"
         rows = alert_rows(alerts.get("alerts") or [], (claims or {}).get("claims") if claims else None, snap)
         res["alerts"] = rows
@@ -408,12 +462,22 @@ def compute(cfg):
                          "freeze_window": data["people.leave"].get("freeze_window")}
         facts["oncall.weeks"] = len(weeks)
         facts["oncall.unassigned-weeks"] = ", ".join(w["week_of"] for w in weeks if w["unassigned"]) or "none"
-        facts["oncall.leave-clashes"] = len(clashes)
-        facts["oncall.leave-clash-weeks"] = ", ".join(
-            f"{c['week_of']} {c['squad']} {c['role']}" for c in clashes) or "none"
-        facts["oncall.short-pool-weeks"] = len(short)
+        unmatched = sum(1 for w in weeks for r in ("primary", "secondary") if w[r] == UNMATCHED)
         if data["people.names"] is None:
+            # Without names no rota name can be matched to a leave id, so a clash can't be seen and
+            # pool availability can't be counted: leave the figures out, not 0 (HB-208).
             res["oncall"]["note"] = "no data for people.names: rota names could not be matched to leave ids"
+            res["oncall"]["leave_checked"] = False
+            if not any(n.startswith("no data for people.names") for n in notes):
+                notes.append("no data for people.names")
+        else:
+            facts["oncall.leave-clashes"] = len(clashes)
+            facts["oncall.leave-clash-weeks"] = ", ".join(
+                f"{c['week_of']} {c['squad']} {c['role']}" for c in clashes) or "none"
+            facts["oncall.short-pool-weeks"] = len(short)
+            if unmatched:
+                res["oncall"]["note"] = (f"{unmatched} rota slot(s) name someone not in people.names: "
+                                         "shown as unmatched, and their leave can't be checked")
     return res
 
 
@@ -479,7 +543,8 @@ def human(res):
             ["week of", "squad", "primary", "secondary", "leave clash"],
             [[w["week_of"], w["squad"] or "UNASSIGNED", w["primary"] or "-", w["secondary"] or "-",
               ", ".join(f"{c['role']} {c['person_id']} ({c['leave']})" for c in oc["leave_clashes"]
-                        if c["week_of"] == w["week_of"]) or "none"] for w in oc["weeks"]])]
+                        if c["week_of"] == w["week_of"])
+              or ("none" if oc.get("leave_checked", True) else "can't check")] for w in oc["weeks"]])]
         out += ["", "Pools available per rota week (healthy >= 4)", table(
             ["week of", *[p["squad"] for p in oc["weeks"][0]["pools"]]] if oc["weeks"] else ["week of"],
             [[w["week_of"], *[f"{p['available']}/{p['size']}" for p in w["pools"]]] for w in oc["weeks"]])]

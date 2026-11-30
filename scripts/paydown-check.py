@@ -8,11 +8,13 @@ lead_id, reviewer_id?, cover_id?, source). For each package:
 
   lead / reviewer / cover   the person id, or "gap" (missing, or the same person as the lead)
   domain owner              the team that owns the package's domain: the world-model snapshot
-                            in <output_dir> when there is one, else `org.ownership-claims`.
+                            in <output_dir> when there is one (the newest valid
+                            `world-model-<date>.json`; see team_data.find_snapshot), else `org.ownership-claims`.
                             When the claims disagree or name no owner, the debt item's squad
                             is used and the report says so
   most senior               is the lead at the highest engineer level (`career.engineers`,
-                            E2-E5) on the owning team? Leads (TL levels) are not compared
+                            E2-E5) on the owning team? Leads (TL levels) are not compared.
+                            "unknown" (and a flag) when the lead is on no roster
   cover needed              yes when the lead is the most senior: escalations go to them,
                             so someone must take those while they lead the package
 
@@ -43,6 +45,7 @@ def run(cfg, squad=None):
     if not any(not p["lead"] for p in people.values()):
         notes.append("no data for career.engineers: seniority not checked")
     own = td.Ownership(cfg)
+    notes.extend(own.skipped)  # a snapshot passed over (unreadable, or check-snapshot rejects it)
     notes.append({"snapshot": f"domain owners from the snapshot {own.snapshot}",
                   "claims": "no snapshot: domain owners from org.ownership-claims",
                   "none": "no data for org.ownership-claims and no snapshot: owner = the debt item's squad"}[own.basis])
@@ -65,6 +68,8 @@ def run(cfg, squad=None):
             senior = "gap"
         elif not seniors:
             senior = "unknown"
+        elif lead not in people:
+            senior = "unknown"  # HB-224: their level isn't known, so "no" would be a guess
         else:
             senior = "yes" if lead in seniors else "no"
         need_cover = senior == "yes"
@@ -75,6 +80,8 @@ def run(cfg, squad=None):
             flags.append("no reviewer")
         if cover_cell == "gap" and need_cover:
             flags.append("most senior leads it and nobody covers their escalations")
+        if lead and seniors and lead not in people:
+            flags.append(f"lead {lead} is not on the roster (career.engineers or org): seniority unknown")
         if lead and people.get(lead, {}).get("team") not in (None, team):
             flags.append(f"lead is on {people[lead]['team']}, not the owning team")
         rows.append({"id": pkg.get("id"), "item": pkg.get("item"), "title": pkg.get("title") or item.get("title"),

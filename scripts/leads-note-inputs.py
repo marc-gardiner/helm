@@ -22,6 +22,10 @@ People never appear: an owner id that is a squad lead becomes "<Squad> lead";
 any other owner becomes "the owner". Names in free text are not rewritten, so the
 note must still pass the share check (which runs the leak check).
 
+A key that is `none` or not JSON (a `docs` source, an `mcp` source) is listed as
+"no data for <key>": leads.decisions-since needs `decisions`, and the leads.asks
+figures need all five ask keys, so they are left out (--fact exits 1), never 0.
+
 Fact ids: leads.decisions-since.<since>, leads.asks.<days>d,
 leads.asks.<team>.<days>d, and ops.items-in-window.<days>d-internal (the
 Coming-up count, from ops-dates.py).
@@ -52,6 +56,7 @@ od = _load("ops-dates")
 
 KEYS = ("org", "decisions", "release.checklists", "credentials.expiry", "quality.adr-log", "initiatives",
         "incidents.oncall-rota")
+ASK_KEYS = ("release.checklists", "credentials.expiry", "quality.adr-log", "initiatives", "incidents.oncall-rota")
 CRED_DAYS = 60
 
 
@@ -128,10 +133,14 @@ def compute(config=None, since=None, days=14):
 
     coming = od.compute(config, days, "internal")
     w = f"{days}d"
-    facts = {f"leads.decisions-since.{since.isoformat()}": len(decided), f"leads.asks.{w}": len(asks),
-             f"ops.items-in-window.{w}-internal": coming["facts"][f"ops.items-in-window.{w}-internal"]}
-    for t, n in Counter(a["team"] for a in asks).items():
-        facts[f"leads.asks.{t}.{w}"] = n
+    facts = {f"ops.items-in-window.{w}-internal": coming["facts"][f"ops.items-in-window.{w}-internal"]}
+    # A figure built from a key with no data is left out, not 0 (HB-203).
+    if "decisions" not in missing:
+        facts[f"leads.decisions-since.{since.isoformat()}"] = len(decided)
+    if not set(ASK_KEYS) & set(missing):
+        facts[f"leads.asks.{w}"] = len(asks)
+        for t, n in Counter(a["team"] for a in asks).items():
+            facts[f"leads.asks.{t}.{w}"] = n
     keys = list(dict.fromkeys(read + coming["sources_read"]))
     meta = ls.cc.load_source_meta()
     tier = ls.cc.strictest_tier([(meta.get(k) or {}).get("tier") for k in keys if (meta.get(k) or {}).get("tier")])
@@ -147,7 +156,9 @@ def show(res):
     for k in res["no_data"]:
         print(f"no data for {k}")
     print("\nDecisions made:")
-    for d in res["decisions"] or [{"id": "-", "title": "none", "date": "", "decision": "", "owner": "", "source": ""}]:
+    if "decisions" in res["no_data"]:
+        print("  can't check: no data for decisions")
+    for d in [] if "decisions" in res["no_data"] else res["decisions"] or [{"id": "-", "title": "none", "date": "", "decision": "", "owner": "", "source": ""}]:
         print(f"  {d['id']} {d['date']} {d['title']}: {d['decision']} ({d['owner']}; {d['source']})")
     print("\nWhat I need from you:")
     for a in res["asks"]:

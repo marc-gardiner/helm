@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from helm_test_support import REPO, run_script, write_config
+from helm_test_support import REPO, clean_config, run_script, write_config
 
 HAND_RUN = REPO / "tests" / "baseline" / "knowledge-map-all.md"
 SAMPLE = REPO / "tests" / "baseline" / "knowledge-map-teaching-pairs.md"
@@ -24,6 +24,8 @@ FIELDS_MAP = REPO / "tests" / "configs" / "fields-map.toml"
 
 
 def bus_factor(*args):
+    if "--config" not in args:  # HB-209: never the real output_dir, which may hold a snapshot
+        args = ("--config", clean_config(), *args)
     code, out, err = run_script("bus-factor", "--json", *args)
     assert code == 0, out + err
     return json.loads(out)
@@ -99,8 +101,12 @@ class TestOwnerCheck(unittest.TestCase):
         self.assertEqual(claims["payment-intents-api"], "agreed")
 
     def test_a_snapshot_in_output_dir_is_used(self):
-        snap = {"as_of": "2026-09-01", "sources": [], "teams": [], "people": [], "repos": [], "workstreams": [],
-                "units": [{"id": "experimentation-platform", "kind": "system", "owner_team": "growth",
+        # A snapshot check-snapshot.py passes, with the unit id written the way world-model.py writes it
+        # (`system:<id>`); team_data reads only a valid one (HB-218, HB-219).
+        snap = {"as_of": "2026-09-01", "sources": [], "people": [], "repos": [], "workstreams": [],
+                "teams": [{"id": "growth", "name": "Growth", "alias": "", "type": "stream-aligned", "lead_id": ""}],
+                "units": [{"id": "system:experimentation-platform", "kind": "system", "repo": "", "path": "",
+                           "workstream": "", "owner_team": "growth",
                            "claims": [{"source": "x", "owner_team": "growth"}]}], "conflicts": []}
         with tempfile.TemporaryDirectory() as t:
             Path(t, "world-model-2026-09-01.json").write_text(json.dumps(snap), encoding="utf-8")

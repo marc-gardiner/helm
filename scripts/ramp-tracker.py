@@ -20,7 +20,7 @@ Per goal:
              no evidence  no linked item exists and no calendar match
   on time    for done goals: the latest Done item's `do` date <= deadline
 Per measure: baselined (every linked item Done), open (some not Done), no evidence
-(no linked items); overdue when not baselined and baseline_by is before today.
+(no linked item found in commitments.todo); overdue when not baselined and baseline_by is before today.
 
 Read-only. Standard library only.
 """
@@ -107,7 +107,7 @@ def compute(cfg, args):
     measures = []
     for m in plan.get("measures", []):
         linked = [items[i] for i in m.get("linked_items", []) if i in items]
-        if not m.get("linked_items"):
+        if not linked:
             status = "no evidence"
         elif linked and all(i.get("section") == "Done" for i in linked) and len(linked) == len(m["linked_items"]):
             status = "baselined"

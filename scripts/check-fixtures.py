@@ -232,7 +232,7 @@ def check_tenure_and_attrition(c):
     months_elapsed = as_of.month - 1 if as_of.day == 1 else as_of.month  # whole months Jan..as_of
     annualised = pct(a["departures"] * 12 / months_elapsed, org["totals"]["engineering_headcount"])
     c.check(f, f"attrition_ytd.annualised_rate_pct ({a['departures']} leavers over {months_elapsed} months)",
-            a["annualised_rate_pct"], rnd(annualised), tol=1)
+            a["annualised_rate_pct"], rnd(annualised))
 
     # watch list ratings must match the roster
     by_id = {r["id"]: r for r in eng}
@@ -535,11 +535,32 @@ def check_hiring(c):
                 ask["requested"], int(m.group(1)) + int(m.group(2)))
 
 
+# Meetings per week for each cadence word (cadence is free text, docs/SOURCES.md).
+PER_WEEK = {"daily": 5, "weekly": 1, "fortnightly": 0.5, "biweekly": 0.5, "bi-weekly": 0.5,
+            "monthly": 1 / WEEKS_PER_MONTH, "quarterly": 1 / (3 * WEEKS_PER_MONTH)}
+CADENCE_WORD = re.compile(r"\b(" + "|".join(sorted(PER_WEEK, key=len, reverse=True)) + r")\b", re.I)
+
+
+def per_week_of(text, who):
+    """Meetings per week for a free-text cadence ("weekly, Mondays 30 min", "quarterly")."""
+    m = CADENCE_WORD.search(text)
+    if not m:
+        raise ValueError(f"{who}: cannot read a cadence from {text!r}")
+    return PER_WEEK[m.group(1).lower()]
+
+
+def minutes_of(text, who):
+    """A meeting length written in a cadence ("30 min", "1 hour", "1.5 h")."""
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(min|minutes?|hours?|hrs?|h)\b", text, re.I)
+    if not m:
+        raise ValueError(f"{who}: cannot read a meeting length from {text!r}")
+    return float(m.group(1)) * (1 if m.group(2).lower().startswith("m") else 60)
+
+
 def check_meetings(c):
     """Marc's recurring hours/week, rebuilt from meeting cadences and the
     lead profiles' 1:1 cadence, against the number quoted in observations."""
     mt = c.json("meetings.json")
-    per_week = {"daily": 5, "weekly": 1, "fortnightly": 0.5, "monthly": 1 / WEEKS_PER_MONTH}
     minutes = 0.0
     for m in mt["meetings"]:
         if not m["marc_attends"]:
@@ -547,11 +568,10 @@ def check_meetings(c):
         if m["id"] == "weekly-1-1s":
             for lid in lead_ids(c):
                 cad = c.frontmatter(f"leads/{lid}.md")["one_on_one_cadence"]
-                freq = per_week["fortnightly"] if cad.startswith("fortnightly") else per_week["weekly"]
-                minutes += freq * int(re.search(r"(\d+)\s*min", cad).group(1))
+                who = f"leads/{lid}.md one_on_one_cadence"
+                minutes += per_week_of(cad, who) * minutes_of(cad, who)
             continue
-        cadence = m["cadence"].split()[0]
-        minutes += per_week[cadence] * m["duration_min"]
+        minutes += per_week_of(m["cadence"], f"meetings.json {m['id']}") * m["duration_min"]
     hours = minutes / 60
     for obs in mt["observations"]:
         m = re.search(r"recurring scheduled load is ~(\d+(?:\.\d+)?) hours/week", obs)
@@ -841,6 +861,7 @@ def check_people_names(c):
     names = doc["people"]
     c.check(f, "has source", "source" in doc, True)
     c.check(f, "display names are unique", len(set(names.values())), len(names))
+    c.check(f, "31 person ids, as mock-data/README.md says (jo-reyes included)", len(names), 31)  # HB-124
     for r in c.json("career/engineers.json")["engineers"]:
         c.check(f"{f} vs career/engineers.json", f"{r['id']} name", names.get(r["id"]), r["name"])
     for lid in lead_ids(c):
@@ -977,7 +998,8 @@ def check_principles(c):
 def check_drop_fields(c):
     """`performance` is a Drop field of career.engineers: every engineer record
     carries it (so the loader test has something to drop) and no other fixture
-    does, at any depth."""
+    does: no JSON fixture at any depth, and no Markdown fixture in its header
+    block (HB-123)."""
     eng = c.json("career/engineers.json")["engineers"]
     c.check("career/engineers.json", "every engineer has performance", all("performance" in r for r in eng), True)
 
@@ -996,6 +1018,20 @@ def check_drop_fields(c):
         except (OSError, json.JSONDecodeError) as e:
             raise FixtureError(f"invalid JSON in {p}: {e}")
         c.check(rel, "has no `performance` field (a career.engineers Drop field)", has_key(node, "performance"), False)
+    # A Markdown fixture's fields are its header block between the first two `---` lines (HB-123).
+    for p in sorted(c.data.rglob("*.md")):
+        rel = p.relative_to(c.data).as_posix()
+        if rel == "README.md":
+            continue
+        try:
+            lines = p.read_text(encoding="utf-8-sig").splitlines()
+        except (OSError, UnicodeDecodeError) as e:
+            raise FixtureError(f"can't read {p}: {e}")
+        if not lines or lines[0].strip() != "---":
+            continue
+        end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
+        found = any(re.match(r"\s*performance\s*:", line, re.I) for line in lines[1:end])
+        c.check(rel, "has no `performance` field (a career.engineers Drop field)", found, False)
 
 
 F_DATA1_CHECKS = [
@@ -1435,6 +1471,8 @@ def check_release_checklists(c):
                 p.fields(f"{label} item", it, {"text", "evidence_required"})
         if "go_no_go_owner" in cl:
             p.need(cl["go_no_go_owner"] in people, f"{label}: go/no-go owner not on the roster")
+    c.check(f, "5 releases, as mock-data/README.md says (checkout-2026.09.22 included)",
+            len(data["releases"]), 5)  # HB-124
     for r in data["releases"]:
         v = r.get("version", "?")
         if not p.fields(v, r, {"version", "teams", "date", "checklist_team", "steps_done", "source"}):

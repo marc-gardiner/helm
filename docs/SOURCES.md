@@ -4,7 +4,7 @@ A **source key** is a name for one piece of department data, such as `knowledge.
 
 | Kind | Fields | Meaning |
 |---|---|---|
-| `file` | `path` | One file in the fixture layout |
+| `file` | `path` | One file in the fixture layout (a pattern that matches more than one file is an error) |
 | `glob` | `path` | Several files in the fixture layout |
 | `docs` | `path` (file, folder or glob), `notes` | Documents in another layout. The skill reads them and pulls out the fields listed below; `notes` says where to look |
 | `command` | `run`, `notes` | A read-only CLI whose output is the data |
@@ -17,12 +17,12 @@ Every kind is read-only. No config entry can make a skill change anything in a r
 
 ## Tiers, dropped fields and renames
 
-Every key section below has two lines under its `Mock:` line. `scripts/check-config.py` fails (E8) when either is missing or malformed.
+Every key section below has two lines under its `Mock:` line. `scripts/check-config.py` fails (E8) when either is missing or malformed, or when a key has two sections (the loader and share-check then refuse the key rather than pick a copy).
 
 - `Tier:` is exactly one of `private` (read for local reasoning only; never in a shared report), `internal` (may go to the leads or Marc's manager after the share check), or `shareable` (anyone in the org). A report's tier is the strictest tier of the keys it read (private > internal > shareable), printed in its header. `scripts/share-check.py` refuses a `--share` version whose tier, or any source's tier, is private.
-- `Drop fields:` is `none`, or a comma-separated list of backticked field names (`` `performance`, `salary` ``). `scripts/load-source.py` removes these fields, at any depth, before a skill sees the data. For a non-JSON source the loader lists them so the skill knows not to read them.
+- `Drop fields:` is `none`, or a comma-separated list of backticked field names (`` `performance`, `salary` ``). `scripts/load-source.py` removes these fields, at any depth, before a skill sees the data. For a non-JSON `file`, `glob`, `docs` or `mcp` source the loader lists them so the skill knows not to read them. A `command` source with dropped fields must print JSON or JSON Lines (one record per line); other output is refused, as is command output that isn't UTF-8. A key whose `Drop fields:` line is missing or can't be read is refused by the loader, not read as `none` (check-config reports it as E8).
 
-A config entry may also carry a `fields` map, `fields = { helm_name = "source_name" }` (strings only), when a real source uses other field names. The loader renames `source_name` to `helm_name` in every record, at any depth, so the file is read as it is. A `fields` map may not rename a field onto, or away from, one of the key's dropped fields (E1). A key with a `fields` map or a non-empty `Drop fields` is read through `python scripts/load-source.py <key>`, not opened directly.
+A config entry may also carry a `fields` map, `fields = { helm_name = "source_name" }` (strings only), when a real source uses other field names. The loader renames `source_name` to `helm_name` in every record, at any depth, so the file is read as it is. When a record also has its own field called `helm_name`, the renamed field wins and that original field is left out, whatever order the two are in. Two Helm names may map to one source field (`{ squad = "team", owning_team = "team" }`); each gets a copy. A `fields` map may not rename a field onto, or away from, one of the key's dropped fields (E1). A key with a `fields` map or a non-empty `Drop fields` is read through `python scripts/load-source.py <key>`, not opened directly.
 
 ## Groups
 
@@ -202,7 +202,7 @@ The leak check for a report about to be shared: finds people's and customers' na
 
 Fields skills rely on:
 - Input: the report path, as the last argument
-- Exit code: 0 when the report is clean, 1 on any hit
+- Exit code: 0 when the report is clean, 1 on any hit, any other non-zero when it can't check (e.g. `people.names` unreadable); share-check fails on any non-zero
 - Output: each hit with its line number
 
 ### `commitments.todo`
@@ -364,7 +364,7 @@ Fields skills rely on:
 - `escalations[].root_cause`, `product` (optional); `linked[]`: `work.tickets` keys and incident ids
 - `escalations[].channel` (optional): the incident chat channel; missing means none was opened
 - `escalations[].first_response`, `updates[]` (timestamps of status updates), `history[]` (`status`, `at`)
-- Derived by script: `pickup_hours` (first response minus created), `time_in_status` (hours per status; an open escalation counts up to `as_of`)
+- Derived by script: `pickup_hours` (first response minus created; with no first response, resolved — or `as_of` while open — minus created; none for an escalation created after `as_of`, which is listed but not measured), `longest_update_gap_hours` (only updates up to resolution, or `as_of` while open, count), `time_in_status` (hours per status; an open escalation counts up to `as_of`)
 - Private-only: `customer`, `customer_impact`
 - `as_of`
 
@@ -446,6 +446,7 @@ Fields skills rely on:
 - `depth_levels[]`: what primary, secondary and aware mean
 - `systems[].bus_factor`: raw count of people who can own it
 - `systems[].note`
+- `systems[].learner` (optional): a teaching pair the export already names; kept unless the learner is the teacher, another primary or high flight risk
 - `summary`: `critical_or_high_systems`, `bus_factor_1`, `effective_bus_factor_1`, `read`
 
 ### `leads.profiles`
@@ -475,6 +476,7 @@ The recurring meeting rhythm, with what each meeting costs and which decisions i
 Fields skills rely on:
 - `meetings[]`: `id`, `name`, `cadence`, `duration_min`, `attendees`, `purpose`
 - `meetings[].decisions_owned[]`: decisions that meeting is the place for
+- `meetings[].cadence`: free text naming how often it meets: daily, weekly, fortnightly (or biweekly), monthly or quarterly; a lead's `one_on_one_cadence` does the same and gives the length (`30 min`, `1 hour`)
 - `meetings[].marc_attends`: whether the director attends
 - `meetings[].note`: optional
 - `observations[]`: gaps already noticed, such as a decision no meeting owns

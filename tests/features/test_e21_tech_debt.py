@@ -14,12 +14,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from helm_test_support import REPO, run_script, write_config
+from helm_test_support import REPO, clean_config, run_script, write_config
 
 SAMPLE = REPO / "tests" / "baseline" / "tech-debt-paydown.md"
 
 
 def check(*args):
+    if "--config" not in args:  # HB-209: never the real output_dir, which may hold a snapshot
+        args = ("--config", clean_config(), *args)
     code, out, err = run_script("paydown-check", "--json", *args)
     assert code == 0, out + err
     return json.loads(out)
@@ -82,11 +84,15 @@ class TestDomainOwner(unittest.TestCase):
         self.assertEqual(p["PD-03"]["domain_status"], "agreed")
 
     def test_snapshot_wins_when_present(self):
-        snap = {"as_of": "2026-09-01", "units": [
-            {"id": "payments-api", "kind": "repo", "owner_team": "platform",
-             "claims": [{"source": "a", "owner_team": "platform"}]}], "conflicts": []}
+        # A snapshot check-snapshot.py passes, named and with unit ids the way world-model.py writes
+        # them (`world-model-<date>.json`, `repo:<id>`); team_data reads only that (HB-218, HB-219).
+        snap = {"as_of": "2026-09-01", "sources": [], "people": [], "repos": [], "workstreams": [],
+                "teams": [{"id": "platform", "name": "Platform", "alias": "", "type": "platform", "lead_id": ""}],
+                "units": [{"id": "repo:payments-api", "kind": "repo", "repo": "payments-api", "path": "",
+                           "workstream": "", "owner_team": "platform",
+                           "claims": [{"source": "a", "owner_team": "platform"}]}], "conflicts": []}
         with tempfile.TemporaryDirectory() as t:
-            Path(t, "world-model-snapshot.json").write_text(json.dumps(snap), encoding="utf-8")
+            Path(t, "world-model-2026-09-01.json").write_text(json.dumps(snap), encoding="utf-8")
             cfg = write_config(t, output_dir=Path(t).as_posix())
             out = check("--config", cfg)
         self.assertEqual(out["ownership_basis"], "snapshot")

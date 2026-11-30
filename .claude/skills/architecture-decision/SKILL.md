@@ -54,7 +54,7 @@ are **drafts** in the report, for Marc to apply.
 - [ ] An ADR from `templates/adr.md`: context, 2+ options with pros/cons/cost, a recommended decision, consequences, and a shift-left gate.
 - [ ] If the slug matches a `proposed` ADR in the log, build on its summary and `consequences`. If it is a `decisions` id, build on that record (question, options, decision, measure, open) and put the id in the title and on the `**Decision record:**` line.
 - [ ] A **Principles check** section: each principle the draft touches with its stance (upholds / breaks / n/a) and why; a `**Breaks:**` line naming every principle it breaks (or "none"), always including any break the `decisions` record already logs; and an answer to each initiative test (T1, T2 in the mock data). A break says what the principle asks for in that case (e.g., P3: a logged exception with an owner and an end date).
-- [ ] `python scripts/principles-gate.py <draft>` passes. If it fails, fix the draft; never drop a break to make it pass.
+- [ ] `python scripts/principles-gate.py <draft>` passes. If it fails, fix the draft; never drop a break to make it pass. If it prints "no data for decisions", the logged-break check was not run: say so in the report.
 - [ ] ADR → `<output_dir>/adr-<slug>-<date>.md`.
 
 ### `gate <initiative>`

@@ -1,6 +1,6 @@
 # Plan: a local Helm UI
 
-Status: spec, not started · Written 2026-11-30 · Build after `ROADMAP.md` items 1–3 (item 10)
+Status: being built · Written 2026-11-30 · Phase 2 command verified 2026-11-30 (task 2.0) · Build after `ROADMAP.md` items 1–3 (item 10)
 
 ## Intent
 
@@ -355,14 +355,18 @@ sequenceDiagram
 
 ### The command
 
-Built by the server from the skill, the arguments and the config. Flags below were
-checked against `claude --help` (Claude Code 2.1.332) on Marc's machine on
-2026-11-30; re-check at build time.
+Built by the server from the skill, the arguments and the config. Every flag below was
+checked against the installed Claude Code (2.1.332, Windows 11) on 2026-11-30 by real
+`claude -p` runs in a scratch project (task 2.0; ~$0.03 on Haiku). `shutil.which("claude")`
+gives `claude.EXE`, a real executable, so it runs directly (no `cmd /c`).
 
 ```
 claude -p "/<skill> <args>"
-  --output-format stream-json [--verbose]     # --verbose: to verify whether stream-json needs it
-  --permission-prompts none                   # anything that would prompt is denied, so a run never hangs
+  --output-format stream-json --verbose        # stream-json in print mode refuses to start without --verbose
+  --permission-mode dontAsk                    # deny anything not allowed below (see "Verified")
+  --permission-prompts none                    # nothing can wait on a prompt
+  --setting-sources project                    # the user's own allow rules don't widen a run
+  --strict-mcp-config                          # no MCP servers (decision 5)
   --allowedTools <list below>
   --disallowedTools WebFetch WebSearch
   --max-budget-usd <cap>
@@ -371,6 +375,8 @@ claude -p "/<skill> <args>"
   --model opus                                 # pinned (decision 7); the approval card names it and allows a per-run override
 ```
 
+stdin is closed (`DEVNULL`): with no stdin, print mode waits 3 s and warns.
+
 Not used: `--bare` (it skips `CLAUDE.md` auto-discovery, and Helm needs `CLAUDE.md`),
 `--disable-slash-commands`.
 
@@ -378,21 +384,24 @@ Not used: `--bare` (it skips `CLAUDE.md` auto-discovery, and Helm needs `CLAUDE.
 
 | Tool | Why |
 |---|---|
-| `Read`, `Glob`, `Grep` | Skills read sources and templates |
-| `Bash(python scripts/*)` | Figure scripts and the checks |
-| `Bash(<run>)` for each `command` source in the config | Only when `check-config.py` shows no W1 for it; the loader refuses write words anyway (`load_source.run_command`) |
-| `Write` / `Edit` limited to `output_dir` | The report. Exact path-rule syntax: to verify |
-| MCP read tools for `mcp` sources | Not in v1 (decision 5) |
+| `Read`, `Glob`, `Grep` | Skills read sources and templates. In `dontAsk` mode each must be listed (an unlisted `Glob` was denied) |
+| `Bash(python scripts/*)` | Figure scripts and the checks. Verified: `python scripts/x.py` runs, `python -c …` is denied |
+| `Bash(<run>)` for each `command` source the skill reads | Only when `check-config.py` shows no W1 for it; the loader refuses write words anyway (`load_source.run_command`) |
+| `Edit(/<output_dir>/**)` when `output_dir` is inside the repo; `Edit(//c/<path>/**)` when outside | The report. An `Edit(...)` rule covers the `Write` tool. Verified: `Write(out/**)` and `Write(./out/**)` match nothing; `Edit(/out/**)` allows `out/` and denies the project root; for an absolute folder `Edit(//c/Users/…/**)` and `Edit(C:/Users/…/**)` work, `Edit(//C:/Users/…/**)` does not |
+| `Skill` | Not listed: the skill launched without it |
+| MCP read tools for `mcp` sources | Not in v1 (decision 5): such a skill is refused |
 
-**To verify before building Phase 2** (not checked in this repo):
+**Verified at build time (task 2.0, Claude Code 2.1.332):**
 
-- that `claude -p "/flow-audit all"` invokes the project skill in print mode
-  (`--bare`'s help text says "Skills still resolve via /skill-name", which suggests yes);
-- the stream-json event shapes for tool calls, denials and the final result, and
-  whether the result carries a cost field;
-- the permission-rule syntax for limiting `Write`/`Edit` to one folder;
-- which `--permission-mode` (if any) to pair with `--permission-prompts none`;
-- exit codes for budget exhausted, denied tool, auth missing.
+| Question | Answer |
+|---|---|
+| Does `claude -p "/flow-audit all"` invoke the project skill? | Yes. The first tool call is `Skill {"skill": …, "args": …}`; the init event's `slash_commands` lists project skills |
+| stream-json event shapes | One JSON object per line: `system`/`init` (session_id, model, permissionMode, tools); `assistant` (content: `thinking`, `text`, `tool_use {name, input}`); `user` (content: `tool_result {content, is_error}`); `rate_limit_event`; last, `result` |
+| Does the result carry a cost? | Yes: `result.total_cost_usd` (and per model in `modelUsage`) |
+| Limiting `Write`/`Edit` to one folder | `Edit(<path rule>/**)`, as in the table above |
+| Which `--permission-mode` | `dontAsk`. Without it the user's default mode (`auto` on Marc's machine) approved a write outside the folder and an unlisted Bash command. User-level allow rules still apply in `dontAsk`, hence `--setting-sources project` |
+| Exit codes | Success: 0, `subtype: success`. Denied tool: 0, `subtype: success`, `permission_denials` lists each (`tool_name`, `tool_input`), the tool_result says "denied because Claude Code is running in don't ask mode". Budget reached: 1, `subtype: error_max_budget_usd`, `terminal_reason: budget_exhausted`; the cap is checked between turns, so a run can overshoot it (cap $0.0001, spent $0.0019). Not signed in: 1, `is_error: true`, `terminal_reason: api_error`, `result: "Not logged in · Please run /login"` |
+| Signed in? (before a run) | `claude auth status` prints JSON with `loggedIn`; exit 1 when signed out. No model call |
 
 ### Run lifecycle
 

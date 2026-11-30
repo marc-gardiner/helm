@@ -675,7 +675,10 @@ def post_recheck_all(ctx, req):
 @route("POST", r"/api/share/(?P<id>.+)")
 def post_share(ctx, req):
     e = _entry(ctx, req)
-    return run_share(ctx, e, (req.json().get("audience") or "").strip())
+    audience = req.json().get("audience")
+    if not isinstance(audience, str):
+        raise HttpError(400, f"audience must be one of {', '.join(AUDIENCES)}")
+    return run_share(ctx, e, audience.strip())
 
 
 @route("GET", r"/api/share-text/(?P<id>.+)")

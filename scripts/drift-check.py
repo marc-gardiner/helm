@@ -43,8 +43,8 @@ def compare(report, folder):
             continue
         try:
             earlier = rp.read_report(other)
-        except (OSError, UnicodeDecodeError):
-            continue
+        except rp.ReportError:
+            continue  # an earlier report that isn't readable text: nothing to compare
         a, b = this["as_of"], earlier["as_of"]
         if a and b and b > a:
             continue  # a later report: not "earlier"
@@ -80,7 +80,11 @@ def main(argv=None):
     if not folder.is_dir():
         print("no earlier reports (folder does not exist)")
         return 0
-    contradictions, changes = compare(report, folder)
+    try:
+        contradictions, changes = compare(report, folder)
+    except rp.ReportError as e:
+        print(f"drift-check: {e}")
+        return 1
     for fact, now, before, path, as_of in contradictions:
         print(f"  CONTRADICTION  {fact}: this report says {now}, {ls.cc.shown(path)} says {before}"
               f" (as of {as_of or 'unknown'})")

@@ -90,7 +90,11 @@ def main(argv=None):
         print(f"claims-check: no such report: {report}")
         return 1
     config_path, _ = ls.cc.choose_config(args.config)
-    parsed, results = run_checks(report, Path(config_path).resolve(), args.timeout)
+    try:
+        parsed, results = run_checks(report, Path(config_path).resolve(), args.timeout)
+    except rp.ReportError as e:
+        print(f"claims-check: {e}")
+        return 1
     print(f"claims-check: {report}")
     if not parsed["figures_found"]:
         print("no Figures table - nothing to check")

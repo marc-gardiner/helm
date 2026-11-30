@@ -112,8 +112,19 @@ def figure_keys(figure):
     return [k.strip() for k in keys if k.strip()]
 
 
+class ReportError(Exception):
+    """A report file that can't be read as text; the message says why (HB-105)."""
+
+
 def read_report(path):
-    return parse_report(Path(path).read_text(encoding="utf-8-sig"))
+    """parse_report() of the file at `path` (UTF-8, a BOM is fine); ReportError if it can't be read."""
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise ReportError(f"can't read {path}: not UTF-8 text ({e.reason} at byte {e.start}); save it as UTF-8") from None
+    except OSError as e:
+        raise ReportError(f"can't read {path}: {e.strerror or e}") from None
+    return parse_report(text)
 
 
 def as_number(text):

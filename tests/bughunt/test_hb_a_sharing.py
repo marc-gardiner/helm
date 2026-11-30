@@ -132,7 +132,6 @@ class TestHB104(GateTest):
 
 
 class TestHB105(GateTest):
-    @bughunt
     def test_non_utf8_report_is_a_message_not_a_traceback(self):  # HB-105: read_report raises UnicodeDecodeError
         r = self.report(HEADER + "Sources: `okrs`\n\n## Summary\n- café\n", encoding="cp1252")
         for script, args in (("share-check", ("--share", "leads", "--config", self.cfg)),

@@ -109,7 +109,12 @@ def main(argv=None):
     except ls.SourceError as e:
         print(f"share-check: {e}")
         return 1
-    parsed = rp.read_report(report)
+    try:
+        parsed = rp.read_report(report)
+    except rp.ReportError as e:
+        print(f"share-check: {e}")
+        print("NOT SAFE to share")
+        return 1
     problems = tier_problems(parsed, cc.load_source_meta())
     ok, leak_out = leak_check(report, config, config_path)
     print(f"share-check: {report} --share {args.share}")

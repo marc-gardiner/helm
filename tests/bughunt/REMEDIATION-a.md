@@ -258,6 +258,7 @@ skill or a shared report (HB-108, HB-109, HB-110, HB-114), one lets a planted wr
 - **Kind:** non-functional — operability.
 - **Fix:** use a value as a set member only when it is a `str`: skip the duplicate check for a non-string id (it already has a type error), test membership as `isinstance(v, str) and v in TEAM_TYPES` / `... in teams`, and build `teams`, `people`, `in_conflict` and `unit_ids` from string values only. Why it works: a wrong-typed value is reported once by the shape check and never reaches a hash.
 - **Needs a ruling:** no. **Owner decision:** no.
+- **Ruling (fixer):** none needed. A `_in()` helper treats an unhashable value as not a member, and the id/team/unit sets hold string values only, so each wrong-typed value is reported once by the shape check and then as "not in teams" / "not one of" where it is used.
 - **Greps run:** `check-snapshot`, `unhashable`, `TypeError`, `traceback` over the known sources; `git log ... --grep` for `snapshot`, `unhashable`. Hits: HB-005 (`kind = ["file"]` in check-config — another script) and lanes B/C's snapshot readers (HB-307, HB-314, which call check-snapshot but never with these inputs). Not known.
 
 ### Areas swept, nothing found

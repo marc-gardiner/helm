@@ -67,7 +67,6 @@ class TestHB113(unittest.TestCase):
 
 
 class TestHB114(unittest.TestCase):
-    @bughunt
     def test_share_check_with_another_config_than_the_report_fails(self):  # HB-114: the header's Config: is never read
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -91,7 +90,6 @@ class TestHB114(unittest.TestCase):
 
 
 class TestHB115(unittest.TestCase):
-    @bughunt
     def test_a_wrong_type_is_listed_not_a_traceback(self):  # HB-115: an id/type/team that is a list or object crashes check()
         base = json.loads((FIXTURES / "snapshot" / "world-model.json").read_text(encoding="utf-8"))
 

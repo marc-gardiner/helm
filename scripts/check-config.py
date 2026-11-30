@@ -45,7 +45,11 @@ otherwise. Every message carries a code so tests can match it:
         checks), or any file/glob/docs path outside the repo's mock-data/ and
         tests/ folders
     W1  a command's `run`, or an mcp source's `server` or `notes`, contains a
-        write word (create, update, delete, post, merge, rm, ...) or `--confirm`
+        write word (create, update, delete, post, merge, rm, drop, insert, ...)
+        or `--confirm`; a `run` also warns on `comment` and `set`, and on curl
+        sending a body (-d, --data*, --json, -F, --form*, -T, unless -G) or
+        `gh api` sending a field (-f, -F, --field, --raw-field, --input, unless
+        the method is GET or it is a GraphQL query, not a mutation)
     W2  a private path is inside the repo
     W3  every source a skill reads is none or missing, so it can't run
     W4  a docs/command/mcp source has no `notes`
@@ -59,6 +63,7 @@ import datetime as dt
 import glob as globlib
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -94,7 +99,17 @@ WRITE_WORDS = {
     "create", "update", "delete", "transition", "push", "send",
     "post", "put", "patch", "merge", "close", "rm", "del", "remove",
     "commit", "apply", "edit", "move", "archive", "assign",
+    "drop", "insert", "truncate", "upsert",  # SQL that changes or destroys data
 }
+# Verbs in a command that are usually nouns in prose (notes), so only a `run` is
+# scanned for them: `gh issue comment`, `gh secret set`.
+COMMAND_WRITE_WORDS = {"comment", "set"}
+# Flags that make a tool write with no verb in sight: curl sends a POST with a body
+# (-d, --data*, --json, -F, --form*) or a PUT with -T, unless -G/--get turns the data
+# into a query string; `gh api` sends a POST with a field or input, unless the method is GET.
+CURL_BODY_LONG = re.compile(r"--(data(-[a-z]+)?|json|form(-string)?|upload-file)$")
+CURL_NO_ARG = set("sSLkivfg#G")  # short flags that may sit in front of -d/-F/-T in a cluster
+GH_FIELD_LONG = {"--field", "--raw-field", "--input"}
 CONFIRM_FLAG = re.compile(r"--confirm\b", re.IGNORECASE)
 HARMLESS = re.compile(r"post-?mortems?", re.IGNORECASE)  # "post" here is not an HTTP POST
 WORD_PIECE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
@@ -109,6 +124,60 @@ def write_word(text):
         for piece in WORD_PIECE.findall(chunk):
             if piece.lower() in WRITE_WORDS:
                 return piece.lower()
+    return None
+
+
+def _write_flag(tokens):
+    """The curl or `gh api` flag in one command segment that makes it write; None if none."""
+    names = [Path(t).name.lower().removesuffix(".exe") for t in tokens]
+    if "curl" in names:
+        args = tokens[names.index("curl") + 1:]
+        if any(a in ("-G", "--get") or (a[:1] == "-" and a[1:2] != "-" and "G" in a) for a in args):
+            return None
+        for a in args:
+            if a.startswith("--"):
+                if CURL_BODY_LONG.match(a.split("=", 1)[0]):
+                    return a.split("=", 1)[0]
+            elif a.startswith("-") and len(a) > 1:
+                for ch in a[1:]:
+                    if ch in "dFT":
+                        return "-" + ch
+                    if ch not in CURL_NO_ARG:
+                        break  # an option that takes a value: the rest is its value
+    for i in range(len(names) - 1):
+        if names[i] == "gh" and names[i + 1] == "api":
+            args = tokens[i + 2:]
+            if args[:1] == ["graphql"] and "mutation" not in " ".join(args).lower():
+                return None  # a GraphQL query is sent as a POST but only reads
+            joined = " ".join(args).upper()
+            if re.search(r"(--METHOD[ =]|-X ?)GET\b", joined):
+                return None
+            for a in args:
+                name = a.split("=", 1)[0]
+                if name in GH_FIELD_LONG:
+                    return name
+                if a[:2] in ("-f", "-F") and not a.startswith("--"):
+                    return a[:2]
+    return None
+
+
+def command_write_word(run):
+    """write_word() for a command's `run`, plus the command-only verbs and the
+    curl / `gh api` flags that write. None if the command looks read-only."""
+    w = write_word(run)
+    if w:
+        return w
+    for chunk in re.split(r"[^A-Za-z]+", run):
+        if chunk.lower() in COMMAND_WRITE_WORDS:
+            return chunk.lower()
+    for seg in re.split(r"\|\|?|;|&&", run):
+        try:
+            tokens = shlex.split(seg)
+        except ValueError:
+            tokens = seg.split()
+        f = _write_flag(tokens)
+        if f:
+            return f
     return None
 
 KEY_HEADING = re.compile(r"^### `([^`]+)`\s*$")
@@ -474,7 +543,7 @@ class Checker:
             if kind in ("docs", "command", "mcp") and not src.get("notes"):
                 self.warn("W4", f"source '{key}': kind '{kind}' has no 'notes' saying where to look")
             if kind == "command" and "run" in src:
-                w = write_word(str(src["run"]))
+                w = command_write_word(str(src["run"]))
                 if w:
                     self.warn("W1", f"source '{key}': command contains a write word '{w}' "
                                     f"- sources must be read-only: {src['run']}")

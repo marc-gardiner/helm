@@ -129,7 +129,7 @@ def command_argv(run, extra=()):
 
 def run_command(run, extra=(), env=None, timeout=120):
     """Run a read-only command from the repo root; refuse one with a write word. Returns CompletedProcess."""
-    w = cc.write_word(run)
+    w = cc.command_write_word(run)
     if w:
         raise SourceError(f"refused: command contains a write word '{w}' - sources must be read-only: {run}")
     argv, shell = command_argv(run, extra)

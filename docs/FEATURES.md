@@ -58,9 +58,22 @@ example config points at, see `../mock-data/README.md`.
 | Skill | What it produces | Trigger phrases | Reads |
 |---|---|---|---|
 | **okr-review** | `review`: scorecard (baseline→current→target, % to target), at-risk KRs traced to cause, confidence-vs-reality check, board narrative. `draft`: next quarter's OKRs from the roadmap plan + risks + standards gaps, with a squad-level cascade. **New:** every scorecard number cites its source line; `retro` mode preps an OKR retrospective (`okr-scorecard.py`) | "how are we tracking on OKRs", "okr scorecard", "draft next quarter's OKRs", "OKR retro" | `okrs/okrs.json`, `initiatives/*`, `metrics/*`, `finops/unit-economics.json`, `planning/*`, `risks/register.json` |
-| **finops-review** | Budget variance by squad and service with the top 3 drivers, unit economics (cost per transaction/customer), a costed and ranked optimization list, committed-spend decisions, a board paragraph. **New:** `--focus ci`: CI minutes by repo, workflow and runner OS, waste patterns (no cancel-in-progress, full-history checkout, Windows where Linux would do, duplicate checks) with estimated minutes saved (`ci-usage.py`) | "cloud cost review", "where's the spend going", "budget variance", "savings plan decision", "CI minutes", "Actions spend" | `finops/*`, `vendors/vendors.json`, `org.json`, `ci.usage`, `repos.settings` |
+| **finops-review** | Budget variance by squad and service with the top 3 drivers, unit economics (cost per transaction/customer), a costed and ranked optimization list, committed-spend decisions, a board paragraph. **New:** `--focus ci`: CI minutes by repo, workflow and runner OS, waste patterns (no cancel-in-progress, full-history checkout, Windows where Linux would do, duplicate checks) with estimated minutes saved (`ci-usage.py`). **New:** every spend figure from a script: actual vs budget and variance by month, YTD, squad and service, run-rate and FY projection, unit economics, waste and the ranked fix list, commitment savings against today's bill, the gap left over budget after each step, and Datawatch counted once (`finops-spend.py`) | "cloud cost review", "where's the spend going", "budget variance", "savings plan decision", "CI minutes", "Actions spend" | `finops/*`, `vendors/vendors.json`, `org.json`, `ci.usage`, `repos.settings` |
 
 ---
+
+## The local UI
+
+`python ui/server.py` (spec: `plans/helm-ui.md`). Local only, read-only in Phase 1.
+
+| Screen | What it shows | Built from |
+|---|---|---|
+| **Home** | Decisions asked for, the next 14 days, the latest risk scan, failing checks, stale reports, config health, pinned figures | report Summaries, `ops-dates.py`, the checks cache, `check-config.py`, `ui/home.toml` |
+| **Reports** | Every Markdown file in `output_dir` by skill, as of, tier, config, claims and drift status; a report view with live Figures status, drift, and share buttons | `report_parts.py`, `claims-check.py`, `drift-check.py`, `share-check.py` |
+| **Skills** | One card per skill by pillar: modes, keys, the strictest tier it may read, scripts, latest reports | SKILL.md front matter and "Data it reads", this file's pillar tables |
+| **Sources** | Every key: kind, path, tier, dropped fields, renames, files, skills that read it, last read, check-config findings | `docs/SOURCES.md`, the config, `check-config.py --json` |
+| **Figures** | Any script that offers `--json`, run with an argument list; its facts, tier and sources read | the script's `--json` |
+| **Fact history** | One fact id across every report, with drift's CONTRADICTION / CHANGED | Figures tables |
 
 ## Templates without a skill
 

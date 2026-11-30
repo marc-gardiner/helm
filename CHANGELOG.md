@@ -2,6 +2,40 @@
 
 ## [Unreleased]
 
+### Local UI, Phase 1 (read-only), 2026-11-30
+
+`python ui/server.py` opens a local web page over everything Helm already produces: what needs you this week, every report with its sharing tier and whether its numbers still check out, the sources and skills, live figures from the scripts, and one fact's history across reports. It runs only on this machine, adds no numbers of its own, and never changes a source or a report (`plans/helm-ui.md`, tasks 1.1–1.7).
+
+#### Added
+
+- **The server** (`ui/server.py`, standard library only). Binds `127.0.0.1` only; the browser opens a one-time token link that is swapped for an `HttpOnly; SameSite=Strict` cookie, and a request without it, from another `Host`, or a POST from another `Origin` gets 403. A strict CSP, no outbound connection, and writes only under `<output_dir>/.helm-ui/` (never a `.md`). `--smoke` starts it on a free port with copies of the baselines and calls every endpoint. Mermaid 11.12.0 is vendored with its sha256 pinned.
+- **Home**: the "Decisions asked for" line of each skill's latest report, the next 14 days from `ops-dates.py`, the latest risk scan, failing checks from the cache, stale reports (older than 14 days, or a source file changed after the report), config health, and pinned figures from `ui/home.toml` (flow, OKRs, risk signals, spend). Every line links to its report or script; an unknown script or fact shows "unknown".
+- **Reports browser and report view.** Every Markdown file in `output_dir` with skill, as of, tier, config, claims and drift status, filtered by skill, tier and pillar; files without a header sit under "Other files". The report body is rendered on the server with all HTML escaped except line breaks, and Mermaid diagrams are drawn by the vendored file (shown as code if a diagram fails). Private reports get a red band; reports built with another config get a grey badge and are not re-checked.
+- **Trust checks in the UI.** Claims re-checks run in a background worker, cached by report hash and config, with each row's live value and status; drift comes from `drift-check.py`'s `compare()`; "Check for leads / manager" runs `share-check.py`, and Copy Markdown works only while the file is the version that passed. With a config that reads real data nothing runs on page load; checks run when you press Re-check.
+- **Sources and Skills screens.** Every key with its kind, path, tier, dropped fields, renames, files, the skills that read it, the report that last read it, and check-config's findings; one card per skill by pillar with its modes, keys, the strictest tier it may read, scripts and latest reports. New keys, skills, modes and scripts appear with no UI change.
+- **Figure explorer and fact history.** Any script that offers `--json` runs with an argument list (no shell): facts with links to their history, its tier ("unknown, treated as private" when absent) and the sources it read. Write flags, redirects, `--config` and file arguments outside the repo and `output_dir` are refused. Results are cached for 5 minutes. `#/fact/<id>` lists every report that states a fact, with drift's CONTRADICTION / CHANGED.
+- **`check-config.py --json`**: each finding as `{code, key, skill, message}`. The text output and exit codes are unchanged.
+- **`tests/ui/`** (run by `tests/run-tests.py`): security, inventory, reports, checks (the UI's claims, drift and share results match the three CLIs on every baseline), figures, Home, and the smoke mode, with outbound connections blocked.
+
+#### Changed
+
+- **`docs/ARCHITECTURE.md`** has a UI layer, and "Not a dashboard" now says what the UI is: a way to find, check and share reports that ranks or scores nothing.
+
+### Before the UI, 2026-11-30
+
+Two script changes the local UI needs (`plans/helm-ui.md` tasks 0.1 and 0.2). Every figure script now says how widely its output can be shared, and cloud spend has a figure script, so the finops sample's numbers can be re-checked like every other report's.
+
+#### Added
+
+- **Every figure script's `--json` states `tier` and `sources_read`.** The loader records each key a run actually reads (`scripts/read_log.py`), and the tier is the strictest tier of those keys, so the same script gives `private` when it read a private key and `internal` when it didn't (`ops-dates.py --max-tier internal`). A key set to `none` is not counted as read; a key with no known tier counts as private. A feature test runs every script that offers `--json` and fails one that lacks either field, so a new script is covered with no change to the test.
+- **FinOps spend figures come from a script.** `scripts/finops-spend.py` works out actual vs budget and variance (by month, year to date, squad and service), the run-rate and full-year forecast, unit costs, waste and the ranked fix list, Savings Plan and RI savings against today's bill, and what's left over budget after each step. It has `--json` and `--fact`, and a source with no data reads "no data for <key>", never 0.
+- **finops-review cites its numbers.** The skill takes every spend figure from `finops-spend.py`. Its sample report now has the standard header, a Summary, and a 70-row Figures table that passes claims-check and drift-check. Datawatch is still counted once and the Savings Plan saving is still ~$6.3k/month against August.
+
+#### Fixed
+
+- **DesignHub counted at engineering's share.** The finops-review sample counted Design's half of DesignHub too. Vendors are now $267k a year, not $276k (total ~$940,250 a month), matching `vendor-portfolio.py`.
+- **`release-readiness.py --json` no longer crashes** on a date in its result.
+
 ### Roadmap build, 2026-11-30
 
 Every item on the build list decided on 2026-11-30 is done except the UI, which now has a spec. The mock department's numbers add up: debt paydown is counted once, the Savings Plan saving is measured against today's bill, and Datawatch is counted once. Helm can also read pull requests and flaky tests, line releases up against customer pain, and gather review evidence with no rating. The employer's name is gone from the repo.

@@ -3,17 +3,14 @@
 Forward-looking only. Completed work is in `CHANGELOG.md`.
 
 30 skills read named sources through a config; the example config points them all
-at the mock data. The build list Marc decided on 2026-11-30 is done. Next: two script
-changes the UI needs, then the UI itself (its spec's questions are all answered).
+at the mock data. The build list Marc decided on 2026-11-30 is done, and so are the two script
+changes the UI needs (tier in every figure script, a finops spend script). The read-only UI is built. Next: running skills from it.
 After that: items waiting for real data, and the product decision.
 
 ## To build next
 
-1. [ ] **Tier and sources in every figure script's `--json`** — only `ops-dates`, `security-findings` and `leads-note-inputs` state a tier today. Add `tier` and `sources_read` everywhere, with a test that fails any script missing them (UI spec task 0.1).
-2. [ ] **A finops spend script** — monthly actual vs budget, variance, by squad and service, run-rate, waste and commitments, with fact ids. `finops-review` uses it, and its sample gets a Figures table (UI spec task 0.2).
-3. [ ] **Local Helm UI** — build it from `plans/helm-ui.md`; every open question is decided. It runs only on Marc's machine and is never hosted.
-   - **Phase 1, read-only:** reports, figures, sources and tiers, live figures, rendered Mermaid diagrams. Re-checks run on their own for test data, and only on click for real data.
-   - **Phase 2, run skills:** background Claude Code on Opus, with a $3 cap per run and kept sessions. Skills that read MCP sources are refused in v1.
+1. [ ] **Local Helm UI, Phase 2: run skills** — from `plans/helm-ui.md` (tasks 2.1–2.5): background Claude Code on Opus, with a $3 cap per run and kept sessions; skills that read MCP sources are refused in v1. Phase 1 (read-only) is built; run it with `python ui/server.py`.
+2. [ ] **Per-skill budget caps** — after about ten real runs, set a cap per skill from the recorded costs (decision 6).
 
 ## Waiting for real data
 

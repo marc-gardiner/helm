@@ -7,6 +7,48 @@
     "by_squad_pct": { "ledger": 9, "platform": 25, "growth": 5, "mobile": 15 },
     "read": "Department-wide debt investment is about two-thirds of the agreed target (13% vs 20%, engineer-weighted). Platform is the only squad meeting it. Growth's 5% is the clearest gap and its BAU load shows why the debt compounds."
   },
+  "paydown": {
+    "description": "The paydown plan: one package per funded debt item, with who leads it, who reviews it, and who covers the lead's escalations while they do it. domain is the unit (repo, path or system id in org.ownership-claims) the package changes. A missing reviewer_id or cover_id is a gap.",
+    "packages": [
+      {
+        "id": "PD-01",
+        "item": "TD-01",
+        "title": "Ledger test infrastructure and coverage",
+        "domain": "payments-api",
+        "lead_id": "sam-okafor",
+        "reviewer_id": "carl-ericsson",
+        "source": "paydown-plan.md:12"
+      },
+      {
+        "id": "PD-03",
+        "item": "TD-03",
+        "title": "Ephemeral CI runners",
+        "domain": "ci-cd-pipeline",
+        "lead_id": "owen-blake",
+        "reviewer_id": "lee-park",
+        "cover_id": "nadia-rahman",
+        "source": "paydown-plan.md:18"
+      },
+      {
+        "id": "PD-05",
+        "item": "TD-05",
+        "title": "Warehouse migration off DataPipe",
+        "domain": "data-warehouse-and-pipelines",
+        "lead_id": "ivan-petrov",
+        "source": "paydown-plan.md:24"
+      },
+      {
+        "id": "PD-06",
+        "item": "TD-06",
+        "title": "Growth flaky suite and broken-main builds",
+        "domain": "growth-web",
+        "lead_id": "bella-cruz",
+        "reviewer_id": "alex-kim",
+        "cover_id": "tom-ridley",
+        "source": "paydown-plan.md:30"
+      }
+    ]
+  },
   "items": [
     {
       "id": "TD-01",

@@ -64,6 +64,9 @@ ALLOWED_WIDENING = {
     },
     # E7: bus-factor.py takes who is a squad lead (counts 0.5) from org.
     "knowledge-map": {"mock-data/org.json"},
+    # E21: the paydown check compares a package lead's level with the owning team's
+    # engineers, and leaves the squad leads in org out of that comparison.
+    "tech-debt": {"mock-data/career/engineers.json", "mock-data/org.json"},
 }
 
 # The same deliberate change seen at the key level. A file-set comparison can't

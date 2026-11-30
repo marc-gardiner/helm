@@ -212,3 +212,10 @@ Commit vs done per squad per sprint, in story points. Committed = points of tick
 | mobile | 2026-S16 | 21 | 13 | 5 | 38% |
 | mobile | 2026-S17 | 17 | 17 | 2 | 12% |
 | mobile | 2026-S18 | 19 | 8 | 5 | 63% |
+
+### Capacity hours and the paydown plan (E4, E21)
+
+| Key | Planted item | Expected result |
+|---|---|---|
+| `planning.capacity` | `hours_view`: the freeze window 2026-09-14 to 2026-09-27 (10 weekdays, 80 hours per engineer), 8 committed packages, 1 dedicated item, scenarios `as-is` and `borrow-mobile` (deni-ok to Platform; Mobile takes the unassigned on-call week) | Headroom as-is: Growth 20, Ledger 62.7, Mobile 156.5, **Platform -48.5** (FTE gap 0.6). borrow-mobile: Growth 20, Ledger 62.7, Mobile 51.5, Platform 31.5. Uncovered on-call as-is 25 hours (`scripts/capacity-hours.py`) |
+| `quality.tech-debt` | `paydown.packages`: PD-01, PD-03, PD-05, PD-06 | PD-05 has no reviewer; PD-01 and PD-05 have no cover; PD-01 (sam-okafor) and PD-06 (bella-cruz) are led by their team's most senior engineer, and only PD-01 lacks a cover. PD-01's domain `payments-api` is a planted ownership conflict, so the item's squad is used (`scripts/paydown-check.py`) |

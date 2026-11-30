@@ -18,7 +18,8 @@ scripts/           check-config.py (config + skills), check-fixtures.py (fixture
                    --fact value, so a report's Figures table can be re-checked
 tests/             baseline reports, test configs, the equivalence test, features/
 .untracked/        generated reports (git-ignored; the example config's output_dir)
-docs/              this file, FEATURES.md (the inventory), SOURCES.md (the source keys)
+docs/              this file, FEATURES.md (the inventory), SOURCES.md (the source keys),
+                   manager-readme-example.md (a fictional filled-in manager README)
 ```
 
 ## The layers

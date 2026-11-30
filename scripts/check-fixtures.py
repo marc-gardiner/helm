@@ -611,12 +611,407 @@ def check_weekend_dates(c):
                             scan(f"{folder}/{p.name}", f"action '{cells[1][:40]}' due", cell)
 
 
+# ----------------------------------------------------------------------
+# New source keys (plan riva-todo-features, Formats A): field lists and
+# the figures each fixture states. One function per key.
+# ----------------------------------------------------------------------
+HORIZON_DAYS = 90  # ops-calendar's forward view
+
+
+def parse_date(c, where, label, value):
+    """An ISO date, or None (and a failure) if it doesn't parse."""
+    try:
+        return dt.date.fromisoformat(value)
+    except (TypeError, ValueError):
+        c.failures.append(f"{where}: {label} {value!r} is not an ISO date")
+        return None
+
+
+def fields_ok(c, where, rec, required, optional=(), dates=(), label=None):
+    """Field-list check for one record: every required field present (pass
+    `source` in required; every record carries one), nothing outside
+    required + optional, and every date field present parses as an ISO date."""
+    if not isinstance(rec, dict):
+        c.failures.append(f"{where}: {label or 'record'} is not an object")
+        return False
+    label = label or rec.get("id") or rec.get("key") or "record"
+    allowed = set(required) | set(optional)
+    missing = [f for f in required if f not in rec]
+    unknown = sorted(set(rec) - allowed)
+    c.check(where, f"{label} has fields {', '.join(required)}", missing, [])
+    c.check(where, f"{label} has no fields outside the field list", unknown, [])
+    for f in dates:
+        if rec.get(f) is not None:
+            parse_date(c, where, f"{label} {f}", rec[f])
+    return not missing
+
+
+def person_ids(c):
+    return set(c.json("people/names.json")["people"])
+
+
+def squad_of(c):
+    """person id -> squad id, for engineers and leads."""
+    out = {r["id"]: r["squad"] for r in c.json("career/engineers.json")["engineers"]}
+    for lid in lead_ids(c):
+        out[lid] = c.frontmatter(f"leads/{lid}.md")["squad"]
+    return out
+
+
+def last_workday_on_or_before(d):
+    while d.weekday() >= 5:
+        d -= dt.timedelta(days=1)
+    return d
+
+
+def check_commitments_todo(c):
+    f = "commitments/todo.json"
+    items = c.json(f)["items"]
+    for r in items:
+        fields_ok(c, f, r, ("id", "title", "section", "do", "quick", "related", "source"),
+                  ("due", "added", "parent"), dates=("do", "due", "added"))
+    ids = [r["id"] for r in items]
+    c.check(f, "item ids are unique", len(ids), len(set(ids)))
+    for r in items:
+        if "parent" in r:
+            c.check(f, f"{r['id']} parent exists", r["parent"] in ids, True)
+    goals = {g["goal_id"] for g in c.json("plan/onboarding.json")["goals"]}
+    for r in items:
+        for ref in r.get("related", []):
+            if re.fullmatch(r"G\d+-\d+", ref):
+                c.check(f, f"{r['id']} related goal {ref} is in plan/onboarding.json", ref in goals, True)
+    # planted for tests (mock-data/README.md)
+    c.check(f, "at least 25 items", len(items) >= 25, True)
+    c.check(f, "some items are quick", any(r["quick"] for r in items), True)
+    c.check(f, "some open items name the 'Platform sync' group meeting",
+            any("Platform sync" in r["title"] for r in items if r["section"] != "Done"), True)
+    c.check(f, "some Done items link an onboarding goal",
+            any(r["section"] == "Done" and any(g in goals for g in r["related"]) for r in items), True)
+
+
+def check_one_on_ones(c):
+    files = sorted((c.data / "one-on-ones").glob("*.json"))
+    names = person_ids(c)
+    seen = {}
+    subs = {
+        "open_topics": (("text", "source"), (), ()),
+        "follow_ups": (("text", "owner", "source"), ("by",), ("by",)),
+        "skills_interests": (("text", "date", "source"), (), ("date",)),
+        "log": (("date", "title", "source"), (), ("date",)),
+        "performance_notes": (("text", "date", "source"), (), ("date",)),
+        "framework_notes": (("text", "date", "source"), (), ("date",)),
+    }
+    for p in files:
+        f = f"one-on-ones/{p.name}"
+        r = c.json(f)
+        fields_ok(c, f, r, ("person_id", "relationship", "open_topics", "follow_ups", "skills_interests", "log", "source"),
+                  ("team", "performance_notes", "framework_notes"), label=p.stem)
+        c.check(f, "file name = person_id", r.get("person_id"), p.stem)
+        c.check(f, "person_id is in people/names.json", r.get("person_id") in names, True)
+        c.check(f, "relationship is manager / lead / skip / peer",
+                r.get("relationship") in ("manager", "lead", "skip", "peer"), True)
+        seen.setdefault(r.get("relationship"), []).append(p.stem)
+        for field, (req, opt, dates) in subs.items():
+            for i, s in enumerate(r.get(field, [])):
+                fields_ok(c, f, s, req, opt, dates, label=f"{field}[{i}]")
+        for i, fu in enumerate(r.get("follow_ups", [])):
+            c.check(f, f"follow_ups[{i}] owner is a person id", fu.get("owner") in names, True)
+    # planted: one manager, two leads, two skip-level engineers, one peer
+    c.check("one-on-ones/", "relationships (manager, lead, skip, peer)",
+            [len(seen.get(k, [])) for k in ("manager", "lead", "skip", "peer")], [1, 2, 2, 1])
+
+
+TRANSCRIPT_HEADER = re.compile(r"^---\s*\n(.*?)\n---\s*\n(.*)$", re.S)
+
+
+def read_transcript(path):
+    """A transcript file: a `key: value` header block (repeatable `fact: <line> | <text>`),
+    then body lines numbered `NNN `. Returns (header, {line number: text})."""
+    text = path.read_text(encoding="utf-8-sig")
+    m = TRANSCRIPT_HEADER.match(text)
+    if not m:
+        raise FixtureError(f"no header block in {path}")
+    head, facts = {}, []
+    for line in m.group(1).splitlines():
+        if ":" not in line:
+            continue
+        k, v = (x.strip() for x in line.split(":", 1))
+        if k == "fact":
+            ref, _, txt = v.partition("|")
+            facts.append({"ref": ref.strip(), "text": txt.strip()})
+        else:
+            head[k] = v
+    head["facts"] = facts
+    if "attendee_ids" in head:
+        head["attendee_ids"] = [x.strip() for x in head["attendee_ids"].split(",") if x.strip()]
+    lines = {}
+    for line in m.group(2).splitlines():
+        n = re.match(r"^(\d{3})\s", line)
+        if n:
+            lines[int(n.group(1))] = line
+    return head, lines
+
+
+def check_transcripts(c):
+    files = sorted((c.data / "transcripts").glob("*.md"))
+    names = person_ids(c)
+    facts = []
+    for p in files:
+        f = f"transcripts/{p.name}"
+        head, lines = read_transcript(p)
+        facts += [x["text"] for x in head["facts"]]
+        fields_ok(c, f, head, ("date", "title", "attendee_ids", "transcript_path", "facts", "source"),
+                  ("organizer", "notes_path"), dates=("date",), label=p.stem)
+        c.check(f, "transcript_path names this file", head.get("transcript_path"), f)
+        c.check(f, "lines are numbered 1..n with no gaps", sorted(lines), list(range(1, len(lines) + 1)))
+        for a in head.get("attendee_ids", []) + ([head["organizer"]] if "organizer" in head else []):
+            c.check(f, f"attendee {a} is in people/names.json", a in names, True)
+        for fact in head["facts"]:
+            c.check(f, f"fact ref {fact['ref']} is a line in the transcript",
+                    fact["ref"].isdigit() and int(fact["ref"]) in lines, True)
+    c.check("transcripts/", "two transcripts", len(files), 2)
+    # planted: a fact that contradicts a commitments.todo due date (T-004 says 2026-09-30)
+    todo = {r["id"]: r for r in c.json("commitments/todo.json")["items"]}
+    c.check("transcripts/ vs commitments/todo.json", "a fact moves T-004's due date (2026-09-30 -> 2026-09-23)",
+            todo.get("T-004", {}).get("due") == "2026-09-30"
+            and any("2026-09-23" in x and "headcount" in x for x in facts), True)
+
+
+def check_calendar_events(c):
+    f = "calendar/events.json"
+    cal = c.json(f)
+    names = person_ids(c)
+    lo = dt.date.fromisoformat(cal["window"]["start"])
+    hi = dt.date.fromisoformat(cal["window"]["end"])
+    for i, e in enumerate(cal["events"]):
+        label = f"event {i} ({e.get('title')})"
+        fields_ok(c, f, e, ("start", "end", "title", "organizer_id", "attendee_count", "recurring", "my_response",
+                            "focus_block", "source"), ("series_id", "recorded"), label=label)
+        try:
+            s, t = dt.datetime.fromisoformat(e["start"]), dt.datetime.fromisoformat(e["end"])
+        except (KeyError, TypeError, ValueError):
+            c.failures.append(f"{f}: {label} start/end are not ISO date-times")
+            continue
+        c.check(f, f"{label} ends after it starts, same day", t > s and s.date() == t.date(), True)
+        c.check(f, f"{label} is inside the stated window", lo <= s.date() <= hi, True)
+        c.check(f, f"{label} recurring = has series_id", e.get("recurring"), "series_id" in e)
+        c.check(f, f"{label} organizer is in people/names.json", e.get("organizer_id") in names, True)
+        c.check(f, f"{label} my_response is organizer / accepted / tentative / declined",
+                e.get("my_response") in ("organizer", "accepted", "tentative", "declined"), True)
+        if e.get("focus_block"):
+            c.check(f, f"{label} focus block is solo", e.get("attendee_count"), 1)
+    # planted: organizers from engineering and product; recorded set both ways
+    orgs = {e.get("organizer_id") for e in cal["events"]}
+    c.check(f, "organizers include product (pm-lee) and engineering (a lead)",
+            "pm-lee" in orgs and bool(orgs & set(lead_ids(c))), True)
+    c.check(f, "recording flag set both ways", {e["recorded"] for e in cal["events"] if "recorded" in e}, {True, False})
+
+
+def check_plan_onboarding(c):
+    f = "plan/onboarding.json"
+    plan = c.json(f)
+    start = dt.date.fromisoformat(plan["plan_start"])
+    todo_ids = {r["id"] for r in c.json("commitments/todo.json")["items"]}
+    for g in plan["goals"]:
+        fields_ok(c, f, g, ("goal_id", "text", "plan_ref", "phase", "deadline", "evidence_rule", "linked_items", "source"),
+                  dates=("deadline",), label=g.get("goal_id"))
+        gid = g.get("goal_id")
+        c.check(f, f"{gid} phase is 30 / 60 / 90", g.get("phase") in (30, 60, 90), True)
+        c.check(f, f"{gid} id matches its phase", str(gid).startswith(f"G{g.get('phase')}-"), True)
+        if g.get("phase") in (30, 60, 90):
+            want = last_workday_on_or_before(start + dt.timedelta(days=g["phase"]))
+            c.check(f, f"{gid} deadline = last workday on or before plan_start + {g['phase']} days",
+                    g.get("deadline"), want.isoformat())
+        c.check(f, f"{gid} source points at plan_ref", str(g.get("source")).endswith(f":{g.get('plan_ref')}"), True)
+        for t in g.get("linked_items", []):
+            c.check(f, f"{gid} linked item {t} is in commitments/todo.json", t in todo_ids, True)
+    for i, m in enumerate(plan["measures"]):
+        fields_ok(c, f, m, ("text", "baseline_by", "linked_items", "source"), dates=("baseline_by",),
+                  label=f"measures[{i}]")
+        for t in m.get("linked_items", []):
+            c.check(f, f"measures[{i}] linked item {t} is in commitments/todo.json", t in todo_ids, True)
+    # planted: exactly one goal with no evidence anywhere (G60-3)
+    c.check(f, "goals with no linked items", [g.get("goal_id") for g in plan["goals"] if not g.get("linked_items")],
+            ["G60-3"])
+
+
+def check_people_names(c):
+    f = "people/names.json"
+    doc = c.json(f)
+    names = doc["people"]
+    c.check(f, "has source", "source" in doc, True)
+    c.check(f, "display names are unique", len(set(names.values())), len(names))
+    for r in c.json("career/engineers.json")["engineers"]:
+        c.check(f"{f} vs career/engineers.json", f"{r['id']} name", names.get(r["id"]), r["name"])
+    for lid in lead_ids(c):
+        c.check(f"{f} vs leads/", f"{lid} name", names.get(lid), c.frontmatter(f"leads/{lid}.md")["name"])
+    c.check(f"{f} vs org.json", "director", names.get("marc"), c.json("org.json")["director"])
+    # the on-call rota names people by display name; each must map back to an id
+    rota = c.json("incidents/oncall-rota.json")
+    shown = {n for w in rota["rota"] for n in (w.get("primary"), w.get("secondary")) if n}
+    shown |= {n for p in rota["pools"].values() for n in p["responders"]}
+    for n in sorted(shown):
+        c.check(f"{f} vs incidents/oncall-rota.json", f"'{n}' has an id", n in names.values(), True)
+    for extra in ("vp-morgan", "pm-lee", "sam-okafor"):
+        c.check(f, f"covers {extra}", extra in names, True)
+    cust = doc["customers"]
+    c.check(f, "three customers, unique", (len(cust), len(set(cust))), (3, 3))
+
+
+def check_people_leave(c):
+    f = "people/leave.json"
+    doc = c.json(f)
+    names, squads = person_ids(c), squad_of(c)
+    for r in doc["leave"]:
+        label = f"{r.get('person_id')} {r.get('start')}"
+        if not fields_ok(c, f, r, ("person_id", "team", "start", "end", "kind", "source"), dates=("start", "end"),
+                         label=label):
+            continue
+        c.check(f, f"{label} person is in people/names.json", r["person_id"] in names, True)
+        c.check(f, f"{label} team = the person's squad", r["team"], squads.get(r["person_id"]))
+        c.check(f, f"{label} start <= end", r["start"] <= r["end"], True)
+    fw = doc["freeze_window"]
+    parse_date(c, f, "freeze_window start", fw["start"])
+    parse_date(c, f, "freeze_window end", fw["end"])
+    # planted: exactly one on-call week where the on-call person is on leave (lee-park, week of 2026-09-08)
+    names_to_id = {v: k for k, v in c.json("people/names.json")["people"].items()}
+    clashes = []
+    for w in c.json("incidents/oncall-rota.json")["rota"]:
+        ws = dt.date.fromisoformat(w["week_of"])
+        we = ws + dt.timedelta(days=6)
+        for role in ("primary", "secondary"):
+            pid = names_to_id.get(w.get(role))
+            for r in doc["leave"]:
+                if r.get("person_id") == pid and r["start"] <= we.isoformat() and r["end"] >= ws.isoformat():
+                    clashes.append(f"{pid} {w['week_of']}")
+    c.check(f"{f} vs incidents/oncall-rota.json", "on-call weeks with the on-call person on leave",
+            clashes, ["lee-park 2026-09-08"])
+
+
+def next_anniversary(start, as_of):
+    """The first anniversary of `start` on or after `as_of` (None before the first one)."""
+    for year in (as_of.year, as_of.year + 1):
+        try:
+            d = start.replace(year=year)
+        except ValueError:  # a 29 February start
+            d = dt.date(year, 3, 1)
+        if d >= as_of:
+            return d if d.year > start.year else None
+    return None
+
+
+def check_people_dates(c):
+    f = "people/dates.json"
+    doc = c.json(f)
+    as_of = dt.date.fromisoformat(doc["as_of"])
+    rows = doc["people"]
+    names = person_ids(c)
+    tenure = {r["id"]: r["tenure_years"] for r in c.json("career/engineers.json")["engineers"]}
+    for lid in lead_ids(c):
+        tenure[lid] = years_from_text(c.frontmatter(f"leads/{lid}.md")["tenure_at_company"])
+    good = []
+    for r in rows:
+        pid = r.get("person_id")
+        if not fields_ok(c, f, r, ("person_id", "start_date", "opt_out", "source"), ("birthday",), ("start_date",),
+                         label=pid):
+            continue
+        try:
+            dt.date.fromisoformat(r["start_date"])
+        except (TypeError, ValueError):
+            continue
+        good.append(r)
+        c.check(f, f"{pid} is in people/names.json", pid in names, True)
+        if "birthday" in r:
+            ok = bool(re.fullmatch(r"\d{2}-\d{2}", str(r["birthday"])))
+            if ok:
+                try:
+                    dt.date(2024, *map(int, r["birthday"].split("-")))  # a leap year, so 02-29 is valid
+                except ValueError:
+                    ok = False
+            c.check(f, f"{pid} birthday is MM-DD", ok, True)
+        if pid in tenure:
+            years = (as_of - dt.date.fromisoformat(r["start_date"])).days / 365.25
+            c.check(f, f"{pid} start_date agrees with stated tenure ({tenure[pid]} years)",
+                    round(years, 2), tenure[pid], tol=0.1)
+    ids = [r.get("person_id") for r in rows]
+    c.check(f, "person ids are unique", len(ids), len(set(ids)))
+    # planted: one anniversary in the 90-day window (lee-park), one opted-out person with one (sam-okafor)
+    in_window = {True: [], False: []}
+    for r in good:
+        a = next_anniversary(dt.date.fromisoformat(r["start_date"]), as_of)
+        if a and (a - as_of).days <= HORIZON_DAYS:
+            in_window[bool(r["opt_out"])].append(r["person_id"])
+    c.check(f, "work anniversaries in the next 90 days (not opted out)", in_window[False], ["lee-park"])
+    c.check(f, "work anniversaries in the next 90 days (opted out)", in_window[True], ["sam-okafor"])
+
+
+def check_credentials(c):
+    f = "credentials/expiry.json"
+    doc = c.json(f)
+    as_of = dt.date.fromisoformat(doc["as_of"])
+    squads = {s["id"] for s in c.json("org.json")["squads"]}
+    soon = []
+    for r in doc["credentials"]:
+        if not fields_ok(c, f, r, ("id", "system", "owner_team", "expires", "kind", "source"), dates=("expires",)):
+            continue
+        c.check(f, f"{r['id']} owner_team is a squad", r["owner_team"] in squads, True)
+        d = parse_date(c, f, f"{r['id']} expires", r["expires"])
+        if d and (d - as_of).days <= HORIZON_DAYS:
+            soon.append(r["id"])
+    ids = [r.get("id") for r in doc["credentials"]]
+    c.check(f, "credential ids are unique", len(ids), len(set(ids)))
+    c.check(f, "credentials expiring in the next 90 days", soon, ["CRED-02"])
+
+
+def check_principles(c):
+    f = "principles.json"
+    rows = c.json(f)["principles"]
+    for r in rows:
+        if fields_ok(c, f, r, ("id", "text", "kind", "source")):
+            c.check(f, f"{r['id']} kind is principle / initiative test",
+                    r["kind"] in ("principle", "initiative test"), True)
+    ids = [r.get("id") for r in rows]
+    c.check(f, "principle ids are unique", len(ids), len(set(ids)))
+
+
+def check_drop_fields(c):
+    """`performance` is a Drop field of career.engineers: every engineer record
+    carries it (so the loader test has something to drop) and no other fixture
+    does, at any depth."""
+    eng = c.json("career/engineers.json")["engineers"]
+    c.check("career/engineers.json", "every engineer has performance", all("performance" in r for r in eng), True)
+
+    def has_key(node, key):
+        if isinstance(node, dict):
+            return key in node or any(has_key(v, key) for v in node.values())
+        if isinstance(node, list):
+            return any(has_key(v, key) for v in node)
+        return False
+    for p in sorted(c.data.rglob("*.json")):
+        rel = p.relative_to(c.data).as_posix()
+        if rel == "career/engineers.json":
+            continue
+        try:
+            node = json.loads(p.read_text(encoding="utf-8-sig"))
+        except (OSError, json.JSONDecodeError) as e:
+            raise FixtureError(f"invalid JSON in {p}: {e}")
+        c.check(rel, "has no `performance` field (a career.engineers Drop field)", has_key(node, "performance"), False)
+
+
+F_DATA1_CHECKS = [
+    check_people_names, check_commitments_todo, check_one_on_ones, check_transcripts, check_calendar_events,
+    check_plan_onboarding, check_people_leave, check_people_dates, check_credentials, check_principles,
+    check_drop_fields,
+]
+
+
 CHECKS = [
     check_org, check_dependency_edges, check_engineers, check_leads, check_tenure_and_attrition,
     check_capacity_and_demand, check_tech_debt, check_cloud_spend, check_waste, check_okrs,
     check_support, check_risks, check_knowledge, check_vendors, check_oncall, check_quality,
     check_hiring, check_meetings, check_initiative, check_weekend_dates,
 ]
+CHECKS += F_DATA1_CHECKS  # new source keys (riva-todo-features)
 
 
 def main(argv=None):

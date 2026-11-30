@@ -61,6 +61,23 @@ Fields skills rely on:
 - `horizon_days`: how far ahead the list reaches
 - `as_of`
 
+### `calendar.events`
+
+Mock: `mock-data/calendar/events.json`
+Tier: internal
+Drop fields: none
+
+The director's own calendar over a window of days: every meeting and focus block on it, as the calendar read returns them.
+
+Fields skills rely on:
+- `events[]`: `start`, `end` (ISO date-times, local), `title`, `organizer_id` (person id), `attendee_count` (includes the calendar owner), `source` (the event's id)
+- `events[].recurring`; `series_id` (optional, present on every recurring event)
+- `events[].my_response`: organizer / accepted / tentative / declined
+- `events[].focus_block`: a solo block the owner set for themselves
+- `events[].recorded` (optional): whether the meeting tool records it
+- `window`: `start`, `end` of the days covered
+- `as_of`
+
 ### `career.engineer-ladder`
 
 Mock: `mock-data/career/engineer-ladder.md`
@@ -125,6 +142,60 @@ Fields skills rely on:
 - `watch_list[].recommended_action`
 - `attrition_ytd`: `departures`, `regretted`, `non_regretted`, `annualised_rate_pct`, `notable`
 - `tenure_distribution`: counts per band (`under_1yr`, `1_to_3yr`, `3_to_5yr`, `5yr_plus`) and a `read`
+
+### `checks.claims`
+
+Mock: command `python scripts/claims-check.py`
+Tier: shareable
+Drop fields: none
+
+The claims check for a finished report: re-runs the Check command of every row in the report's Figures table and compares the result with the stated value.
+
+Fields skills rely on:
+- Input: the report path, as the last argument
+- Exit code: 0 when every figure matches, 1 when any does not
+- Output: every mismatch, by fact id
+
+### `checks.leak`
+
+Mock: command `python scripts/leak-check.py`
+Tier: shareable
+Drop fields: none
+
+The leak check for a report about to be shared: finds people's and customers' names (from `people.names`) in it.
+
+Fields skills rely on:
+- Input: the report path, as the last argument
+- Exit code: 0 when the report is clean, 1 on any hit
+- Output: each hit with its line number
+
+### `commitments.todo`
+
+Mock: `mock-data/commitments/todo.json`
+Tier: private
+Drop fields: none
+
+The director's TODO list, one record per item, with completed items kept as evidence.
+
+Fields skills rely on:
+- `items[]`: `id`, `title`, `section`, `do` (the day to work on it), `quick` (under 15 minutes), `related[]`, `source` (file and line)
+- `items[].due`, `added`, `parent` (optional): the hard deadline, the day it was added, and the item it is a sub-item of
+- `items[].section`: free text; `Done` marks a completed item
+- `items[].related[]`: ids the item touches: onboarding goal ids (`plan.onboarding`), ADR, incident and credential ids, person ids, initiative and vendor ids
+- A named group meeting appears in `title` (for example "Platform sync: ..."), which is how meeting prep finds the items for it
+- `as_of`
+
+### `credentials.expiry`
+
+Mock: `mock-data/credentials/expiry.json`
+Tier: internal
+Drop fields: none
+
+API tokens, certificates and keys that expire, with the team that must rotate each. Metadata only; the secrets themselves are never in the source.
+
+Fields skills rely on:
+- `credentials[]`: `id`, `system`, `owner_team` (squad id), `expires`, `kind` (api-token / certificate / service-account-key), `source`
+- `as_of`
 
 ### `finops.cloud-spend`
 
@@ -278,6 +349,19 @@ Fields skills rely on:
 - `meetings[].note`: optional
 - `observations[]`: gaps already noticed, such as a decision no meeting owns
 
+### `meetings.transcripts`
+
+Mock: `mock-data/transcripts/*.md`
+Tier: private
+Drop fields: none
+
+One file per recorded meeting: a header block, then the transcript with numbered lines.
+
+Fields skills rely on:
+- Header (`key: value` lines between `---` lines): `date`, `title`, `organizer` (optional), `attendee_ids` (comma-separated person ids), `transcript_path`, `notes_path` (optional), `source`
+- `fact:` header lines, repeatable, written `fact: <line> | <text>`: the facts noted so far, each with the line it rests on (`facts[{text, ref}]`)
+- Body: one line per utterance, `NNN [hh:mm:ss] <person id>: <text>`; `NNN` is the line number that facts, decisions and actions cite
+
 ### `metrics.dora`
 
 Mock: `mock-data/metrics/dora.json`
@@ -354,6 +438,77 @@ Fields skills rely on:
 - `totals`: `engineering_headcount`, `monthly_people_cost_usd`, `annualised_people_cost_usd`
 - `notes[]`
 
+### `people.dates`
+
+Mock: `mock-data/people/dates.json`
+Tier: private
+Drop fields: none
+
+Birthdays and company start dates, for shout-out drafts.
+
+Fields skills rely on:
+- `people[]`: `person_id`, `start_date`, `opt_out`, `source`
+- `people[].birthday` (optional): `MM-DD`, no year
+- `opt_out: true`: leave the person out of every shout-out, birthday and anniversary alike
+- `as_of`
+
+### `people.leave`
+
+Mock: `mock-data/people/leave.json`
+Tier: private
+Drop fields: none
+
+Booked leave per person, for capacity over a window and on-call cover.
+
+Fields skills rely on:
+- `leave[]`: `person_id`, `team` (squad id), `start`, `end` (both inclusive), `kind` (vacation / personal / training, ...), `source`
+- Only weekdays count as working days lost
+- `freeze_window` (optional): `start`, `end` of the release freeze
+- `as_of`
+
+### `people.names`
+
+Mock: `mock-data/people/names.json`
+Tier: private
+Drop fields: none
+
+The only place a person id becomes a display name, plus the customer names that must never reach a shared report. The leak check reads it.
+
+Fields skills rely on:
+- `people`: person id -> display name, for every id any source uses
+- `customers[]`: customer names
+- `source`
+- Every other source names people by id; shareable output shows teams and roles, never these names
+
+### `people.one-on-ones`
+
+Mock: `mock-data/one-on-ones/*.json`
+Tier: private
+Drop fields: none
+
+One file per person the director holds 1:1s with: open topics, follow-ups, interests and the meeting log.
+
+Fields skills rely on:
+- `person_id`, `relationship` (manager / lead / skip / peer), `team` (optional), `source`
+- `open_topics[]`: `text`, `source` (file and line)
+- `follow_ups[]`: `text`, `owner` (person id), `by` (optional), `source`
+- `skills_interests[]`: `text`, `date`, `source`
+- `log[]`: `date`, `title`, `source`
+- Private only: `performance_notes[]`, `framework_notes[]` (each `text`, `date`, `source`). Only `growth-plan` and `attrition-watch` read them, and only at the private tier; every other skill skips them
+
+### `plan.onboarding`
+
+Mock: `mock-data/plan/onboarding.json`
+Tier: private
+Drop fields: none
+
+A 30/60/90-day onboarding plan: goals, the evidence that shows each is done, and the measures to baseline.
+
+Fields skills rely on:
+- `owner_id`, `manager_id`, `plan_start`, `as_of`
+- `goals[]`: `goal_id`, `text`, `plan_ref` (line in the plan), `phase` (30 / 60 / 90), `deadline`, `evidence_rule`, `linked_items[]` (`commitments.todo` ids), `source`
+- `measures[]`: `text`, `baseline_by`, `linked_items[]`, `source`
+
 ### `planning.capacity`
 
 Mock: `mock-data/planning/capacity.json`
@@ -382,6 +537,17 @@ Fields skills rely on:
 - `candidates[].depends_on[]`
 - `candidates[].business_value`
 - `demand_summary`: sprints per priority, `total_sprints`, `binding_constraint`
+
+### `principles`
+
+Mock: `mock-data/principles.json`
+Tier: shareable
+Drop fields: none
+
+The engineering principles, and the tests every initiative must pass before it is funded.
+
+Fields skills rely on:
+- `principles[]`: `id`, `text`, `kind` (principle / initiative test), `source`
 
 ### `quality.adr-log`
 

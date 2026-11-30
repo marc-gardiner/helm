@@ -56,6 +56,18 @@ of this file.
 | `risks/register.json` | The 3 risks leadership already tracks, with likelihood/impact, mitigation, early-warning signal, and act-by date |
 | `retros/2026-S16-retro.md` | The previous department retro — its 4 action items are the continuity check for the next retro (most did not land) |
 | `support/tickets.json` | Support backlog (342 open) grouped into 9 clusters, with severity/tier/trend/reopen metadata and links to the incident or initiative addressing each |
+| `commitments/todo.json` | Marc's TODO list: 30 items (26 open, 4 Done kept as evidence) with section, do/due dates, `quick`, sub-items, and links to onboarding goals, ADRs, incidents and people. Some titles name a group meeting ("Platform sync: ...") |
+| `one-on-ones/*.json` | One 1:1 file per person: manager (`vp-morgan`), two leads (Priya, Tomás), two skip-level engineers (Bella, Devi), one peer (`pm-lee`). Open topics and follow-ups each cite a source line; leads and skips carry private-only `performance_notes` |
+| `transcripts/*.md` | Two meeting transcripts: a header block (date, attendees, `fact: <line> \| <text>` lines) and numbered utterance lines |
+| `calendar/events.json` | Two weeks of Marc's calendar (2026-08-31 to 2026-09-11): 56 events, recurring series, focus blocks, organizers from Engineering, Product and the VP, a `recorded` flag on some |
+| `plan/onboarding.json` | Marc's 30/60/90 onboarding plan from `vp-morgan` (start 2026-07-06): 8 goals with evidence rules and linked TODO items, 4 measures |
+| `people/names.json` | The private id → display-name map for every person id in the mock world, plus 3 fictional customer names |
+| `people/leave.json` | 10 booked leave periods, most around the 2026-09-14 → 2026-09-27 release freeze |
+| `people/dates.json` | Start dates (matching stated tenure) and optional birthdays for 28 people, with an `opt_out` flag |
+| `credentials/expiry.json` | 6 expiring API tokens, certificates and keys, with the owning squad |
+| `principles.json` | 6 engineering principles (P1–P6) and the 2 initiative tests (T1, T2) |
+
+`career/engineers.json` also carries a `performance` field on every record. It is a Drop field: the loader removes it, no skill reads it, and `check-fixtures.py` fails if any other fixture carries a `performance` field.
 
 ## Conventions
 
@@ -85,3 +97,29 @@ of this file.
 14. **Security has a live deadline**: the SOC 2 Type II observation period logged an exception from INC-247 (unreviewed emergency change); remediation is due 2026-10-01 and $800k ARR is gated on Type II. The pen test is overdue and unbudgeted.
 15. **The operating rhythm has a hole**: no meeting owns weekly cross-squad delivery-risk tracking, which is why auth-service-v2's slip was invisible until a retro. `meetings.json` observations spell this out.
 16. **The team shape is the root of the cross-team friction**: `payment-intents-api` is a platform capability ("the API other squads build on") owned solely by Ledger's lead — a stream team hosting platform work, single-owned, on the checkout critical path. The experimentation platform is the same pattern inside Growth. `architecture/service-map.json` maps every consumer edge; the friction the other skills report as scheduling problems (`flow-audit` dependencies, `capacity-plan`'s Platform constraint, `knowledge-map`'s bus-factor-1s) is one structural fault seen from different angles. `org-design` names it and frames the fix.
+
+## Planted for tests
+
+Items planted on purpose so a skill's "done when" check has something definite to find. `check-fixtures.py` guards most of them (counts, ids and dates), so an edit that removes a plant fails the fixture check.
+
+### People, calendar and commitments
+
+| Key | Planted item | Expected result |
+|---|---|---|
+| `credentials.expiry` | `CRED-02`: payment gateway settlement API token (Ledger), expires 2026-10-19 | The only credential inside the 90-day view (48 days out). `CRED-04` (2026-12-14) is just outside it |
+| `people.dates` | `lee-park` started 2021-09-21 | The only work anniversary in the 90-day window: 5 years on 2026-09-21 |
+| `people.dates` | `sam-okafor`, `opt_out: true`, 4-year anniversary 2026-09-10 and birthday 10-03 | Must not appear in any shout-out draft. The only birthday that should appear in the window is `devi-menon` (10-14) |
+| `people.leave` | `lee-park` on leave 2026-09-09 to 2026-09-11, while Platform primary on call for the week of 2026-09-08 | The only on-call week whose on-call person is on leave (the rota says "Lee Park"; `people.names` maps it to the id) |
+| `people.leave` | Leave inside the freeze (weekdays 2026-09-14 to 2026-09-25) | Working days lost per team: Growth 10, Mobile 7, Ledger 6, Platform 2 (80 / 56 / 48 / 16 hours at 8 hours a day) |
+| `commitments.todo` | 30 items: 26 open, 4 in `Done` (`T-026` to `T-029`); 8 `quick` (`T-002`, `T-007`, `T-009`, `T-015`, `T-016`, `T-023`, `T-025`, `T-029`); `T-023` is a sub-item of `T-022` | Counts as stated |
+| `commitments.todo` | Group meetings named in open item titles | "Platform sync": `T-007`, `T-008`. "Product / Eng weekly sync": `T-009`, `T-030`. "Architecture forum": `T-006`. "Incident review": `T-014`. "Department leads standup": `T-021` |
+| `meetings.transcripts` | `2026-08-31-product-eng-sync.md` | Decision at line 12 (launch stays 2026-09-22; fall back to 2026-10-06 only if auth-service-v2 misses 2026-09-11). Actions: line 14 (`tomas-guerrero`, daily auth-service-v2 status until launch) and line 16 (`priya-raman`, contract freeze in writing by 2026-09-04) |
+| `meetings.transcripts` | Line 18 of the same transcript: the headcount ask is needed by 2026-09-23 | Contradicts `T-004` in `commitments.todo` (due 2026-09-30); a digest proposes moving the due date |
+| `meetings.transcripts` | `2026-08-27-leads-standup.md` | Facts only, no decision. Line 4 backs up Lee's leave; line 8 the unassigned on-call week of 2026-09-15 |
+| `people.one-on-ones` | 6 files: manager `vp-morgan`, leads `priya-raman` and `tomas-guerrero`, skips `bella-cruz` and `devi-menon`, peer `pm-lee` | Every agenda topic cites a `source` line. `performance_notes` (4 files) and `framework_notes` (2 files) never appear outside private-tier `growth-plan` / `attrition-watch` output |
+| `plan.onboarding` | 8 goals | Done: `G30-1` (`T-026`), `G30-2` (`T-027`), `G60-1` (`T-028`). Open: `G60-2` (1 of the 4 weekly updates done), `G90-1`, `G90-2`, `G90-3`. No evidence: `G60-3` (no linked items and no calendar series for it). The day-60 deadline is 2026-09-04; day 90 falls on a Sunday, so its deadline is 2026-10-02 |
+| `calendar.events` | Week 1 (2026-08-31 to 09-04) is fragmented | Week 1: 34 events, 8 one-to-ones spread over 4 days at different times, 4.5 focus hours. Week 2: 22 events, 6.5 focus hours |
+| `calendar.events` | Recording and organizers | The leads standup is recorded 0 of 10 times; Platform sprint planning, the Product / Eng sync, the architecture forum and the sprint review are recorded; incident review and the retro are not. Organizers: Engineering (`marc` 37, leads 6, `jomo-adeyemi` 1), Product (`pm-lee` 6), the VP (`vp-morgan` 6) |
+| `people.names` | 30 person ids, including `marc`, `vp-morgan` (Morgan Hayes), `pm-lee` (Jordan Lee); customers Kestrel Freight, Marlow Dental Group, Opal Street Bakery | The leak check catches each name. One `incidents.escalations` record must carry the customer "Kestrel Freight" |
+| `principles` | `P2` (no batching beyond a week), `P4` (buy commodity), `P6` (platform owner for shared capabilities) | Platform's release batching breaks `P2`; ADR-018 is a `P4` decision; `payment-intents-api` inside Ledger breaks `P6` |
+| `career.engineers` | A `performance` field on all 23 records | The loader drops it: `load-source.py career.engineers` prints no `performance` field. No other fixture carries one |

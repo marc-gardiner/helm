@@ -1,0 +1,19 @@
+{
+  "person_id": "pm-lee",
+  "relationship": "peer",
+  "team": "product",
+  "source": "one-on-ones/pm-lee.md",
+  "open_topics": [
+    { "text": "Unified Checkout go/no-go criteria for the 2026-09-15 call.", "source": "one-on-ones/pm-lee.md:6" },
+    { "text": "The dashboard-latency support cluster is rising and unranked.", "source": "one-on-ones/pm-lee.md:7" },
+    { "text": "Who books which meetings: Product owns the sprint review invite; Engineering owns planning.", "source": "one-on-ones/pm-lee.md:8" }
+  ],
+  "follow_ups": [
+    { "text": "Send the pricing-revamp one-pager before FY27 kickoff.", "owner": "pm-lee", "by": "2026-09-11", "source": "one-on-ones/pm-lee.md:12" },
+    { "text": "Send the FY27 demand-vs-capacity numbers.", "owner": "marc", "by": "2026-09-07", "source": "one-on-ones/pm-lee.md:13" }
+  ],
+  "skills_interests": [],
+  "log": [
+    { "date": "2026-08-20", "title": "Peer 1:1: roadmap demand, launch", "source": "one-on-ones/pm-lee.md:18" }
+  ]
+}

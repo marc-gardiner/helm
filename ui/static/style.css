@@ -85,3 +85,19 @@ details > summary { cursor: pointer; color: var(--muted); }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .chip { font-family: var(--mono); font-size: 12px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; }
+
+/* lane A: Sources and Skills */
+.small { font-size: 12px; }
+code.wrap { word-break: break-all; }
+.health { margin: 8px 0 12px; }
+.health .toolbar { margin: 0; }
+ul.findings { margin: 6px 0 0; padding-left: 18px; }
+.skill-card { display: flex; flex-direction: column; gap: 6px; }
+.card-private { box-shadow: inset 3px 0 0 var(--private); }
+.card-head { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.skill-name { font-weight: 700; font-size: 15px; margin-right: 4px; }
+.skill-desc { margin: 0; color: var(--muted); }
+.chip.mode { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+a.chip:hover { text-decoration: none; border-color: var(--accent); }
+.notice { background: var(--internal-soft); color: var(--internal); padding: 6px 12px; border-radius: 6px; }
+.lists { margin-top: 18px; }

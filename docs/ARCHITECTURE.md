@@ -112,8 +112,9 @@ Figure scripts run as subprocesses with an argument list, the config in force in
 | Run a skill (Phase 2): plan and refusals, the `claude -p` command, progress over SSE, time limit, cancel (process tree), checks on what it wrote | `runs.py` | `run.js`, `runs.js` |
 | The config in force, the request guard | `core.py`, `security.py`, `meta.py` | top bar in `app.js` |
 
-Its rules: loopback only, a per-session token swapped for an `HttpOnly; SameSite=Strict`
-cookie, `Host` and `Origin` checked, a strict CSP and no outbound call; writes only
+Its rules: loopback only, a per-session token the page sends as an `X-Helm-Token`
+header (no cookie: cookies reach every port on 127.0.0.1), `Host`, `Origin` and
+`Sec-Fetch-Site` checked, a strict CSP and no outbound call; writes only
 under `<output_dir>/.helm-ui/` (never a `.md`, since `drift-check.py` reads every one);
 with real data nothing runs on page load. Its tests are in `tests/ui/` (the API and the
 checks) and `tests/e2e/` (the real server and a headless Chrome or Edge clicking through

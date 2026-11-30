@@ -9,7 +9,9 @@ After that: items waiting for real data, and the product decision.
 
 ## To build next
 
-1. [ ] **Per-skill budget caps** — after about ten real runs, set a cap per skill from the recorded costs (decision 6).
+1. [ ] **UI low findings** — about 30 low-severity findings from the 2026-11-30 test pass, in `.untracked/ui-test/` (local, not committed): Markdown edge cases that render slowly, a stale Copy button on an open page, junction handling in the reports list, and similar.
+2. [ ] **Check `Bash(python scripts/*)` against `scripts/../`** — one cheap real run to confirm a skill run can't reach a script outside `scripts/` through the allow rule.
+3. [ ] **Per-skill budget caps** — after about ten real runs, set a cap per skill from the recorded costs (decision 6).
 
 ## Waiting for real data
 

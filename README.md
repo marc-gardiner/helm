@@ -56,7 +56,7 @@ same config as the skills (`--config`, else `HELM_CONFIG`, else the local config
 else the example) and keeps it until restart.
 
 Safety rules: it binds `127.0.0.1` only and is never hosted; the browser opens a
-one-time token link and every request needs that session's cookie; it makes no
+one-time token link, the page keeps the token for that port only and sends it with every request (no cookie, so other local programs never see it); it makes no
 outbound connection (Mermaid is vendored in `ui/static/vendor/`); it computes no
 numbers (every figure is a script's fact or a report's Figures row); it writes only
 under `<output_dir>/.helm-ui/` and never a `.md`; with a config that reads real data

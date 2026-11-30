@@ -198,14 +198,8 @@ def config_checks(ctx, keys, cfg, err):
     if hit:
         reasons.append("check-config W1 (a write word in a command) on a source this skill reads: "
                        + "; ".join(str(w.get("message", "")) for w in hit))
-    if cfg and not err:
-        try:
-            out_now = cc.resolve_path(cfg.get("output_dir") or ".untracked/").resolve()
-        except (TypeError, ValueError, OSError):
-            out_now = None
-        if out_now is None or os.path.normcase(str(out_now)) != os.path.normcase(str(ctx.output_dir)):
-            reasons.append(f"output_dir in the config changed since the UI started (it was {cc.shown(ctx.output_dir)}): "
-                           "restart the UI so it watches the folder the run will write to")
+    # No "output_dir changed since start" refusal: core.Context re-reads the config when it changes,
+    # so the UI already watches the folder the config names now, which is the folder the run writes to.
     return reasons, kinds, sources
 
 

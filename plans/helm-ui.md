@@ -304,16 +304,16 @@ automatically. (Decision 2.)
 | Rule | How |
 |---|---|
 | Loopback only | Bind `127.0.0.1`, never `0.0.0.0`; no option to change it |
-| Per-session token | `secrets.token_urlsafe(32)` at start; the opened URL carries it once, the server swaps it for an `HttpOnly; SameSite=Strict` cookie and redirects to strip it. Every request without the cookie gets 403 |
-| No DNS rebinding or cross-site requests | Reject any `Host` other than `127.0.0.1:<port>` / `localhost:<port>`; every POST needs a matching `Origin`. No CORS headers |
+| Per-session token | `secrets.token_urlsafe(32)` at start. The opened URL carries it; the page (static, no data) keeps it in `localStorage`, which is scoped to this origin and so to this port, removes it from the address bar, and sends it as an `X-Helm-Token` header on every `/api` request, live run events included (a fetch stream, not `EventSource`). No cookie: cookies on `127.0.0.1` are sent to every port, so any other local server would receive it. Every `/api` request without the right header gets 403; static files need no token. A missing or wrong token shows "Open the link `python ui/server.py` printed" |
+| No DNS rebinding or cross-site requests | Reject any `Host` other than `127.0.0.1:<port>` / `localhost:<port>`; reject any request whose `Sec-Fetch-Site` is present and not `same-origin`/`none`, and any foreign `Origin`; every POST needs a matching `Origin`; OPTIONS gets 403. No CORS headers. `http.server`'s own error pages carry the same headers. A refused request's body is read and dropped before the answer (Windows resets a connection closed with unread data) |
 | No external calls | Static files only from `ui/static/`; CSP `default-src 'self'; frame-ancestors 'none'`. A test fails if a static file contains `http://` or `https://`. The server opens no outbound connection itself |
 | Only allowed commands | Scripts in `scripts/` with an argument list, no shell, write flags refused (`check_command`, `command_file_write`). Phase 2: `claude` only, with a fixed argument shape |
 | Only allowed files | Report paths must resolve inside `output_dir`; no endpoint serves arbitrary files; no source content in Phase 1 |
 | Read-only | The UI writes only `<output_dir>/.helm-ui/`. Never sources, the config, reports, `docs/`, skills, or git |
 | Private tier marked | Red band on private reports, sources and skill cards; unknown script tier treated as private |
-| Sharing | Only through `share-check.py` for the chosen audience; the pass is tied to the file hash |
+| Sharing | Only through `share-check.py` for the chosen audience; the pass is tied to the file hash and the config's path and mtime |
 | `private` paths | Never put in a prompt, a URL, or a log line. A Phase 2 prompt is only `/<skill> <args>` |
-| Config resolution | The same rule as `CLAUDE.md` ("Resolution rule", steps 1–7): `--config`, else `HELM_CONFIG`, else `helm.config.local.toml`, else the example. Fixed for the server's life (restart to switch); passed to every subprocess as `HELM_CONFIG` |
+| Config resolution | The same rule as `CLAUDE.md` ("Resolution rule", steps 1–7): `--config`, else `HELM_CONFIG`, else `helm.config.local.toml`, else the example. The file is fixed for the server's life (restart to switch); passed to every subprocess as `HELM_CONFIG`. Its contents are re-read when it changes (mtime + size): real data, `today` and the checks follow the edit from the next request, and a check queued on page load is dropped if the config has turned to real data. A changed `output_dir` is followed too: the next plan watches and allows the new folder |
 | Run records hold private data | Stored under `output_dir` (git-ignored, or outside the repo for a real config: E6/E9 in `check-config.py`) |
 
 Phase 2 note: a skill run sends what it reads to the model through Claude Code,
@@ -440,10 +440,10 @@ like `tests/features/`.
 | Reports | Every `tests/baseline/*.md` parses the same as `report_parts.parse_report` and renders; a header-less baseline (`flow-audit.md`) shows "no header"; a `<script>` in a cell comes out escaped |
 | Checks | For each baseline report, the UI's claims status matches `claims-check.py`'s exit code under the example config; drift matches `drift-check.py`; share result matches `share-check.py` for both audiences |
 | Figures | An allowed script runs; `--write-baseline`, `--save`, a `>` redirect, a path outside `scripts/` are refused |
-| Security | No cookie → 403; wrong `Host` → 403; POST with a foreign `Origin` → 403; `../` in a report id → 404; server binds 127.0.0.1 only; static files contain no `http(s)://` |
+| Security | No `X-Helm-Token` header → 403 (a cookie is ignored); `Sec-Fetch-Site` cross-site → 403; wrong `Host` → 403; POST with a foreign `Origin` → 403; `../` in a report id → 404; server binds 127.0.0.1 only; static files contain no `http(s)://` |
 | No network | Tests replace `socket.create_connection` with one that raises, and still pass |
 | Phase 2 runner | A fake `claude` (a Python script set by `HELM_UI_CLAUDE`) prints canned stream-json and writes a report to a temp `output_dir`: success, denial, timeout, cancel, no report, check failure, server restart → `interrupted` |
-| Browser journeys (`tests/e2e/`) | The real server process and a headless Chrome or Edge, driven over the DevTools protocol (stdlib): token link → Home, every nav screen, a report's figures re-checked, a share-check enabling Copy, a figure run → fact history, a Mermaid diagram, no cookie → 403, real data runs nothing on load, a fake-claude run from the Skills screen to its result, signed out → no run. Any JavaScript error or failed request fails the journey; skipped, and named so, with no browser |
+| Browser journeys (`tests/e2e/`) | The real server process and a headless Chrome or Edge, driven over the DevTools protocol (stdlib): token link → Home, every nav screen, a report's figures re-checked, a share-check enabling Copy, a figure run → fact history, a Mermaid diagram, no token → 403 and a page on another local port can't use Helm, no screen wider than the window at 390/1024/1400 px, Home's checks panel queues and redraws, stale rows greyed, real data runs nothing on load, a fake-claude run from the Skills screen to its result, signed out → no run. Any JavaScript error or failed request fails the journey; skipped, and named so, with no browser |
 | Smoke | `python ui/server.py --smoke` starts on port 0 with the example config and a temp `output_dir` of baseline copies, calls every GET endpoint, exits 0 |
 
 Manual check per phase: open each screen on Windows, run one cheap skill (Phase 2).
@@ -511,6 +511,26 @@ What came out differently from the spec above once it was built:
 | 4 | Not signed in: Run button disabled with the reason | As specified: the form shows the reason and the plan button is disabled, so no plan is made. The plan endpoint still refuses on its own if called |
 | 5 | Task 2.5: one real run | `ops-calendar` with the example config on Opus: 2 minutes, **$0.79** against the $3 cap, status `done`, wrote `ops-calendar-2026-09-01.md` and `shout-outs-2026-09-01.md`, both green on claims-check and drift-check, no denials |
 | 6 | Manual check per phase | Browser journeys in `tests/e2e/` instead, run by `tests/run-tests.py`; the run journey caught a slow screen drawing over the run form (fixed in Phase 1; see its row 12) |
+
+## After testing (2026-11-30)
+
+Four testing agents (security, numbers, runs, usability) found 71 problems; the 6 high and 24 medium ones were fixed before merge. What changed in the design:
+
+| Area | Before | Now |
+|---|---|---|
+| Sign-in | Token swapped for a cookie | Token in `localStorage` and an `X-Helm-Token` header; `Sec-Fetch-Site` and `Origin` checked on GET too (see "Security and privacy") |
+| Config edits | Read once at start | Re-read when the file changes; real data, `today`, checks and runs follow it |
+| Run processes | `taskkill /T` on the pid | A Windows Job Object with kill-on-close (a process group elsewhere), `taskkill /T` as fallback; a run stops when the server stops, so a restart shows `interrupted`. A pid is trusted only with its creation time |
+| Run command | As in "The command" | Adds `--disallowedTools "Edit(<output_dir rule>/.helm-ui/**)"` (checked with one haiku run, $0.0029: the deny wins). After a run, `.helm-ui/` is diffed against the UI's own writes; changed `share/` and `cache/` files are deleted and the run is flagged |
+| Run record | — | Adds `pid_created`, `config_sha256`, `config_changed`, `warnings`, `state_changed`. The plan hashes the config; start refuses if it changed. Arguments with `<…>` / `[…]` placeholder syntax are refused |
+| Report Checks | `claims_check.run_checks` as is | Each Check first passes the explorer's `outside_file` test and a text refusal of network and drive-relative paths; a refused Check never runs |
+| Drift | `compare()` per report (quadratic) | One pass over every `.md`, keyed on every file's path, mtime and size, shared by Home and Reports: 322 reports in about 5 s cold, 0.1 s cached |
+| Report rows | Matched by line number | Matched by fact id and value; results from an older version greyed as stale |
+| Home "Checks failing" | Cached results as current | Queues missing checks (test data), says "Checking N reports…", lists stale and unchecked reports, polls `/api/checks-summary` until idle |
+| Figure explorer | Ran every script on open | Scripts whose usage needs an argument don't run bare; `--fact` in the args box is refused (use the fact filter) |
+| Layout | Desktop only | Fits 390 px: tables scroll in their own box, the config badge truncates, the top bar isn't sticky on narrow screens; dark mode uses dark text on light fills (every text-on-fill pair at least 4.5:1, tested) |
+
+Left for later: the low findings the fixes didn't already cover, in `.untracked/ui-test/` (not committed; about 30). Untested: whether `Bash(python scripts/*)` lets a run reach `python scripts/../x.py`; it depends on how Claude Code matches the rule.
 
 ## Decisions (Marc, 2026-11-30)
 

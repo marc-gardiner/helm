@@ -355,14 +355,17 @@ class ConfigChanges(Base):
             self.assertTrue(p["refused"])
             self.assertTrue(any("MCP" in x for x in p["reasons"]), p["reasons"])
 
-    def test_a_changed_output_dir_is_refused(self):
+    def test_a_changed_output_dir_is_followed(self):
+        # the UI re-reads the config, so a plan made after the edit watches and allows the new folder
         set_mode("success")
         with Running(reports=[]) as r:
-            other = (r.tmp / "elsewhere").as_posix()
-            self.edit(r, r"^output_dir\s*=.*$", f"output_dir = '{other}'")
+            other = r.tmp / "elsewhere"
+            other.mkdir()
+            self.edit(r, r"^output_dir\s*=.*$", f"output_dir = '{other.as_posix()}'")
             p = runs.plan(r.ctx, "ops-calendar")
-            self.assertTrue(p["refused"])
-            self.assertTrue(any("output_dir" in x for x in p["reasons"]), p["reasons"])
+            self.assertFalse(p["refused"], p.get("reasons"))
+            self.assertEqual(Path(r.ctx.output_dir), other.resolve())
+            self.assertTrue(any("elsewhere" in a for a in p["command"]), p["command"])
 
     def test_a_config_changed_during_the_run_is_noted(self):
         with Running(reports=[]) as r:

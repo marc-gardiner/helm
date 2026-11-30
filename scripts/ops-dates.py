@@ -8,14 +8,16 @@
     python scripts/ops-dates.py --shout-outs                         # the draft, on stdout
 
 Reads, through the config (--config, else HELM_CONFIG, local, example):
-  internal  calendar.business-events, vendors.vendors (notice deadlines),
+  internal  calendar.business-events (a multi-day event such as the release
+            freeze is one item, on its first day in the window, titled
+            "<title> <date> to <end>"), vendors.vendors (notice deadlines),
             finops.commitments (decision_due), quality.adr-log (decision_needed_by
             on proposed ADRs), initiatives (launch commitment, milestone due dates),
             incidents.oncall-rota (unassigned weeks), credentials.expiry,
             calendar.events (one-off meetings with others)
   private   commitments.todo (due dates of open items), people.dates (work
             anniversaries and birthdays; opt_out respected), people.leave
-            (leave periods and the freeze window)
+            (leave periods)
 `--max-tier internal` skips every private key, so the result can feed a report
 that will be shared (leads-note's "Coming up"). Dates held only in free text
 (security.posture) are not parsed here; the skill reads them itself.
@@ -126,8 +128,13 @@ def compute(config=None, horizon=90, max_tier="private"):
 
     ev = load("calendar.business-events", config, read, missing)
     for e in (ev or {}).get("events") or []:
-        d = day(e.get("date"))
-        if within(d):
+        d, last = day(e.get("date")), day(e.get("end"))
+        if d and last and last >= d:
+            # A multi-day event (the release freeze): listed once, on its first day in the window.
+            if d <= end and last >= today:
+                items.append(item(max(d, today), f"{e.get('title', '')} {d.isoformat()} to {last.isoformat()}",
+                                  e.get("type", "event"), e.get("id", ""), prep=e.get("prep", "")))
+        elif within(d):
             items.append(item(d, e.get("title", ""), e.get("type", "event"), e.get("id", ""), prep=e.get("prep", "")))
 
     def merge_or_add(new, subject):
@@ -226,11 +233,6 @@ def compute(config=None, horizon=90, max_tier="private"):
                 items.append(item(d, f"{p.get('person_id')} {what}", "people", p.get("source", "")))
         leave = load("people.leave", config, read, missing)
         if leave:
-            fw = leave.get("freeze_window") or {}
-            fs, fe = day(fw.get("start")), day(fw.get("end"))
-            if fs and fe and fs <= end and fe >= today:
-                items.append(item(max(fs, today), f"Release freeze {fs.isoformat()} to {fe.isoformat()}", "delivery",
-                                  "people.leave:freeze_window"))
             for lv in leave.get("leave") or []:
                 s, f = day(lv.get("start")), day(lv.get("end"))
                 if s and f and s <= end and f >= today:

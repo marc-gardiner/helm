@@ -1,6 +1,6 @@
 ---
 name: quality-review
-argument-hint: "[squad|all] [sprint-range] | baseline"
+argument-hint: "[squad|all] [sprint-range] | baseline | flaky"
 description: >
   Audit quality engineering across the squads: quality-signal trends (escaped defects, flaky tests,
   mutation score, build health), a shift-left scorecard of how much quality work happens before code
@@ -8,9 +8,10 @@ description: >
   should have been caught — ending in ranked quality interventions with named owners. Reads the
   quality, standards, and DORA sources directly. Activate on "quality review", "/quality-review",
   "quality engineering audit", "shift-left check", "why is our change failure rate up", "escaped
-  defects", "test health", "Sonar baseline", "quality KR baseline", "mutation testing status".
-  `baseline` = the per-repo Sonar baseline for a quality key result plus mutation-testing status
-  per team. Produces a report in the configured output_dir.
+  defects", "test health", "Sonar baseline", "quality KR baseline", "mutation testing status",
+  "flaky tests", "worst flaky tests", "quarantined tests". `baseline` = the per-repo Sonar baseline
+  for a quality key result plus mutation-testing status per team. `flaky` = flake rate per team and
+  repo, the worst tests and the quarantine list. Produces a report in the configured output_dir.
 ---
 
 # quality-review
@@ -35,9 +36,15 @@ Marc and the leads where the quality process is leaking.
 - [ ] Escaped-defect root-stage analysis for the current sprint: where the defects should have been caught, and what that says about the process.
 - [ ] Sonar baseline per repo (from `python scripts/sonar-baseline.py`): coverage, new-code coverage, the new-code bar the gate enforces (or "no real bar" when its condition can't fail), meets / below, blocker + critical issues, scanner version.
 - [ ] Mutation-testing status per team: projects measured of total ("2 of 3", "not measured") and the mean score of the measured ones; "not measured" is a finding.
+- [ ] Flaky tests (from `python scripts/flaky-tests.py`): flake rate per team and per repo, the 5 worst tests with their owner team, the quarantined count and list, tests first seen 90+ days ago, and any test with no owner team or owned by another team.
 - [ ] Top 3 quality interventions, each with squad, named owner, expected effect, tradeoff.
 - [ ] Report opens with `templates/_header.md` and ends with a Figures table; every Sonar number has a `python scripts/sonar-baseline.py --fact <id>` Check, and `claims-check.py` and `drift-check.py` pass.
 - [ ] Report written to `<output_dir>/quality-review-<date>.md`.
+
+### `flaky` mode
+- [ ] Only the flaky-test section (phase 1c): the department line (tests, flaky failures, runs, rate), the per-team table with the interest score `tech-debt` uses, the per-repo table, the worst tests, quarantine and ownership gaps.
+- [ ] Every figure from `scripts/flaky-tests.py`, with its `--fact` Check.
+- [ ] Report written to `<output_dir>/quality-flaky-<date>.md`.
 
 ### `baseline` mode
 - [ ] Only the Sonar baseline and the mutation-testing status, framed as the starting point of a quality key result: the department line (projects, mean coverage, how many meet their new-code bar, how many have no real bar), the per-repo table, the per-team mutation table.
@@ -52,12 +59,13 @@ Marc and the leads where the quality process is leaking.
 - `metrics.dora` — CFR and MTTR, to connect quality practice to reliability outcome
 - `incidents.postmortems` + `incidents.oncall-rota` — incidents that trace back to a quality gap
 - `quality.sonar` — per-repo gate, conditions, coverage, issues, scanner version, mutation score
+- `quality.flaky-tests` — per test: repo, team, owner team, runs, flaky failures (failed, then passed on retry), first seen, quarantined
 
 ## Phases
 
 ### 0 — Scope
 Parse `$ARGUMENTS`. Default: all squads, every sprint in the source (S15–S18 in the mock data). A squad name narrows every
-section. `baseline` runs only phases 1b and 6.
+section. `baseline` runs only phases 1b and 6; `flaky` runs only phases 1c and 6.
 
 ### 1 — Quality signals
 Per squad, current-sprint value + trend arrow vs the first sprint in range. Flag: escaped defects rising
@@ -75,6 +83,22 @@ testing measured on how many of its projects, and the mean score. Cross-check th
 measured scores against `mutation_score_pct` in `quality.quality-signals` for the
 latest sprint; a mismatch is a data finding. If `quality.sonar` has no data, write
 "no data for quality.sonar" and skip this section.
+
+### 1c — Flaky tests
+Run `python scripts/flaky-tests.py` (`--json` for everything). Copy its numbers; do
+not recompute them. Per team and per repo: tests, runs, flaky failures, flake rate.
+The worst 5 tests by flaky failures, with repo, owner team, quarantined or not, and
+first seen. Then three findings the script lists:
+- **Quarantined** tests still run but no longer block a merge. Quarantine is a
+  holding pen, not a fix: a quarantined test first seen 90+ days ago is lost
+  coverage nobody is paying back. Name it.
+- **No owner team**: nobody will fix it. Ask the team whose repo runs it to take it.
+- **Owned by another team**: the fix waits on that team's backlog. Name both teams.
+
+The rate here is per test run (flaky failures ÷ runs). `flaky_test_rate_pct` in
+`quality.quality-signals` is per CI run, so the two numbers differ; compare the
+ranking of the teams, not the values. If `quality.flaky-tests` has no data, write
+"no data for quality.flaky-tests" and use the quality-signals rate alone.
 
 ### 2 — Shift-left scorecard
 The six checks per squad as a yes/partial/no grid. Flag any `trend: regressed`.
@@ -106,14 +130,17 @@ Ledger quality".
 Open with `templates/_header.md` (Config, As of, Tier, Sources, Summary). End with
 the Figures table: one row per Sonar figure stated, fact ids as the script names
 them (`sonar.<repo>.new-coverage`, `mutation.<team>.status`, ...), each with its
-`python scripts/sonar-baseline.py --fact <id>` Check. Save to
+`python scripts/sonar-baseline.py --fact <id>` Check, and one row per flaky-test
+figure (team, repo and test rates, counts and id lists, as `scripts/flaky-tests.py`
+names them) with its `python scripts/flaky-tests.py --fact <id>` Check. Save to
 `<output_dir>/quality-review-<date>.md` (or `quality-baseline-<date>.md` in
-`baseline` mode). End with the single biggest quality leak and the one fix to start
+`baseline` mode, `quality-flaky-<date>.md` in `flaky` mode). End with the single biggest quality leak and the one fix to start
 this week.
 
 ## House rules
 
 - Connect practice to outcome. A shift-left "no" is only interesting next to the escaped-defect number it produced.
+- A flaky test is a test nobody believes. Quarantine buys time; it is not a fix, and the time runs out.
 - "Not measured" is a finding, not a blank — especially mutation score (and, in the mock data, mobile release gates).
 - In the mock data, Platform's strong practice has a cost (52-min suite → batching). Name tradeoffs both ways; the goal is not maximum gates everywhere.
 - A baseline is only useful if the next run measures the same thing. Keep the fact ids stable and the bar the gate's own, not a number picked for the report.

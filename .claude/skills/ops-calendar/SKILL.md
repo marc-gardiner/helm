@@ -43,7 +43,7 @@ shout-out. The shout-out is a draft file for Marc; nothing leaves the machine.
 
 ## Data it reads
 
-- `calendar.business-events` — the event list + prep notes
+- `calendar.business-events` — the event list + prep notes, including the release freeze (one multi-day event)
 - `calendar.events` — real meetings: the one-off meetings with others in the window
 - `vendors.vendors` — `notice_deadline`, `auto_renew`, utilisation
 - `initiatives` — launch commitments, go/no-go dates, milestone due dates
@@ -54,7 +54,7 @@ shout-out. The shout-out is a draft file for Marc; nothing leaves the machine.
 - `leads.profiles` — review-cycle timing if relevant
 - `credentials.expiry` — API tokens, certificates and keys that expire, with the owner team
 - `commitments.todo` — due dates of open TODO items
-- `people.leave` — leave periods and the release freeze window
+- `people.leave` — leave periods (the release freeze itself is an event in `calendar.business-events`)
 - `people.dates` — work anniversaries and birthdays for the shout-out draft; `opt_out` respected
 
 ## Phases

@@ -64,6 +64,7 @@ alert change is a **draft** for him to apply.
 - `org.ownership-claims` — who each source says owns each alerted service
 - `people.leave` — booked leave, against the rota
 - `people.names` — only to match the rota's display names to person ids; names never appear in the report
+- `calendar.business-events` — the release freeze window, read against the rota
 
 `org.ownership-claims`, `people.leave` and `people.names` are private-tier keys, so
 a report that runs the routing-ownership or leave-cover sections is **private**.
@@ -169,8 +170,11 @@ minutes, but the rota only gets there after the squad lead at 30 minutes).
 ### 9 — On-call cover vs leave
 Every rota week where the primary or secondary is on leave, with the leave dates;
 each unassigned week; and per week, how many of each pool's responders are
-available (flag under 4). Name the freeze window from `people.leave` when one is
-set, so holiday and freeze cover is read together.
+available (flag under 4). Name the release freeze from `calendar.business-events`
+and the rota weeks inside it (the script's `oncall.freeze-window` and
+`oncall.freeze-weeks`), so holiday and freeze cover is read together. With no data
+for that key, or no freeze scheduled, say the window is unknown; never take it from
+memory.
 
 ### 10 — Cuts by issue type
 Escalations by type and by team: count, median pickup, median time to resolve,

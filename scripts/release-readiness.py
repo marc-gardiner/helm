@@ -4,8 +4,10 @@
     python scripts/release-readiness.py [--release VERSION] [--freeze START END]
                                         [--rollout VERSION] [--config PATH] [--json | --fact ID]
 
-Reads `release.checklists` and `work.tickets` through the config. "Today" is the
-config's `today`, else the real date.
+Reads `release.checklists` and `work.tickets` through the config, and the release
+freeze from `calendar.business-events` (the event with `freeze: true`, from `date` to
+`end`: the one in force today, else the next). `--freeze START END` overrides it and
+then the calendar is not read. "Today" is the config's `today`, else the real date.
 
 Per release (each `releases[]` record, checked against its `checklist_team`'s
 release checklist):
@@ -18,7 +20,8 @@ release checklist):
     missing, so the item is open. An open item that needs evidence on a release whose date
     has passed is `no evidence`; on an upcoming release it is `not yet`.
 
-Freeze readiness (`--freeze START END`, inclusive ISO dates): the releases dated
+Freeze readiness (the calendar's freeze window, or `--freeze START END`, inclusive ISO
+dates): the releases dated
 inside the window, and every ticket whose `fix_versions` names one of them (the
 version itself, or its last part after a dash: `4.2.0` for `mobile-4.2.0`). A
 ticket that is not done is risky when it is not started (to-do), stuck (more
@@ -39,6 +42,7 @@ Facts (`--fact`):
     release.<version>.monitoring        "set" or "GAP"
     release.<version>.no-evidence       required items with neither evidence nor a skip reason, past releases
     release.<version>.open-required     the same count on any release
+    freeze.window                       "<start> to <end>", from the calendar or --freeze
     freeze.releases, freeze.items, freeze.done, freeze.risky, freeze.not-started, freeze.risky-ids
     rollout.<version>.target, rollout.<version>.days-to-target,
     rollout.<version>.tickets-done ("done/total"), rollout.<version>.test-steps-done ("done/total")
@@ -49,7 +53,12 @@ missing every `release.*`, `freeze.*` and `rollout.*` fact reads "no data for
 release.checklists"; with `work.tickets` missing the ticket counts (freeze.items,
 freeze.done, freeze.risky, freeze.not-started, freeze.risky-ids,
 rollout.<version>.tickets-done) read "no data for work.tickets" and the checklist
-facts still print. Exit 0.
+facts still print. Exit 0. With no `--freeze` and no data for
+`calendar.business-events`, every `freeze.*` fact reads "no data for
+calendar.business-events" (the window is unknown, never guessed); with calendar data
+but no freeze in force or ahead, `freeze.window` reads "none scheduled" and the
+other `freeze.*` facts are not computed (exit 1 for them). A freeze event with no valid
+`end` stops the run (exit 1).
 
 Read-only. Standard library only.
 """
@@ -195,6 +204,8 @@ def no_data_fact(result, fact_id):
     when `release.checklists` has no data), or None."""
     if "release.checklists" in result["no_data"] and fact_id.startswith(("release.", "freeze.", "rollout.")):
         return ft.no_data_text("release.checklists")
+    if ft.FREEZE_KEY in result["no_data"] and fact_id.startswith("freeze."):
+        return ft.no_data_text(ft.FREEZE_KEY)
     return None
 
 
@@ -224,6 +235,7 @@ def facts(assessed, fz, ro, missing=()):
     if fz is not None:
         risky = [i for i in fz["items"] if i["risks"]]
         out.update({
+            "freeze.window": f"{fz['start']} to {fz['end']}",
             "freeze.releases": len(fz["releases"]), "freeze.items": len(fz["items"]),
             "freeze.done": sum(1 for i in fz["items"] if i["done"]), "freeze.risky": len(risky),
             "freeze.not-started": sum(1 for i in fz["items"] if "not started" in i["risks"]),
@@ -242,32 +254,46 @@ def facts(assessed, fz, ro, missing=()):
 
 
 def run(config=None, release=None, freeze_window=None, rollout_version=None):
+    """`freeze_window` is the --freeze override (START, END); without it the window comes from
+    calendar.business-events (fact_tool.freeze_window)."""
     cfg = ls.load_config(config)
     today = today_of(cfg)
     rc, tix = ls.load("release.checklists", cfg), ls.load("work.tickets", cfg)
     missing = [k for k, data in (("release.checklists", rc), ("work.tickets", tix)) if ft.no_data(data)]
+    window = ft.freeze_window(cfg, freeze_window)
+    if window["note"] and not window["read"]:
+        missing.append(ft.FREEZE_KEY)  # no data for the calendar: the freeze facts say so
+    sources = [k for k in ("release.checklists", "work.tickets") if k not in missing]
+    if window["read"]:
+        sources.append(ft.FREEZE_KEY)
     tickets = [] if "work.tickets" in missing else tix.get("tickets") or []
     if "release.checklists" in missing:
-        return {"today": today.isoformat(), "no_data": missing, "releases": [], "freeze": None, "rollout": None,
-                "facts": facts([], None, None, missing)}
+        return {"today": today.isoformat(), "no_data": missing, "sources_read": sources, "freeze_window": window,
+                "releases": [], "freeze": None, "rollout": None, "facts": facts([], None, None, missing)}
     checklists, releases = rc.get("checklists") or [], rc.get("releases") or []
     chosen = [r for r in releases if release in (None, "all", r["version"])]
     if release not in (None, "all") and not chosen:
         raise ls.SourceError(f"no release {release} in release.checklists")
     assessed = [assess_release(r, checklists, today) for r in chosen]
     fz = None
-    if freeze_window:
-        start, end = (date.fromisoformat(d) for d in freeze_window)
-        fz = freeze(releases, tickets, start, end)
+    if window["start"] is not None:
+        fz = freeze(releases, tickets, window["start"], window["end"])
+        fz["source"] = window["source"]
     ro = rollout(rollout_version, releases, checklists, tickets, today) if rollout_version else None
-    return {"today": today.isoformat(), "no_data": missing, "releases": assessed, "freeze": fz, "rollout": ro,
-            "facts": facts(assessed, fz, ro, missing)}
+    out = facts(assessed, fz, ro, missing)
+    if fz is None and ft.FREEZE_KEY not in missing:
+        out["freeze.window"] = "none scheduled"
+    return {"today": today.isoformat(), "no_data": missing, "sources_read": sources, "freeze_window": window,
+            "releases": assessed, "freeze": fz, "rollout": ro, "facts": out}
 
 
 def table(result):
     out = [f"Release readiness (today {result['today']})", ""]
     for k in result["no_data"]:
-        out.append(ft.no_data_text(k) + (": freeze and rollout ticket counts are unknown" if k == "work.tickets" else ""))
+        if k == ft.FREEZE_KEY:
+            out.append(result["freeze_window"]["note"])
+        else:
+            out.append(ft.no_data_text(k) + (": freeze and rollout ticket counts are unknown" if k == "work.tickets" else ""))
     if "release.checklists" in result["no_data"]:
         return "\n".join(out)
     if result["no_data"]:
@@ -281,7 +307,7 @@ def table(result):
             out.append(f"  skipped: {a['version']} {s['stage']}: {s['item']} ({s['reason']})")
     fz = result["freeze"]
     if fz is not None:
-        out += ["", f"Freeze {fz['start']} -> {fz['end']}: releases {', '.join(fz['releases']) or 'none'}"]
+        out += ["", f"Freeze {fz['start']} -> {fz['end']} (from {fz['source']}): releases {', '.join(fz['releases']) or 'none'}"]
         for i in fz["items"]:
             out.append(f"  {i['key']:<9} {i['team']:<9} {i['status']:<12} {'; '.join(i['risks']) or '-':<28} {i['proposal']}")
     ro = result["rollout"]
@@ -297,7 +323,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config", help="config file (default: HELM_CONFIG, then local, then example)")
     ap.add_argument("--release", help="one release version (default: all)")
-    ap.add_argument("--freeze", nargs=2, metavar=("START", "END"), help="freeze window, ISO dates, inclusive")
+    ap.add_argument("--freeze", nargs=2, metavar=("START", "END"),
+                    help="freeze window, ISO dates, inclusive (default: the freeze event in calendar.business-events)")
     ap.add_argument("--rollout", metavar="VERSION", help="track the rollout of one release")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--json", action="store_true", help="print every result as JSON")
@@ -308,7 +335,7 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         result = run(args.config, args.release, args.freeze, args.rollout)
-    except (ls.SourceError, ValueError) as e:
+    except (ls.SourceError, ft.SourceError, ValueError) as e:
         print(f"release-readiness: {e}", file=sys.stderr)
         return 1
     if args.fact:
@@ -316,8 +343,9 @@ def main(argv=None):
             print(no_data_fact(result, args.fact))
             return 0
         elif args.fact not in result["facts"]:
-            print(f"release-readiness: no fact {args.fact} (freeze.* needs --freeze, rollout.* needs --rollout)",
-                  file=sys.stderr)
+            why = (result["freeze_window"]["note"] if args.fact.startswith("freeze.") and result["freeze_window"]["note"]
+                   else "rollout.* needs --rollout")
+            print(f"release-readiness: no fact {args.fact} ({why})", file=sys.stderr)
             return 1
         print(result["facts"][args.fact])
     elif args.json:

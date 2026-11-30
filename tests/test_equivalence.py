@@ -69,7 +69,14 @@ ALLOWED_WIDENING = {
     "exec-brief": {"support.tickets"},
     # plans/riva-todo-features.md E4: the hours mode needs the roster (person moves)
     # and the on-call rota (on-call hours inside the window).
-    "capacity-plan": {"career.engineers", "incidents.oncall-rota"},
+    # ROADMAP item 2: the hours window falls back to the release freeze event in
+    # `calendar.business-events` when neither the arguments nor the hours view give one.
+    "capacity-plan": {"career.engineers", "incidents.oncall-rota", "calendar.business-events"},
+    # ROADMAP item 2: on-call cover names the release freeze from `calendar.business-events`
+    # (it used to sit in private `people.leave`).
+    "incident-review": {"calendar.business-events"},
+    # ROADMAP item 5: flake rate per team and repo, worst tests, quarantine.
+    "quality-review": {"quality.flaky-tests"},
     # E8: the requisition business case cites the capacity-in-hours figures, whose
     # script reads the on-call rota and the team roster in org.
     "hiring-kit": {"incidents.oncall-rota", "org"},
@@ -77,7 +84,8 @@ ALLOWED_WIDENING = {
     "knowledge-map": {"org"},
     # E21: the paydown check compares a package lead's level with the owning team's
     # engineers, and leaves the squad leads in org out of that comparison.
-    "tech-debt": {"career.engineers", "org"},
+    # ROADMAP item 5: flaky tests priced as interest on the 1-5 scale.
+    "tech-debt": {"career.engineers", "org", "quality.flaky-tests"},
 }
 
 

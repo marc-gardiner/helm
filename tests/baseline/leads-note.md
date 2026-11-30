@@ -5,7 +5,7 @@ Sources: `org`, `decisions`, `release.checklists`, `credentials.expiry`, `qualit
 
 ## Summary
 - **Main finding:** The auth-v2 cutover on 2026-09-10 spans Ledger and Platform and has no go/no-go owner and no rollback step yet.
-- **Headline numbers:** 9 asks of the leads in the next 14 days, 7 rows once shared asks are merged (`release.checklists`, `quality.adr-log`, `initiatives`, `incidents.oncall-rota`, `credentials.expiry`); 1 decision since 2026-08-18 (`decisions`); 19 dated items coming up (`calendar.business-events`, `calendar.events`, `initiatives`).
+- **Headline numbers:** 9 asks of the leads in the next 14 days, 7 rows once shared asks are merged (`release.checklists`, `quality.adr-log`, `initiatives`, `incidents.oncall-rota`, `credentials.expiry`); 1 decision since 2026-08-18 (`decisions`); 20 dated items coming up (`calendar.business-events`, `calendar.events`, `initiatives`).
 - **Decisions asked for:** Ledger and Platform leads — one go/no-go owner for the auth-v2 cutover, by 2026-09-08; all leads — which squad takes the on-call week of 2026-09-15, by 2026-09-12.
 - **Open questions:** none.
 
@@ -27,7 +27,7 @@ Before the 2026-09-15 kickoff: name the auth-v2 cutover owner and staff the 2026
 | Ledger lead | Plan the rotation of CRED-02 (payment gateway settlement API token, expires 2026-10-19) | 2026-10-05 |
 
 ## Coming up (next 14 days)
-19 dated items in all; these change a lead's week.
+20 dated items in all; these change a lead's week.
 
 | Date | What | Type |
 |---|---|---|
@@ -35,6 +35,7 @@ Before the 2026-09-15 kickoff: name the auth-v2 cutover owner and staff the 2026
 | 2026-09-08 | Mid-year performance review cycle opens | people |
 | 2026-09-10 | ADR-018 decision; CrashScope notice deadline | governance / vendor |
 | 2026-09-11 | auth-service-v2 due; Datawatch and FeatureGate notice deadlines | delivery / vendor |
+| 2026-09-14 | Release freeze starts (to 2026-09-27); only the checkout release ships inside it | delivery |
 | 2026-09-15 | FY27 planning kickoff; checkout-ui due; on-call week with no squad | planning / delivery |
 
 ## FYI
@@ -47,4 +48,4 @@ Before the 2026-09-15 kickoff: name the auth-v2 cutover owner and staff the 2026
 |---|---|---|---|---|
 | leads.asks.14d | Asks of the leads in the next 14 days | 9 | `release.checklists`, `quality.adr-log`, `initiatives`, `incidents.oncall-rota`, `credentials.expiry` | `python scripts/leads-note-inputs.py --fact leads.asks.14d` |
 | leads.decisions-since.2026-08-18 | Decisions made since 2026-08-18 | 1 | `decisions` | `python scripts/leads-note-inputs.py --fact leads.decisions-since.2026-08-18` |
-| ops.items-in-window.14d-internal | Dated items in the next 14 days | 19 | `calendar.business-events`, `calendar.events`, `initiatives` | `python scripts/ops-dates.py --max-tier internal --horizon 14 --fact ops.items-in-window.14d-internal` |
+| ops.items-in-window.14d-internal | Dated items in the next 14 days | 20 | `calendar.business-events`, `calendar.events`, `initiatives` | `python scripts/ops-dates.py --max-tier internal --horizon 14 --fact ops.items-in-window.14d-internal` |

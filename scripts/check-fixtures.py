@@ -891,9 +891,8 @@ def check_people_leave(c):
         c.check(f, f"{label} person is in people/names.json", r["person_id"] in names, True)
         c.check(f, f"{label} team = the person's squad", r["team"], squads.get(r["person_id"]))
         c.check(f, f"{label} start <= end", r["start"] <= r["end"], True)
-    fw = doc["freeze_window"]
-    parse_date(c, f, "freeze_window start", fw["start"])
-    parse_date(c, f, "freeze_window end", fw["end"])
+    # The freeze window lives in calendar/business-events.json now (check_freeze_window); one source of truth.
+    c.check(f, "no freeze_window here (the freeze is a calendar.business-events event)", "freeze_window" in doc, False)
     # planted: exactly one on-call week where the on-call person is on leave (lee-park, week of 2026-09-08)
     names_to_id = {v: k for k, v in c.json("people/names.json")["people"].items()}
     clashes = []
@@ -1558,10 +1557,97 @@ def check_ai_adoption(c):
     p.done()
 
 
+def check_freeze_window(c):
+    """The release freeze is one dated event in calendar.business-events (`freeze: true`, `date` to
+    `end`), and the fixtures that plan around it agree with it."""
+    f = "calendar/business-events.json"
+    freezes = [e for e in c.json(f)["events"] if e.get("freeze") is True]
+    c.check(f, "exactly one release freeze event", [e.get("id") for e in freezes], ["release-freeze-2026-09"])
+    if len(freezes) != 1:
+        return
+    e = freezes[0]
+    start, end = parse_date(c, f, "freeze date", e.get("date")), parse_date(c, f, "freeze end", e.get("end"))
+    if not (start and end):
+        return
+    c.check(f, "freeze starts on or before it ends", start <= end, True)
+    win = c.json("planning/capacity.json")["hours_view"]["window"]
+    c.check(f"{f} vs planning/capacity.json", "hours_view window = the freeze", (win["start"], win["end"]),
+            (e["date"], e["end"]))
+    # planted: exactly one release dated inside the freeze
+    inside = [r["version"] for r in c.json("release/checklists.json")["releases"]
+              if start <= dt.date.fromisoformat(r["date"]) <= end]
+    c.check(f"{f} vs release/checklists.json", "releases dated inside the freeze", inside, ["checkout-2026.09.22"])
+    # planted: working days of leave inside the freeze, per team (mock-data/README.md)
+    lost = {}
+    for r in c.json("people/leave.json")["leave"]:
+        d, last = max(dt.date.fromisoformat(r["start"]), start), min(dt.date.fromisoformat(r["end"]), end)
+        while d <= last:
+            if d.weekday() < 5:
+                lost[r["team"]] = lost.get(r["team"], 0) + 1
+            d += dt.timedelta(days=1)
+    c.check(f"{f} vs people/leave.json", "leave weekdays inside the freeze per team", lost,
+            {"growth": 10, "mobile": 7, "ledger": 6, "platform": 2})
+
+
+def check_flaky_tests(c):
+    """quality.flaky-tests: field list, cross-references to repos.settings and org, counts that
+    make sense, and the planted results in mock-data/README.md."""
+    f = "quality/flaky-tests.json"
+    data = c.json(f)
+    repos = {r["repo"]: r for r in c.json("repos/settings.json")["repos"]}
+    p = Problems(c, f, "field list, dates and cross-references")
+    p.need(isinstance(data.get("window_days"), int) and data["window_days"] > 0, "window_days is not a positive whole number")
+    p.date("as_of", data.get("as_of"))
+    tests = data["tests"]
+    for t in tests:
+        name = t.get("id", "?")
+        if not p.fields(name, t, {"id", "test", "repo", "team", "owner_team", "runs", "flaky_failures", "first_seen",
+                                  "quarantined", "source"}):
+            continue
+        p.date(f"{name} first_seen", t["first_seen"])
+        p.need(str(t["first_seen"]) <= data["as_of"], f"{name}: first seen after as_of")
+        p.need(t["repo"] in repos, f"{name}: repo {t['repo']} not in repos.settings")
+        if t["repo"] in repos:
+            p.need(t["team"] in repos[t["repo"]]["teams"], f"{name}: team {t['team']} does not own {t['repo']}")
+        p.need(t["owner_team"] is None or t["owner_team"] in SQUADS, f"{name}: unknown owner_team {t['owner_team']!r}")
+        p.need(isinstance(t["quarantined"], bool), f"{name}: quarantined is not true/false")
+        ok = all(isinstance(t[k], int) and not isinstance(t[k], bool) and t[k] >= 0 for k in ("runs", "flaky_failures"))
+        p.need(ok, f"{name}: runs and flaky_failures must be whole numbers")
+        p.need(not ok or 0 < t["flaky_failures"] <= t["runs"], f"{name}: flaky_failures must be 1..runs")
+    p.done()
+    ids = [t.get("id") for t in tests]
+    c.check(f, "test ids are unique", len(ids), len(set(ids)))
+    # The teams rank the same way as flaky_test_rate_pct in quality-signals (latest sprint), though the units differ.
+    runs, fails = {}, {}
+    for t in tests:
+        runs[t["team"]] = runs.get(t["team"], 0) + t["runs"]
+        fails[t["team"]] = fails.get(t["team"], 0) + t["flaky_failures"]
+    mine = sorted(runs, key=lambda s: -fails[s] / runs[s])
+    qs = c.json("quality/quality-signals.json")["squads"]
+    theirs = sorted(qs, key=lambda s: -qs[s][-1]["flaky_test_rate_pct"])
+    c.check(f"{f} vs quality/quality-signals.json", "teams rank the same by flake rate", mine, theirs)
+    # planted (mock-data/README.md "Planted for tests")
+    as_of = dt.date.fromisoformat(data["as_of"])
+    c.check(f, "planted: totals (tests, runs, flaky failures)", (len(tests), sum(runs.values()), sum(fails.values())),
+            (15, 5830, 221))
+    c.check(f, "planted: flaky failures per team", fails, {"growth": 143, "ledger": 46, "mobile": 23, "platform": 9})
+    c.check(f, "planted: quarantined", [t["id"] for t in tests if t["quarantined"]], ["FT-02", "FT-05", "FT-08", "FT-11"])
+    c.check(f, "planted: no owner team", [t["id"] for t in tests if not t["owner_team"]], ["FT-05"])
+    c.check(f, "planted: owned by another team", [t["id"] for t in tests if t["owner_team"] and t["owner_team"] != t["team"]],
+            ["FT-06", "FT-13"])
+    c.check(f, "planted: first seen 90+ days before as_of",
+            [t["id"] for t in tests if (as_of - dt.date.fromisoformat(t["first_seen"])).days >= 90],
+            ["FT-01", "FT-02", "FT-05", "FT-11"])
+    c.check(f, "planted: FT-13 is the analytics SDK test in the disputed mobile-app/sdk/analytics/ path",
+            any(cl.get("unit_id") == "mobile-app/sdk/analytics/" for cl in c.json("org/ownership-claims.json")["claims"]),
+            True)
+
+
 OPS_CHECKS = [
     check_incident_policy, check_escalations, check_reviews, check_alerts, check_tickets, check_boards,
     check_repos, check_sonar, check_ci_usage, check_decisions, check_ownership_claims,
     check_release_checklists, check_security_findings, check_code_activity, check_ai_adoption,
+    check_freeze_window, check_flaky_tests,
 ]
 
 

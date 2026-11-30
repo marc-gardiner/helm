@@ -5,7 +5,7 @@ plans/helm-ui.md, "Phase 2: running a skill". One run at a time. A run is planne
 
     claude -p "/<skill> <args>" --output-format stream-json --verbose --permission-mode dontAsk
       --permission-prompts none --setting-sources project --strict-mcp-config
-      --allowedTools Read Glob Grep "Bash(python scripts/*)" [Bash(<run>) ...] "Edit(<output_dir rule>/**)"
+      --allowedTools Read Glob Grep "Bash(python scripts/<name>.py *)"... [Bash(<run>) ...] "Edit(<output_dir rule>/**)"
       --disallowedTools WebFetch WebSearch PowerShell "Edit(<output_dir rule>/.helm-ui/**)"
       --max-budget-usd <cap> --session-id <uuid> --model <model> [--add-dir <output_dir>]
 
@@ -259,12 +259,26 @@ def state_rule(ctx):
     return f"Edit({root}/.helm-ui/**)"
 
 
+SCRIPT_FILE = re.compile(r"^[A-Za-z0-9_-]+\.py$")
+
+
+def script_rules(folder=None):
+    """One Bash allow rule per script in scripts/: `Bash(python scripts/<name>.py *)`, built from the
+    folder, sorted. Not the wildcard `Bash(python scripts/*)`: a real run (Claude Code 2.1.332) showed it
+    lets `python scripts/../x.py` through, while a per-script rule denies that and every other escape
+    tried (plans/helm-ui.md, "The command"). The rule also matches the bare `python scripts/<name>.py`.
+    A file name with any other character (a space, a bracket) gets no rule, so no name can change a rule's shape."""
+    folder = Path(folder) if folder else core.SCRIPTS
+    names = sorted(p.name for p in folder.glob("*.py") if p.is_file() and SCRIPT_FILE.match(p.name))
+    return [f"Bash(python scripts/{n} *)" for n in names]
+
+
 def build_command(ctx, skill, args, model, budget, session_id, keys, sources=None):
     """The argv for one run. The prompt is only /<skill> <args>. `sources` is the config's [sources]
     as checked (default: the server's start-up copy)."""
     argv = claude_argv() or ["claude"]
     rule, outside = edit_rule(ctx)
-    allowed = ["Read", "Glob", "Grep", "Bash(python scripts/*)"]
+    allowed = ["Read", "Glob", "Grep", *script_rules()]
     if sources is None:
         sources = ctx.config.get("sources") or {}
     for k in keys:

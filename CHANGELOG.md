@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### UI runs: one allow rule per script, 2026-11-30
+
+A skill run from the UI can no longer run a Python file outside `scripts/`. The old rule, `Bash(python scripts/*)`, let `python scripts/../x.py` through in a real Claude Code run; the run command now allows each script in `scripts/` by name, and every escape tried is denied.
+
+#### Changed
+
+- **`ui/helm_ui/runs.py`**: `script_rules()` builds one `Bash(python scripts/<name>.py *)` rule per script in `scripts/` (sorted; a file name with any character outside `A-Za-z0-9_-` gets none), in place of `Bash(python scripts/*)`. Checked with three real Haiku runs in a scratch project ($0.011, Claude Code 2.1.332): the wildcard let `scripts/../x.py` run; the per-script rule denied it and `scripts\..\x.py`, `./scripts/../x.py`, absolute paths, `;`, `&&`, pipes, `$(…)`, `python -c` and `scripts/ok.py/../../x.py`, while `python scripts/ok.py` with or without arguments still ran.
+- **`tests/ui/test_runs.py`**: the command-shape test checks the per-script rules and that the wildcard is gone; a new test checks the rules come from the folder and skip odd file names.
+- **`plans/helm-ui.md`**: "The command" allowed-tools table, a "Verified at build time" row with every variant's outcome, and "After testing".
+
 ### Local UI, Phase 2 (run skills), 2026-11-30
 
 Skills can now be run from the UI: pick a skill, see what it may read and what it may cost, approve, and watch it work. The run is Claude Code on Opus with a $3 cap, allowed to read, run Helm's own scripts and write only to the report folder; the reports it writes are checked the same way as any other. The first real run (`ops-calendar`) cost $0.79 and both its reports passed their checks.

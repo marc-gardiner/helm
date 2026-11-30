@@ -34,7 +34,8 @@ roster; `world-model.team-mismatch` counts people, not claims.
 
 Answers: when an earlier snapshot in <output_dir> (or --previous PATH) records
 `answer: {owner_team, source, date}` on a unit, the answer is carried forward. An earlier
-snapshot that can't be read stops the run (exit 1, naming the file) so no answer is lost.
+snapshot that can't be read, or a --previous that is not a file, stops the run (exit 1, naming the file)
+so no answer is lost.
 `org` with no data stops it too, and --write refuses a snapshot that fails check-snapshot.
 
 Read-only on every source. --write writes one file, into output_dir only.
@@ -367,6 +368,8 @@ def main(argv=None):
     try:
         cfg = kit.config(args.config)
         out_dir = kit.output_dir(cfg)
+        if args.previous and not Path(args.previous).is_file():  # a named file that's missing is a typo, not "no answers"
+            raise kit.ls.SourceError(f"no such file for --previous: {args.previous}")
         previous = args.previous or latest_previous(out_dir)
         snap = build(cfg, previous)
     except kit.ls.SourceError as e:

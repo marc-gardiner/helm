@@ -9,7 +9,8 @@
 
 Reads `repos.settings`, `quality.sonar` and `ci.usage` (duplicate checks; optional).
 The previous scorecard is --previous, else the latest repo-standards-*.json in
-output_dir (read before --save overwrites today's). It proposes fixes; it changes nothing.
+output_dir (read before --save overwrites today's). A --previous that is not a file stops the run
+(exit 1, naming it): it is a typo, not a first run. It proposes fixes; it changes nothing.
 
 Checks (id: what passes):
   gate-required       every protected branch requires the sonar/quality-gate check
@@ -274,6 +275,9 @@ def main(argv=None):
         print(f"repo-standards: {e}", file=sys.stderr)
         return 1
     out_dir = kit.output_dir(cfg)
+    if args.previous and not Path(args.previous).is_file():  # a named file that's missing is a typo, not a first run
+        print(f"repo-standards: no such file for --previous: {args.previous}", file=sys.stderr)
+        return 1
     prev_path = Path(args.previous) if args.previous else latest_previous(out_dir)
     prev = None
     if prev_path and prev_path.is_file():

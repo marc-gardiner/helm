@@ -282,7 +282,6 @@ class TestHB338(unittest.TestCase):
     file": world-model --write then overwrites today's snapshot and its recorded answer; repo-standards
     calls it a first run."""
 
-    @bughunt
     def test_world_model_missing_previous_keeps_the_answer(self):  # HB-338: answer overwritten
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "out"
@@ -302,7 +301,6 @@ class TestHB338(unittest.TestCase):
             self.assertNotEqual(code, 0, text)
             self.assertIn("world-model-2026-9-01.json", text + err)
 
-    @bughunt
     def test_repo_standards_missing_previous_is_not_a_first_run(self):  # HB-338: false "first run"
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d)

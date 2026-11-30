@@ -16,7 +16,9 @@ to walk out (a lead or high flight risk first); the learner is the first seconda
 who counts as coverage, else the same-squad engineer at E3 or above with the
 fewest system roles (then lower flight risk, then longer tenure). A system the
 source already pairs (`systems[].learner`) keeps that pair. Owner team is checked
-against `org.ownership-claims` (or the world-model snapshot in <output_dir>).
+against `org.ownership-claims` (or the world-model snapshot in <output_dir>: the
+newest `world-model-<date>.json` there that check-snapshot.py passes, matched with
+or without its `system:` / `repo:` prefix; see team_data.find_snapshot).
 
 --compare REPORT checks a hand-run report (the pilot): which at-risk systems the
 report does not mention, and which systems it mentions that are not at risk
@@ -59,6 +61,7 @@ def run(cfg, squad=None):
     else:
         risk_of = lambda pid: td.flight_risk(pid, people, signals)  # noqa: E731
     own = td.Ownership(cfg)
+    notes.extend(own.skipped)  # a snapshot passed over (unreadable, or check-snapshot rejects it)
     if own.basis == "none":
         notes.append("no data for org.ownership-claims: owner team not checked")
     elif own.basis == "claims":

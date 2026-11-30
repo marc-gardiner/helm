@@ -8,7 +8,8 @@ lead_id, reviewer_id?, cover_id?, source). For each package:
 
   lead / reviewer / cover   the person id, or "gap" (missing, or the same person as the lead)
   domain owner              the team that owns the package's domain: the world-model snapshot
-                            in <output_dir> when there is one, else `org.ownership-claims`.
+                            in <output_dir> when there is one (the newest valid
+                            `world-model-<date>.json`; see team_data.find_snapshot), else `org.ownership-claims`.
                             When the claims disagree or name no owner, the debt item's squad
                             is used and the report says so
   most senior               is the lead at the highest engineer level (`career.engineers`,
@@ -43,6 +44,7 @@ def run(cfg, squad=None):
     if not any(not p["lead"] for p in people.values()):
         notes.append("no data for career.engineers: seniority not checked")
     own = td.Ownership(cfg)
+    notes.extend(own.skipped)  # a snapshot passed over (unreadable, or check-snapshot rejects it)
     notes.append({"snapshot": f"domain owners from the snapshot {own.snapshot}",
                   "claims": "no snapshot: domain owners from org.ownership-claims",
                   "none": "no data for org.ownership-claims and no snapshot: owner = the debt item's squad"}[own.basis])

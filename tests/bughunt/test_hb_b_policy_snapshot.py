@@ -94,7 +94,6 @@ class TestHB217(unittest.TestCase):
 
 
 class TestHB218(unittest.TestCase):
-    @bughunt
     def test_the_snapshot_world_model_writes_is_matched(self):  # HB-218: world-model writes ids "system:x"; readers look up "x" -> every system unclaimed / missing
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t)
@@ -122,7 +121,6 @@ class TestHB218(unittest.TestCase):
 
 
 class TestHB219(unittest.TestCase):
-    @bughunt
     def test_a_snapshot_in_a_subfolder_of_output_dir_is_not_used(self):  # HB-219: team_data.find_snapshot searches every subfolder (rglob)
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "out"
@@ -137,6 +135,24 @@ class TestHB219(unittest.TestCase):
             code, res, err = run("bus-factor", "--config", cfg, "--json")
             self.assertEqual(code, 0, err)
             self.assertEqual(json.loads(res)["ownership_basis"], "claims")
+
+    def test_the_newest_valid_snapshot_is_used(self):  # HB-219 (fixer): newest valid world-model-<date>.json; a bad one is passed over and named
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "out"
+            out.mkdir()
+            shutil.copy(REPO / "tests" / "fixtures" / "snapshot" / "world-model.json", out / "world-model-2026-08-01.json")
+            (out / "world-model-2026-09-01.json").write_text(json.dumps({"as_of": "2026-09-01", "units": []}),
+                                                             encoding="utf-8")  # newer, but check-snapshot rejects it
+            cfg = config(t, output_dir=out)
+            code, res, err = run("bus-factor", "--config", cfg, "--json")
+            self.assertEqual(code, 0, err)
+            res = json.loads(res)
+            self.assertEqual(res["ownership_basis"], "snapshot")
+            self.assertIn("world-model-2026-08-01.json", res["snapshot"])
+            self.assertTrue(any("world-model-2026-09-01.json" in str(n) and "check-snapshot" in str(n)
+                                for n in res["notes"]), res["notes"])
+            code, res, err = run("escalation-stats", "--config", cfg, "--fact", "alerts.snapshot")
+            self.assertIn("world-model-2026-08-01.json", res, err)
 
 
 if __name__ == "__main__":

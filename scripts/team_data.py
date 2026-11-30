@@ -13,6 +13,7 @@ Read-only. Standard library only.
 import datetime as dt
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -131,29 +132,77 @@ def overlap_weekdays(a_start, a_end, b_start, b_end):
 
 # -- ownership -------------------------------------------------------------
 
-def find_snapshot(cfg):
-    """The newest world-model snapshot in <output_dir> (by name), or None."""
+SNAPSHOT_NAME = re.compile(r"^world-model-(\d{4}-\d{2}-\d{2})\.json$")  # what world-model.py --write names it
+UNIT_KIND_ORDER = ("system", "repo", "path")  # a bare id that is both a system and a repo means the system
+_check_snapshot = None
+
+
+def snapshot_errors(data):
+    """check-snapshot.py's problems with a snapshot (empty when it is valid)."""
+    global _check_snapshot
+    if _check_snapshot is None:
+        spec = importlib.util.spec_from_file_location("check_snapshot", REPO / "scripts" / "check-snapshot.py")
+        _check_snapshot = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_check_snapshot)
+    return _check_snapshot.check(json.loads(json.dumps(data)))  # check() may fill in missing lists: use a copy
+
+
+def find_snapshot(cfg, skipped=None):
+    """(path, data) for the newest valid world-model snapshot in <output_dir> itself, or None.
+
+    Only files directly in <output_dir> named `world-model-<YYYY-MM-DD>.json` (the name
+    world-model.py writes) count, never one in a subfolder (an archive or a scratch copy;
+    HB-219). Newest date first; a file that can't be read or that check-snapshot.py rejects is
+    passed over for the next one, and named in `skipped` (a list) when one is given."""
     folder = output_dir(cfg)
     if not folder.is_dir():
         return None
-    found = sorted(p for p in folder.rglob("*world-model*.json") if p.is_file())
-    for p in reversed(found):
+    found = sorted((m.group(1), p) for p in folder.glob("world-model-*.json")
+                   if p.is_file() and (m := SNAPSHOT_NAME.match(p.name)))
+    for _date, p in reversed(found):
         try:
             data = json.loads(p.read_text(encoding="utf-8-sig"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            continue
-        if isinstance(data, dict) and isinstance(data.get("units"), list):
-            return p, data
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+            why = f"can't read it ({e})"
+        else:
+            errors = snapshot_errors(data)
+            if not errors:
+                return p, data
+            more = f"; {len(errors) - 1} more" if len(errors) > 1 else ""
+            why = f"fails check-snapshot ({errors[0]}{more})"
+        if skipped is not None:
+            skipped.append(f"snapshot {ls.cc.shown(p)} not used: {why}")
     return None
+
+
+def bare_id(unit):
+    """A snapshot unit's id without its `<kind>:` prefix: world-model.py writes `system:x`,
+    `repo:x`, `path:x/y/`; other scripts and the claims name the unit `x` (HB-218)."""
+    uid, kind = str(unit.get("id") or ""), unit.get("kind")
+    return uid[len(kind) + 1:] if kind and uid.startswith(f"{kind}:") else uid
+
+
+def snapshot_unit(snap, ref):
+    """The snapshot unit that `ref` names: by full id (`system:x`) or bare id (`x`); when a bare id
+    is both a system and a repo, the system. None when no unit matches."""
+    units = [u for u in (snap or {}).get("units") or [] if isinstance(u, dict)]
+    for u in units:
+        if u.get("id") == ref:
+            return u
+    matches = [u for u in units if bare_id(u) == ref]
+    rank = {k: i for i, k in enumerate(UNIT_KIND_ORDER)}
+    return min(matches, key=lambda u: rank.get(u.get("kind"), len(rank)), default=None)
 
 
 class Ownership:
     """Who owns a unit: from the snapshot when one exists, else from org.ownership-claims."""
 
     def __init__(self, cfg):
-        snap = find_snapshot(cfg)
+        self.skipped = []
+        snap = find_snapshot(cfg, self.skipped)
         self.snapshot = ls.cc.shown(snap[0]) if snap else None
         self.units = {}
+        self._snap = snap[1] if snap else None
         if snap:
             for u in snap[1].get("units", []):
                 claims = [c.get("owner_team") for c in u.get("claims", [])]
@@ -174,6 +223,9 @@ class Ownership:
         """(owner_team or None, status): status is agreed / conflict / no-owner / unclaimed / no-data."""
         if self.basis == "none":
             return None, "no-data"
+        if self._snap is not None:  # match `x` to the snapshot's `system:x` / `repo:x` (HB-218)
+            u = snapshot_unit(self._snap, unit_id)
+            unit_id = u.get("id") if u else None
         if unit_id not in self.units:
             return None, "unclaimed"
         team, claims = self.units[unit_id]

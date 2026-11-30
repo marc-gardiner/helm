@@ -153,7 +153,8 @@ was never tracked, and INC-252 was found from store reviews).
 Unrouted alerts and noisy alerts by id, with fires and actions. For each alert, the
 owner the ownership claims give for its service: **agreed**, **conflict** (sources
 disagree: name them and who to ask), **no owner**. If a world-model snapshot
-(`world-model*.json`) is in `<output_dir>`, use its `owner_team` for the service;
+(`world-model-<date>.json`, the newest one in `<output_dir>` itself that
+`check-snapshot.py` passes, as the script picks it) is there, use its `owner_team` for the service;
 otherwise write "no snapshot" — never build ownership from memory. Propose a route
 for each unrouted alert as a draft only. A source that is `none` for an alerting
 system (only one alert source may be connected) is listed as "no data for <key>".

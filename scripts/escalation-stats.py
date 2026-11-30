@@ -15,7 +15,9 @@ scripts/load-source.py:
   work.tickets           to match each review action to its ticket
   alerts.rules           alert owner, route, fires and actions
   org.ownership-claims   who owns each alert's service (and, when one is in
-                         output_dir, the world-model snapshot `world-model*.json`)
+                         output_dir, the newest world-model snapshot `world-model-<date>.json`
+                         that check-snapshot.py passes; units match with or
+                         without world-model's `system:` / `repo:` prefix)
   incidents.oncall-rota  who is on call each week, and the pools
   people.leave           booked leave, against the rota
   people.names           to turn the rota's display names into person ids
@@ -61,6 +63,9 @@ REPO = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("load_source", REPO / "scripts" / "load-source.py")
 ls = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ls)
+_spec = importlib.util.spec_from_file_location("team_data", REPO / "scripts" / "team_data.py")
+td = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(td)  # the snapshot readers, shared with bus-factor and paydown-check
 
 STALE_DAYS = 30
 NOISY_FIRES = 50
@@ -240,20 +245,13 @@ def action_rows(reviews, tickets, today):
 
 # -- alerts and who owns them ---------------------------------------------
 
-def find_snapshot(cfg):
-    out = cfg.get("output_dir")
-    if not out:
+def find_snapshot(cfg, skipped=None):
+    """(path, snapshot) or (None, None): team_data's reader, so every script picks the same file
+    (the newest valid `world-model-<date>.json` in <output_dir> itself)."""
+    if not cfg.get("output_dir"):
         return None, None
-    folder = ls.cc.resolve_path(out)
-    found = sorted(folder.glob("world-model*.json")) if folder.is_dir() else []
-    for path in reversed(found):
-        try:
-            snap = json.loads(path.read_text(encoding="utf-8-sig"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            continue
-        if isinstance(snap, dict) and isinstance(snap.get("units"), list):
-            return path, snap
-    return None, None
+    found = td.find_snapshot(cfg, skipped)
+    return found if found else (None, None)
 
 
 def claimed_owner(claims, unit):
@@ -273,10 +271,14 @@ def claimed_owner(claims, unit):
 def snapshot_owner(snap, unit):
     if not snap:
         return None
-    for u in snap.get("units") or []:
-        if u.get("id") == unit or (u.get("kind") in ("system", "repo") and unit in (u.get("repo"), u.get("path"))):
-            return {"owner_team": u.get("owner_team"),
-                    "conflict": any(c.get("unit") == u.get("id") for c in snap.get("conflicts") or [])}
+    # world-model.py writes `system:x` / `repo:x`; an alert names the service `x` (HB-218).
+    u = td.snapshot_unit(snap, unit)
+    if u is None:
+        u = next((u for u in snap.get("units") or [] if isinstance(u, dict)
+                  and u.get("kind") in ("system", "repo") and unit and unit in (u.get("repo"), u.get("path"))), None)
+    if u is not None:
+        return {"owner_team": u.get("owner_team"),
+                "conflict": any(c.get("unit") == u.get("id") for c in snap.get("conflicts") or [])}
     return {"owner_team": None, "conflict": False, "missing": True}
 
 
@@ -429,7 +431,9 @@ def compute(cfg):
     alerts = data["alerts.rules"]
     if alerts is not None:
         claims = data["org.ownership-claims"]
-        snap_path, snap = find_snapshot(cfg)
+        skipped = []
+        snap_path, snap = find_snapshot(cfg, skipped)
+        res["no_data"].extend(skipped)
         res["snapshot"] = ls.cc.shown(snap_path) if snap_path else "no snapshot"
         rows = alert_rows(alerts.get("alerts") or [], (claims or {}).get("claims") if claims else None, snap)
         res["alerts"] = rows

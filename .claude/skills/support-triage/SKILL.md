@@ -1,14 +1,17 @@
 ---
 name: support-triage
-argument-hint: "[squad|all]"
+argument-hint: "[squad|all] [--code-health]"
 description: >
   Analyse the support ticket backlog to find the most impactful fixes: cluster tickets by root
   cause, score each cluster by impact (volume x severity x weighted customer tier x trend, adjusted
   for reopen rate and escalations) against fix effort, and produce a ranked "fix these" list with
   quick wins and strategic fixes called out separately. Cross-references incidents, initiatives, and
-  quality signals so fixes already in motion are not double-counted. Reads the support tickets source
+  quality signals so fixes already in motion are not double-counted. With --code-health, also maps
+  support clusters onto code hot spots (churn and defect fixes) under a match test fixed before the
+  data is read, and states whether the shapes match — the business case for paydown, either way. Reads the support tickets source
   directly. Activate on "support triage", "/support-triage", "support backlog", "most impactful
-  fixes", "what should we fix from support", "ticket analysis". Produces a report in the configured output_dir.
+  fixes", "what should we fix from support", "ticket analysis", "code health vs customer pain",
+  "do our hot spots match support pain", "business case for paydown". Produces a report in the configured output_dir.
 ---
 
 # support-triage
@@ -32,6 +35,7 @@ it hands Marc and the leads the ranked list to pull from.
 - [ ] "Quick wins" — S-effort clusters with a meaningful score, called out even if not top-ranked.
 - [ ] "Strategic fixes" — clusters whose real fix is an initiative in flight, with the support-load reduction quantified.
 - [ ] "Not worth prioritising now" stated explicitly.
+- [ ] **Code health vs customer pain** (`--code-health`): the match test written out *before* the result; the cluster→module map; the hot / pain / match table; the verdict stated whichever way it falls — every count from `scripts/code-pain-match.py` in the Figures table with its Check; `python scripts/claims-check.py <report>` passes.
 - [ ] Report written to `<output_dir>/support-triage-<date>.md`.
 
 ## Data it reads
@@ -41,6 +45,7 @@ it hands Marc and the leads the ranked list to pull from.
 - `initiatives` — initiatives that would close a cluster (e.g., in the mock data, TICK-CHK-01 ↔ Unified Checkout)
 - `quality.quality-signals` — escaped-defect corroboration
 - `metrics.dora` — CFR context for regression-driven clusters
+- `code.activity` — code hot spots: 90-day churn and defect-fix commits per module, owning team (for `--code-health`)
 
 ## The impact score
 
@@ -88,6 +93,35 @@ worth.
   load it removes.
 - **Not now:** low score / long tail — say so explicitly.
 
+### 3a — Code health vs customer pain (`--code-health`)
+The question: does the code that hurts the team (hot spots) line up with the code
+that hurts customers (support pain)? If yes, paying down those modules is also a
+support fix; if no, the two cases have to be made separately. The test is fixed
+**before** `code.activity` is read, and is the one in `scripts/code-pain-match.py`:
+
+| Term | Definition |
+|---|---|
+| hot spot | a module with 40+ commits and 5+ defect-fix commits in 90 days |
+| pain | a module whose mapped clusters hold 20+ tickets |
+| match | a module that is both |
+| overlap | matches ÷ modules that are hot or in pain |
+| verdict | overlap 60%+ "shapes match", 30–59% "partial match", under 30% "shapes differ" |
+
+1. **Write the test into the report first**, as the section's opening table, before
+   any result.
+2. **Build the map.** From each cluster's title and suspected cause, name the module
+   (`<repo>/<path>` as the code source writes it) where the cause lives. One line per
+   pair, with the phrase that justifies it. A cluster with no clear code home (cosmetic
+   odds and ends, the long tail) stays unmapped and is listed, not forced.
+3. **Run** `python scripts/code-pain-match.py --map <module>=<cluster>,... --json`.
+   Put the exact `--map` string in the report: the Figures Checks repeat it.
+4. **State the result either way:** the verdict and overlap, the matches (paydown
+   that is also a support fix), hot spots without pain (team cost only: make that
+   case on flow and quality grounds), pain without a hot spot (the cause is not
+   churn — say what it is, for example a known defect nobody scheduled).
+5. If `code.activity` or `support.tickets` is none, write "no data for <key> — the
+   match can't be run" and skip the section. Never infer hot spots from tickets.
+
 ### 4 — Write the report
 Fill `templates/support-triage.md` (keep its `Config:` line under the title). Save to
 `<output_dir>/support-triage-<date>.md`. End with the single fix to start this
@@ -99,3 +133,4 @@ sprint and the one strategic initiative the backlog most justifies.
 - Do not propose work that an initiative already covers as if it were new. Attribute it.
 - A rising P3 that hits daily-active users can outrank a declining P1 that is already mitigated. Trend matters.
 - Name a suspected root cause for every top cluster, or say "needs investigation" — a cluster with no cause is not yet actionable.
+- The match test comes before the data. Never move a threshold after seeing the result; a "shapes differ" verdict is a finding too.

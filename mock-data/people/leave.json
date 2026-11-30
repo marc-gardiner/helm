@@ -1,0 +1,17 @@
+{
+  "description": "Booked leave, from the HR leave calendar. start and end are both inclusive; only weekdays count as working days lost. team is the squad id. The release freeze runs 2026-09-14 to 2026-09-27 (only the Unified Checkout launch ships inside it); capacity-plan's hours view and incident-review's on-call cover check read this file against that window and incidents.oncall-rota.",
+  "as_of": "2026-09-01",
+  "freeze_window": { "start": "2026-09-14", "end": "2026-09-27" },
+  "leave": [
+    { "person_id": "hana-kim",       "team": "growth",   "start": "2026-08-24", "end": "2026-08-28", "kind": "vacation", "source": "hr-leave-calendar:LV-311" },
+    { "person_id": "lee-park",       "team": "platform", "start": "2026-09-09", "end": "2026-09-11", "kind": "vacation", "source": "hr-leave-calendar:LV-318" },
+    { "person_id": "carl-ericsson",  "team": "ledger",   "start": "2026-09-14", "end": "2026-09-18", "kind": "vacation", "source": "hr-leave-calendar:LV-320" },
+    { "person_id": "rosa-iglesias",  "team": "mobile",   "start": "2026-09-14", "end": "2026-09-15", "kind": "personal", "source": "hr-leave-calendar:LV-321" },
+    { "person_id": "yuki-sato",      "team": "growth",   "start": "2026-09-14", "end": "2026-09-25", "kind": "vacation", "source": "hr-leave-calendar:LV-322" },
+    { "person_id": "nora-hale",      "team": "ledger",   "start": "2026-09-16", "end": "2026-09-16", "kind": "personal", "source": "hr-leave-calendar:LV-324" },
+    { "person_id": "bea-santos",     "team": "mobile",   "start": "2026-09-21", "end": "2026-09-25", "kind": "vacation", "source": "hr-leave-calendar:LV-325" },
+    { "person_id": "owen-blake",     "team": "platform", "start": "2026-09-24", "end": "2026-09-25", "kind": "training", "source": "hr-leave-calendar:LV-327" },
+    { "person_id": "priya-raman",    "team": "ledger",   "start": "2026-09-28", "end": "2026-10-02", "kind": "vacation", "source": "hr-leave-calendar:LV-329" },
+    { "person_id": "mia-toivonen",   "team": "ledger",   "start": "2026-10-05", "end": "2026-10-09", "kind": "vacation", "source": "hr-leave-calendar:LV-333" }
+  ]
+}

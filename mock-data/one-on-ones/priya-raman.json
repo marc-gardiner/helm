@@ -1,0 +1,29 @@
+{
+  "person_id": "priya-raman",
+  "relationship": "lead",
+  "team": "ledger",
+  "source": "one-on-ones/priya-raman.md",
+  "open_topics": [
+    { "text": "Delegation experiment: devi-menon owns the payment-intents-api design; Priya stepped back in when auth-service-v2 slipped.", "source": "one-on-ones/priya-raman.md:6" },
+    { "text": "Ledger change failure rate 8% -> 22%: what the squad will stop doing to get shift-left back.", "source": "one-on-ones/priya-raman.md:7" },
+    { "text": "Leave 2026-09-28 to 2026-10-02: who covers Ledger escalations straight after the freeze.", "source": "one-on-ones/priya-raman.md:8" }
+  ],
+  "follow_ups": [
+    { "text": "Write down which payment-intents-api decisions are devi-menon's to make alone.", "owner": "priya-raman", "by": "2026-09-07", "source": "one-on-ones/priya-raman.md:12" },
+    { "text": "Start the comp review with HR.", "owner": "marc", "by": "2026-09-11", "source": "one-on-ones/priya-raman.md:13" }
+  ],
+  "skills_interests": [
+    { "text": "Interested in a staff-engineer or broader architecture path.", "date": "2026-08-10", "source": "one-on-ones/priya-raman.md:17" }
+  ],
+  "performance_notes": [
+    { "text": "Delivery exceeds; scaling through others is still the gap. Second missed delegation hand-off in August.", "date": "2026-08-24", "source": "one-on-ones/priya-raman.md:21" }
+  ],
+  "framework_notes": [
+    { "text": "TL2 -> TL3 blocked on People development (delegation).", "date": "2026-08-24", "source": "one-on-ones/priya-raman.md:25" }
+  ],
+  "log": [
+    { "date": "2026-08-17", "title": "Delegation check; S17 scope", "source": "one-on-ones/priya-raman.md:30" },
+    { "date": "2026-08-24", "title": "CFR trend; career path", "source": "one-on-ones/priya-raman.md:36" },
+    { "date": "2026-08-31", "title": "Launch readiness; leave cover", "source": "one-on-ones/priya-raman.md:42" }
+  ]
+}

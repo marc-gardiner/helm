@@ -1,0 +1,22 @@
+{
+  "person_id": "devi-menon",
+  "relationship": "skip",
+  "team": "ledger",
+  "source": "one-on-ones/devi-menon.md",
+  "open_topics": [
+    { "text": "Owns the payment-intents-api design on paper, but decisions still go back to her lead.", "source": "one-on-ones/devi-menon.md:6" },
+    { "text": "Ledger has had no QA engineer since June; the coverage gate is off.", "source": "one-on-ones/devi-menon.md:7" }
+  ],
+  "follow_ups": [
+    { "text": "Share the E3 -> E4 expectations for design ownership.", "owner": "marc", "by": "2026-09-09", "source": "one-on-ones/devi-menon.md:11" }
+  ],
+  "skills_interests": [
+    { "text": "API design and contract testing.", "date": "2026-08-19", "source": "one-on-ones/devi-menon.md:15" }
+  ],
+  "performance_notes": [
+    { "text": "Ready for promotion now; under-stretched while design decisions route through her lead.", "date": "2026-08-19", "source": "one-on-ones/devi-menon.md:19" }
+  ],
+  "log": [
+    { "date": "2026-08-19", "title": "Skip-level: payment-intents ownership, QA gap", "source": "one-on-ones/devi-menon.md:24" }
+  ]
+}

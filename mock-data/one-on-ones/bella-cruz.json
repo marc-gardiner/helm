@@ -1,0 +1,22 @@
+{
+  "person_id": "bella-cruz",
+  "relationship": "skip",
+  "team": "growth",
+  "source": "one-on-ones/bella-cruz.md",
+  "open_topics": [
+    { "text": "Promotion case: passed over twice; wants to know what is different this cycle.", "source": "one-on-ones/bella-cruz.md:6" },
+    { "text": "The experimentation platform is carried on Growth's backlog, not owned as a platform.", "source": "one-on-ones/bella-cruz.md:7" }
+  ],
+  "follow_ups": [
+    { "text": "Tell her the calibration date and who presents her case.", "owner": "marc", "by": "2026-09-08", "source": "one-on-ones/bella-cruz.md:11" }
+  ],
+  "skills_interests": [
+    { "text": "Wants E5 scope: owning the experimentation platform's direction.", "date": "2026-08-18", "source": "one-on-ones/bella-cruz.md:15" }
+  ],
+  "performance_notes": [
+    { "text": "Doing E5-scoped work; disengaged in the last two retros.", "date": "2026-08-18", "source": "one-on-ones/bella-cruz.md:19" }
+  ],
+  "log": [
+    { "date": "2026-08-18", "title": "Skip-level: promotion history, platform ownership", "source": "one-on-ones/bella-cruz.md:24" }
+  ]
+}

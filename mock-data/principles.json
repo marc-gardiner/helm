@@ -1,0 +1,14 @@
+{
+  "description": "The department's engineering principles and the two tests every initiative must pass before it is funded. architecture-decision's principles gate and project-charter check drafts against these ids.",
+  "as_of": "2026-09-01",
+  "principles": [
+    { "id": "P1", "kind": "principle",       "text": "Teams own what they build end to end, including running it and being on call for it.", "source": "engineering-principles.md:5" },
+    { "id": "P2", "kind": "principle",       "text": "Ship small and often: no team batches more than a week of changes into one release.", "source": "engineering-principles.md:7" },
+    { "id": "P3", "kind": "principle",       "text": "Quality gates block the merge. Bypassing one needs a logged exception with an owner and an end date.", "source": "engineering-principles.md:9" },
+    { "id": "P4", "kind": "principle",       "text": "Buy commodity, build what differentiates us. A build decision names why no product on the market fits.", "source": "engineering-principles.md:11" },
+    { "id": "P5", "kind": "principle",       "text": "Every critical system has at least two people who can design and lead changes to it.", "source": "engineering-principles.md:13" },
+    { "id": "P6", "kind": "principle",       "text": "A capability other teams build on has a platform owner and a published contract, not a stream team's backlog slot.", "source": "engineering-principles.md:15" },
+    { "id": "T1", "kind": "initiative test", "text": "Which key result does this move, by how much, and how will we know within one quarter?", "source": "engineering-principles.md:20" },
+    { "id": "T2", "kind": "initiative test", "text": "What will we stop doing, or defer, to make room for it?", "source": "engineering-principles.md:22" }
+  ]
+}

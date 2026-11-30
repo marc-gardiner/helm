@@ -96,6 +96,7 @@ each section. No match was a report of the same fault; the only near miss is not
 - **Fix:** after building `done_sprints`, if it is empty set the three capacity facts to `f"no finished sprint before {today}"` and skip the share computation; use `org.get("sprints") or []` so a missing list takes the same path.
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `manager-insights`, `max()`, `sprint`, `last-sprint`, `today`; git log `manager-insights`, `sprint`.
+- **Fixed:** with no finished sprint (or no `org.sprints`), `mgr.last-sprint`, `mgr.escalation-share` and `mgr.escalation-share-by-team` read `no finished sprint before <today>`; all other facts compute.
 
 ### HB-304 · ramp-tracker marks a measure "open" when none of its evidence exists
 
@@ -107,6 +108,7 @@ each section. No match was a report of the same fault; the only near miss is not
 - **Fix:** change the first test to `if not linked:` (`linked` is the list of items that exist), keep the `baselined` test as is, else `open`. Update the docstring line "no evidence (no linked items)" to "no evidence (no linked item found in commitments.todo)".
 - **Ruling needed:** no — the skill and the goal rule already say it. **Owner decision:** no.
 - **Greps:** `ramp-tracker`, `measure`, `baseline_by`, `no evidence`, `linked_items`; git log `ramp`.
+- **Fixed:** measure status is `no evidence` when no linked item is found in `commitments.todo`; docstring updated.
 
 ### HB-305 · script_kit ignores a TOML date `today`, so five scripts use the real date
 

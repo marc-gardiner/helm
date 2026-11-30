@@ -123,7 +123,6 @@ class TestHB302(unittest.TestCase):
 
 
 class TestHB303(unittest.TestCase):
-    @bughunt
     def test_today_inside_the_first_sprint(self):  # HB-303: no finished sprint -> "max() iterable argument is empty", exit 1
         with tempfile.TemporaryDirectory() as t:
             code, out, err = run("manager-insights", "--config", config(t, today='"2026-07-10"'), "--json")
@@ -135,7 +134,6 @@ class TestHB303(unittest.TestCase):
 
 
 class TestHB304(unittest.TestCase):
-    @bughunt
     def test_measure_with_no_existing_evidence_is_no_evidence(self):  # HB-304: ramp measure reads "open" with no evidence at all
         with tempfile.TemporaryDirectory() as t:
             code, out, err = run("ramp-tracker", "--config", config(t, {"commitments.todo": '{ kind = "none" }'}),
@@ -148,7 +146,6 @@ class TestHB304(unittest.TestCase):
             self.assertEqual(m["evidence"], [])
             self.assertEqual(m["status"], "no evidence", m["text"])
 
-    @bughunt
     def test_measure_linked_to_an_unknown_item_is_no_evidence(self):  # HB-304: same with a mistyped item id
         plan = json.loads((REPO / "mock-data" / "plan" / "onboarding.json").read_text(encoding="utf-8-sig"))
         plan["measures"] = [{"text": "Escaped defects per release", "baseline_by": "2026-09-04",

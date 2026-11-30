@@ -82,7 +82,8 @@ class TestPlanKeys(unittest.TestCase):
     def test_reading_a_plan_key_is_allowed(self):
         code, out = self.run_equivalence(self.add_bullet("zz.plan-test"))
         self.assertEqual(code, 0, out)
-        self.assertIn("(+ plan keys: zz.plan-test)", out)
+        # knowledge-map may read other plan keys too (E7 reads org.ownership-claims).
+        self.assertRegex(out, r"knowledge-map .*\(\+ plan keys: [^)]*zz\.plan-test")
 
     def test_reading_an_old_key_is_still_a_widening(self):
         code, out = self.run_equivalence(self.add_bullet("vendors.vendors"))

@@ -50,6 +50,9 @@ ALLOWED_WIDENING = {
         "mock-data/incidents/INC-241.md",
         "mock-data/incidents/INC-252.md",
     },  # was INC-247.md only; now `incidents.postmortems`
+    # E3 (plans/riva-todo-features.md): flow-audit reads each assignee's team from
+    # `career.engineers` to flag work done outside the ticket's team (team-level only).
+    "flow-audit": {"mock-data/career/engineers.json"},
 }
 
 # The same deliberate change seen at the key level. A file-set comparison can't

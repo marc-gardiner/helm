@@ -258,6 +258,42 @@ def check_leads(c):
     files = lead_ids(c)
     c.check("career/lead-levels.json vs leads/", "lead ids", sorted(levels), files)
     c.check("org.json vs leads/", "squad leads", sorted(s["lead"] for s in org["squads"]), files)
+    check_lead_readiness(c)
+
+
+def readiness_by_rule(scores, short_score, current_solid):
+    """The lead ladder's readiness rule (career/lead-ladder.md): ready now when all five
+    are solid (3); not yet when more than two dimensions are short or the current level
+    is not yet consistently solid; otherwise 1-2 quarters."""
+    if all(v == 3 for v in scores.values()):
+        return "ready now"
+    short = sum(1 for v in scores.values() if v <= short_score)
+    if short > 2 or not current_solid:
+        return "not yet"
+    return "1-2 quarters"
+
+
+def check_lead_readiness(c):
+    """Each promotion_readiness label follows the ladder rule, or is a marked override
+    that names the label the rule gives and a reason."""
+    data = c.json("career/lead-levels.json")
+    f = "career/lead-levels.json"
+    short_score = data.get("short_when_score")
+    c.check(f, "short_when_score is stated (a dimension is short when it scores this)", short_score, 1)
+    for lid, lv in data["leads"].items():
+        c.check(f, f"{lid} scores every dimension", sorted(lv["scores"]), sorted(data["dimensions"]))
+        solid = lv.get("current_level_solid")
+        c.check(f, f"{lid} current_level_solid is true or false", isinstance(solid, bool), True)
+        rule = readiness_by_rule(lv["scores"], short_score or 1, solid is not False)
+        label = lv["promotion_readiness"].replace("–", "-")
+        ov = lv.get("readiness_override")
+        if ov:
+            c.check(f, f"{lid} readiness_override.rule_gives = the rule's label", ov.get("rule_gives"), rule)
+            c.check(f, f"{lid} readiness_override has a reason", bool(str(ov.get("reason", "")).strip()), True)
+            c.check(f, f"{lid} readiness_override differs from the rule (else it is not an override)",
+                    label != rule, True)
+        else:
+            c.check(f, f"{lid} promotion_readiness follows the ladder rule", label, rule)
 
 
 def check_capacity_and_demand(c):

@@ -75,9 +75,9 @@ Same story across the three sources: knowledge sits with one person because that
 | ci-cd-pipeline (#2) and auth-service (#4) | Tomás's thread is stakeholder communication, and he "solves things quietly himself". Lead-levels: TL1, people_development 1. He wrote most of auth-service and the CI pipeline and is now a lead. | Lee Park (auth-service secondary) is medium risk: de-facto tech lead with no title or comp recognition. The watch list names "auth-service and CI knowledge concentration". |
 | experimentation-platform (#6) | Dana's thread is WIP and focus (cap of 10 agreed, not held). Growth at about 2x WIP is why experiment-wrapper keeps losing to funnel work. | Bella Cruz is high risk (passed over for promotion twice). Tom Ridley and Greg Olsen (Growth, medium) share the WIP pressure. |
 | data-warehouse-and-pipelines (#3) | No lead thread. Ivan is low risk and is simply never backed up. Growth overload leaves no one with time to shadow him. | None for Ivan. The candidate (Tom Ridley) is on the watch list. |
-| mobile-release-pipeline (#7) | Kai's stretch assignment (GA cutover or mentoring Tomás) is undecided. Taking either without dropped BAU lowers his hands-on share further. | Kai is medium retention risk if scope stays flat. |
+| mobile-release-pipeline (#7) | Kai's stretch assignment (GA cutover or mentoring Tomás) is undecided. Taking either without dropped BAU lowers his hands-on share further. | Kai is medium flight risk and on the watch list: no scope change since his 2023-09 promotion, and the stretch conversation is overdue. |
 
-Counts: 4 of the 7 systems (payment-intents-api, settlement-engine, auth-service, experimentation-platform) have a person from the retention watch list in an ownership role. 4 of the 6 watch-list people (Priya, Bella, Lee, Devi) appear in the ownership map; Tom Ridley and Greg Olsen do not. The 3 leads who are primaries (Priya, Tomás, Kai) hold 5 of 11 primary slots.
+Counts: 5 of the 7 systems (payment-intents-api, settlement-engine, auth-service, experimentation-platform, mobile-release-pipeline) have a person from the retention watch list in an ownership role. 5 of the 7 watch-list people (Priya, Kai, Bella, Lee, Devi) appear in the ownership map; Tom Ridley and Greg Olsen do not. The 3 leads who are primaries (Priya, Tomás, Kai) hold 5 of 11 primary slots.
 
 Fixing one fixes several:
 

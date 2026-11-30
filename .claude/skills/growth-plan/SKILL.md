@@ -78,8 +78,13 @@ write Helm's read of each dimension from the evidence — never a made-up number
 For each dimension, one line: what the score means at this level per the ladder, and the evidence (a
 metric, an initiative outcome, an ADR they drove, a system they own, a person they
 grew). State current level, target, readiness. Check the readiness on file
-against the ladder's own rule (ready now / 1–2 quarters / not yet, by dimensions
-short of the target); if they disagree, say so rather than silently picking one.
+against the ladder's own rule: a dimension is short when it scores 1 against the
+target level; ready now = all five solid; not yet = more than two short, or the
+current level not yet consistently solid (`current_level_solid` false); otherwise
+1–2 quarters. Say which clause gives the label. A label marked with a
+`readiness_override` is a deliberate call: report it as an override, with the
+label the rule gives and the reason on file. If an unmarked label disagrees with
+the rule, say so rather than silently picking one.
 For an engineer rated "ready now", say which target-level dimensions the
 sources actually evidence — the packet has to fill the rest.
 

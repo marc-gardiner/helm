@@ -158,7 +158,10 @@ Fields skills rely on:
 - `dimensions[]`: the five dimension names, in order
 - `leads.<lead-id>.current_level`, `target_level`, `last_promotion`
 - `leads.<lead-id>.scores`: a 1-3 score per dimension
-- `leads.<lead-id>.promotion_readiness`: ready now / 1-2 quarters / not yet
+- `short_when_score`: the score at which a dimension counts as short (1)
+- `leads.<lead-id>.current_level_solid`: false when the lead is not yet consistently solid at the current level
+- `leads.<lead-id>.promotion_readiness`: ready now / 1-2 quarters / not yet, by the ladder's rule (dimensions short, current level solid)
+- `leads.<lead-id>.readiness_override` (optional): `rule_gives` and `reason`, when the label deliberately departs from the rule
 - `leads.<lead-id>.gap_to_target`: what is blocking the next level
 - `leads.<lead-id>.retention_risk`: low / medium / high, with a reason
 - `leads.<lead-id>.notes`

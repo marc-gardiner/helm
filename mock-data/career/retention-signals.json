@@ -26,6 +26,15 @@
       "recommended_action": "Comp review now. Name the staff/architecture path explicitly. Move her off firefighting via the delegation coaching."
     },
     {
+      "person": "kai-nakamura",
+      "role": "lead",
+      "squad": "mobile",
+      "flight_risk": "medium",
+      "signals": ["no scope change since his 2023-09 promotion to TL2", "the stretch conversation is overdue (see his lead-levels notes)", "organisational impact is his one short dimension, and nothing on his plate today moves it"],
+      "if_they_leave": "Mobile loses its lead and the department's steadiest delivery record. mobile-release-pipeline loses a primary owner, and the GA-cutover stretch has no obvious other owner.",
+      "recommended_action": "Have the stretch conversation this month: offer the GA cutover or on-call health as a department-level system he owns, and drop Mobile BAU to make room for it."
+    },
+    {
       "person": "bella-cruz",
       "role": "engineer",
       "squad": "growth",

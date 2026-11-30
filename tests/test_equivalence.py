@@ -53,6 +53,13 @@ ALLOWED_WIDENING = {
     # E3 (plans/riva-todo-features.md): flow-audit reads each assignee's team from
     # `career.engineers` to flag work done outside the ticket's team (team-level only).
     "flow-audit": {"mock-data/career/engineers.json"},
+    # plans/riva-todo-features.md E16: "who books which meetings" splits calendar
+    # organizers into engineering (squad leads in `org`, engineers in
+    # `career.engineers`) vs outside engineering.
+    "operating-rhythm": {
+        "mock-data/org.json",
+        "mock-data/career/engineers.json",
+    },
 }
 
 # The same deliberate change seen at the key level. A file-set comparison can't

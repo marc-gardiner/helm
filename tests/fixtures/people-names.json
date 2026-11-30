@@ -1,0 +1,14 @@
+{
+  "as_of": "2026-09-01",
+  "note": "Test-only people.names for tests/features/test_f2_sharing.py. Fictional. rosa-iglesias carries a middle name so first + last is tested.",
+  "people": {
+    "priya-raman": "Priya Raman",
+    "tomas-guerrero": "Tomás Guerrero",
+    "dana-whitfield": "Dana Whitfield",
+    "kai-nakamura": "Kai Nakamura",
+    "devi-menon": "Devi Menon",
+    "bella-cruz": "Bella Cruz",
+    "rosa-iglesias": "Rosa María Iglesias"
+  },
+  "customers": ["Northwind Traders", "Bluefin Logistics", "Harbor Pine Foods"]
+}

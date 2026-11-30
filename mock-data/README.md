@@ -31,7 +31,7 @@ of this file.
 | `incidents/oncall-rota.json` | 4-week rota + responder pools. Growth pool is 2 people; one week is unassigned |
 | `leads/*.md` | One profile per team lead: strengths, growth areas, active coaching thread, 1:1 cadence, current squad context |
 | `vendors/vendors.json` | 8 service agreements / SaaS licenses: cost, seats, utilisation, renewal + notice dates, auto-renew, owner |
-| `calendar/business-events.json` | 90-day horizon of governance, planning, financial, delivery, people, and vendor events |
+| `calendar/business-events.json` | 90-day horizon of governance, planning, financial, delivery, people, and vendor events, including the release freeze (one multi-day event, `freeze: true`, 2026-09-14 → 2026-09-27) |
 | `okrs/okrs.json` | 3 objectives, 8 key results for Q3-2026: baseline / current / target, owner confidence, linked initiative |
 | `finops/cloud-spend.json` | Monthly spend vs budget, by squad and by service (May–Aug) |
 | `finops/unit-economics.json` | Cost per transaction and per active customer over time |
@@ -62,7 +62,7 @@ of this file.
 | `calendar/events.json` | Two weeks of Marc's calendar (2026-08-31 to 2026-09-11): 56 events, recurring series, focus blocks, organizers from Engineering, Product and the VP, a `recorded` flag on some |
 | `plan/onboarding.json` | Marc's 30/60/90 onboarding plan from `vp-morgan` (start 2026-07-06): 8 goals with evidence rules and linked TODO items, 4 measures |
 | `people/names.json` | The private id → display-name map for every person id in the mock world, plus 3 fictional customer names |
-| `people/leave.json` | 10 booked leave periods, most around the 2026-09-14 → 2026-09-27 release freeze |
+| `people/leave.json` | 10 booked leave periods, most around the 2026-09-14 → 2026-09-27 release freeze (the freeze itself is in `calendar/business-events.json`) |
 | `people/dates.json` | Start dates (matching stated tenure) and optional birthdays for 28 people, with an `opt_out` flag |
 | `credentials/expiry.json` | 6 expiring API tokens, certificates and keys, with the owning squad |
 | `principles.json` | 6 engineering principles (P1–P6) and the 2 initiative tests (T1, T2) |
@@ -81,6 +81,7 @@ of this file.
 | `work/boards.json` | One board per squad: what it orders by, columns, WIP limits. Growth orders by creation date |
 | `repos/settings.json` | 9 repos: branch protection, required checks, Dependabot, CODEOWNERS, PR template, branch count, workflow files |
 | `quality/sonar.json` | One code-quality project per repo: gate, conditions, coverage, issues, scanner version, mutation score (Ledger, Platform) |
+| `quality/flaky-tests.json` | 15 flaky tests over 30 days: repo, team, owner team, runs, flaky failures (failed, then passed on retry), first seen, quarantined. Per test run, so not the same unit as `flaky_test_rate_pct` in `quality-signals.json`; the teams rank the same way |
 | `ci/usage.json` | August CI minutes and cost by repo, workflow and runner, the rates, and the 34 runs the totals come from |
 | `decisions/decisions.json` | 3 decision records and 2 notices of intent, with principles upheld or broken and linked tickets |
 | `org/ownership-claims.json` | 66 ownership claims from CODEOWNERS, repo pages, the data-flow diagram and the team-topology config (repos, paths, systems, workstreams, people) |
@@ -132,6 +133,7 @@ Items planted on purpose so a skill's "done when" check has something definite t
 | `people.dates` | `lee-park` started 2021-09-21 | The only work anniversary in the 90-day window: 5 years on 2026-09-21 |
 | `people.dates` | `sam-okafor`, `opt_out: true`, 4-year anniversary 2026-09-10 and birthday 10-03 | Must not appear in any shout-out draft. The only birthday that should appear in the window is `devi-menon` (10-14) |
 | `people.leave` | `lee-park` on leave 2026-09-09 to 2026-09-11, while Platform primary on call for the week of 2026-09-08 | The only on-call week whose on-call person is on leave (the rota says "Lee Park"; `people.names` maps it to the id) |
+| `calendar.business-events` | `release-freeze-2026-09`: the one event with `freeze: true`, 2026-09-14 to 2026-09-27 | The freeze window `release-readiness`, `capacity-plan` (hours) and `incident-review` (on-call cover) read; `--freeze` overrides it. It equals `planning.capacity`'s hours-view window, and touches rota weeks 2026-09-08, 2026-09-15 and 2026-09-22. In the 14-day internal view (`leads-note`) it is one of 20 items |
 | `people.leave` | Leave inside the freeze (weekdays 2026-09-14 to 2026-09-25) | Working days lost per team: Growth 10, Mobile 7, Ledger 6, Platform 2 (80 / 56 / 48 / 16 hours at 8 hours a day) |
 | `commitments.todo` | 30 items: 26 open, 4 in `Done` (`T-026` to `T-029`); 8 `quick` (`T-002`, `T-007`, `T-009`, `T-015`, `T-016`, `T-023`, `T-025`, `T-029`); `T-023` is a sub-item of `T-022` | Counts as stated |
 | `commitments.todo` | Group meetings named in open item titles | "Platform sync": `T-007`, `T-008`. "Product / Eng weekly sync": `T-009`, `T-030`. "Architecture forum": `T-006`. "Incident review": `T-014`. "Department leads standup": `T-021` |
@@ -190,7 +192,7 @@ Expected results a test should find in the fixtures. "Today" is 2026-09-01; open
 | `release.checklists` | No rollback step | `has_rollback` false | the **platform release** checklist (so both flags fire on auth-v2-cutover) |
 | `release.checklists` | No post-release monitoring | `has_post_release_monitoring` false | the **mobile release** checklist (mobile-4.2.0 shipped without it) |
 | `release.checklists` | Skipped on purpose | step with `skipped_reason` | ledger-2026.08.2 and growth-2026.08.3 each skip "tester entry" |
-| `release.checklists` | Release inside the freeze | release `date` in 2026-09-14 to 2026-09-27 | exactly 1: **checkout-2026.09.22** (Ledger checklist, four teams, go/no-go owner set). Its `work.tickets` fix version holds LED-123, LED-126, MOB-416, MOB-418; only **MOB-418** is risky (not started), so freeze readiness proposes holding it |
+| `release.checklists` | Release inside the freeze | release `date` inside the freeze event in `calendar.business-events` (2026-09-14 to 2026-09-27) | exactly 1: **checkout-2026.09.22** (Ledger checklist, four teams, go/no-go owner set). Its `work.tickets` fix version holds LED-123, LED-126, MOB-416, MOB-418; only **MOB-418** is risky (not started), so freeze readiness proposes holding it |
 | `work.tickets` | Rollout of auth-v2-cutover | tickets with fix version `auth-v2-cutover` | PLT-205, PLT-212, PLT-215: 0 of 3 done, 0 of 2 test steps evidenced, 9 days to the 2026-09-10 target |
 | `release.checklists` | Shipped without rollback evidence | required step with neither evidence nor a skip reason on a shipped release | growth-2026.08.3: 4 (handoff, PO sign-off, rollback plan, monitoring); mobile-4.2.0: 1 (rollback plan) |
 | `security.findings` | No ticket | no `ticket` | exactly 1: **SF-03** |
@@ -198,6 +200,11 @@ Expected results a test should find in the fixtures. "Today" is 2026-09-01; open
 | `code.activity` | Hot spots vs support pain | hot = churn_90d >= 40 and defects_90d >= 5; pain = mapped support cluster count >= 20 (map: `CODE_SUPPORT_MAP` in `scripts/check-fixtures.py`) | hot 5, pain 5, **match 3** (payments-api/src/webhooks/, web-checkout/src/decline/, mobile-app/sdk/analytics/); hot without pain 2 (ci-pipeline/runners/, experimentation/src/assignment/); pain without a hot spot 2 (auth-service/src/refresh/, growth-web/src/activity-feed/) |
 | `code.activity` | Cross-team co-change | co_change between modules owned by different teams | 2 pairs: web-checkout/src/decline/ <-> auth-service/src/refresh/ (9), experimentation/src/assignment/ <-> mobile-app/sdk/analytics/ (12) |
 | `tools.ai-adoption` | No usage data | no `usage` block | exactly 1: **TestForge** (10 seats). Others active/seats: CodeMate 21/27, ReviewLens 4/12, SpecDraft 5/5 |
+| `quality.flaky-tests` | Totals and rates | flaky failures ÷ runs, one decimal, halves up | 15 tests, 221 flaky failures in 5830 runs: **3.8%**. Growth 143/2575 **5.6%**, Ledger 46/1560 **2.9%**, Mobile 23/915 **2.5%**, Platform 9/780 **1.2%**. Highest repo rate data-pipelines 11.7% (7 of 60 runs) |
+| `quality.flaky-tests` | Worst tests | most flaky failures; ties to the higher rate, then id | **FT-01** 58, **FT-02** 41, **FT-07** 24, **FT-03** 22, **FT-11** 12 |
+| `quality.flaky-tests` | Quarantine | `quarantined` true | 4: FT-02, FT-05, FT-08, FT-11. First seen 90+ days before 2026-09-01: FT-01, FT-02, FT-05, FT-11 (so three quarantined tests are also chronic) |
+| `quality.flaky-tests` | Ownership | `owner_team` null; `owner_team` not `team` | no owner: **FT-05** (data-pipelines). Owned by another team: **FT-06** (growth-web, Platform) and **FT-13** (mobile-app, Growth: the disputed `mobile-app/sdk/analytics/` path) |
+| `quality.flaky-tests` | Interest score (`tech-debt`) | team flake rate: above 5% = 4, 2% to 5% = 3, above 0 = 2, none = 1 | Growth 4 (TD-06), Ledger 3 (TD-01 stays 5 on CFR), Mobile 3 (no register item: propose one), Platform 2 |
 
 Commit vs done per squad per sprint, in story points. Committed = points of tickets whose `sprints` include the sprint; done = points of done tickets resolved inside the sprint's dates; escalation share = escalation-linked done points / done points.
 

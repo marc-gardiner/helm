@@ -16,8 +16,10 @@ For each team: gross = engineers x weekdays in the window x hours per day, minus
 = headroom (negative = shortfall), and the FTE gap = shortfall / one engineer's window hours.
 
 The window, assumptions, packages, dedicated work and scenarios come from the
-`hours_view` block of `planning.capacity`; the window falls back to the
-`freeze_window` of `people.leave`. Scenarios: every scenario in that block, plus
+`hours_view` block of `planning.capacity`; with no window there (and no --start/--end)
+it falls back to the release freeze event in `calendar.business-events`, and with no
+freeze there either the run stops and asks for --start and --end (never a guessed
+window). Scenarios: every scenario in that block, plus
 "custom" when --move is given. A move is `person:<id>=<team>` or `duty:<id>=<team>`,
 where a duty is a package id, a dedicated id, `oncall:<week_of>` or `escalations:<team>`.
 A move or --scenario that names nothing the data holds stops the run (exit 1, naming it).
@@ -36,6 +38,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fact_tool as ft  # noqa: E402
 import team_data as td  # noqa: E402
 
 MEASURES = ("gross", "leave", "oncall", "escalations", "dedicated", "committed", "headroom", "fte-gap")
@@ -75,11 +78,16 @@ def gather(cfg, start=None, end=None):
     if esc is None:
         notes.append("no data for incidents.escalations: escalation load counted as 0")
     win = hv.get("window") or {}
-    fw = (leave or {}).get("freeze_window") or {}
-    s = start or win.get("start") or fw.get("start")
-    e = end or win.get("end") or fw.get("end")
+    s, e = start or win.get("start"), end or win.get("end")
+    label = win.get("label") if not start else None
+    window_source = "--start/--end" if start else "planning.capacity"
     if not (s and e):
-        raise SystemExit("capacity-hours: no window: pass --start and --end")
+        # No window given or booked: the release freeze event in calendar.business-events.
+        fw = ft.freeze_window(cfg)
+        if fw["start"] is None:
+            raise SystemExit(f"capacity-hours: no window: {fw['note']}; pass --start and --end")
+        s, e, label, window_source = fw["start"].isoformat(), fw["end"].isoformat(), "release freeze", fw["source"]
+        notes.append(f"window from {fw['source']} (no hours_view window in planning.capacity)")
     hv = dict(hv)
     # Every duty a move may name, from the booked plan (even when this window counts it as 0).
     duty_ids = ({p.get("id") for p in hv.get("packages") or []} | {i.get("id") for i in hv.get("dedicated") or []}
@@ -98,7 +106,7 @@ def gather(cfg, start=None, end=None):
     return {
         "cap": cap or {}, "hv": hv, "leave": (leave or {}).get("leave", []), "rota": (rota or {}).get("rota", []),
         "escalations": (esc or {}).get("escalations", []), "engineers": engineers, "teams": teams,
-        "start": td.d(s), "end": td.d(e), "label": win.get("label") if not start else None,
+        "start": td.d(s), "end": td.d(e), "label": label, "window_source": window_source,
         "today": td.today(cfg), "notes": notes, "duty_ids": duty_ids,
         "hpd": hv.get("hours_per_day", DEFAULTS["hours_per_day"]),
         "oncall": hv.get("oncall_hours_per_weekday", DEFAULTS["oncall_hours_per_weekday"]),
@@ -216,7 +224,7 @@ def run(cfg, start=None, end=None, only=None, moves=None):
         if "net_feature_sprints" in sq:
             facts[f"capacity.sprints.{t}.net"] = sq["net_feature_sprints"]
     info = {"window": {"start": facts["capacity.window.start"], "end": facts["capacity.window.end"],
-                       "label": g["label"]},
+                       "label": g["label"], "source": g["window_source"]},
             "assumptions": {"hours_per_day": g["hpd"], "oncall_hours_per_weekday": g["oncall"],
                             "escalation_hours_each": g["esc_each"], "escalation_lookback_days": g["lookback"]},
             "notes": g["notes"], "escalation_history": history,
@@ -250,7 +258,8 @@ def table(info):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config", help="config file (default: HELM_CONFIG, then local, then example)")
-    ap.add_argument("--start", help="window start (default: planning.capacity hours_view, then the freeze window)")
+    ap.add_argument("--start", help="window start (default: planning.capacity hours_view, then the freeze event "
+                                    "in calendar.business-events)")
     ap.add_argument("--end", help="window end, inclusive")
     ap.add_argument("--scenario", action="append", help="only this scenario id (repeatable)")
     ap.add_argument("--move", action="append", default=[], help="person:<id>=<team> or duty:<id>=<team>")
@@ -263,7 +272,7 @@ def main(argv=None):
     try:
         cfg, _ = td.open_config(args.config)
         facts, info = run(cfg, args.start, args.end, args.scenario, [parse_move(m) for m in args.move])
-    except td.ls.SourceError as e:
+    except (td.ls.SourceError, ft.SourceError, ValueError) as e:
         print(f"capacity-hours: {e}", file=sys.stderr)
         return 1
     return td.finish(args, facts, info, lambda: table(info))

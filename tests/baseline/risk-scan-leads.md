@@ -1,7 +1,7 @@
 # Risk scan — Unified Checkout (leads version) — 2026-09-01
 
 Config: example · As of: 2026-09-01 · Tier: internal
-Sources: `risks.register`, `initiatives`, `incidents.escalations`, `knowledge.ownership`, `release.checklists`, `work.tickets`
+Sources: `risks.register`, `initiatives`, `incidents.escalations`, `knowledge.ownership`, `release.checklists`, `work.tickets`, `calendar.business-events`
 
 ## Summary
 - **Main finding:** The launch rests on auth-service-v2, and the release that cuts it over has nobody to call go/no-go and no rollback step. Fix that this week; the slip risk (RISK-01) is already on the register.
@@ -48,4 +48,4 @@ R-new-1: name who calls go/no-go on auth-v2-cutover and what the rollback is, by
 | release.auth-v2-cutover.rollback | cutover rollback step | GAP | `release.checklists` | `python scripts/release-readiness.py --fact release.auth-v2-cutover.rollback` |
 | rollout.auth-v2-cutover.tickets-done | cutover tickets done | 0/3 | `work.tickets` | `python scripts/release-readiness.py --rollout auth-v2-cutover --fact rollout.auth-v2-cutover.tickets-done` |
 | rollout.auth-v2-cutover.days-to-target | days to the cutover | 9 | `release.checklists` | `python scripts/release-readiness.py --rollout auth-v2-cutover --fact rollout.auth-v2-cutover.days-to-target` |
-| freeze.risky-ids | freeze items at risk | MOB-418 | `work.tickets` | `python scripts/release-readiness.py --freeze 2026-09-14 2026-09-27 --fact freeze.risky-ids` |
+| freeze.risky-ids | freeze items at risk | MOB-418 | `work.tickets` | `python scripts/release-readiness.py --fact freeze.risky-ids` |

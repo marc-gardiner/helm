@@ -34,6 +34,7 @@ private = []                  # paths that may be read but never sent to an exte
 "planning.capacity"           = { kind = "file", path = "mock-data/planning/capacity.json" }
 "planning.roadmap-candidates" = { kind = "file", path = "mock-data/planning/roadmap-candidates.json" }
 "quality.adr-log"             = { kind = "file", path = "mock-data/quality/adr-log.json" }
+"quality.flaky-tests"         = { kind = "file", path = "mock-data/quality/flaky-tests.json" }
 "quality.quality-signals"     = { kind = "file", path = "mock-data/quality/quality-signals.json" }
 "quality.shift-left"          = { kind = "file", path = "mock-data/quality/shift-left.json" }
 "quality.tech-debt"           = { kind = "file", path = "mock-data/quality/tech-debt.json" }

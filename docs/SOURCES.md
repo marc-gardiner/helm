@@ -32,7 +32,7 @@ A skill reference ending in `.*` (for example `finops.*`) means every key with t
 |---|---|
 | `finops.*` | `finops.cloud-spend`, `finops.commitments`, `finops.unit-economics`, `finops.waste` |
 | `metrics.*` | `metrics.dora`, `metrics.flow`, `metrics.standards` |
-| `quality.*` | `quality.adr-log`, `quality.quality-signals`, `quality.shift-left`, `quality.sonar`, `quality.tech-debt` |
+| `quality.*` | `quality.adr-log`, `quality.flaky-tests`, `quality.quality-signals`, `quality.shift-left`, `quality.sonar`, `quality.tech-debt` |
 | `incidents.*` | `incidents.escalations`, `incidents.oncall-rota`, `incidents.postmortems`, `incidents.reviews` |
 
 ## Item references
@@ -84,6 +84,8 @@ Fields skills rely on:
 - `events[]`: `id`, `date`, `title`, `owner`
 - `events[].type`: governance / planning / financial / delivery / people / vendor
 - `events[].prep`: what has to be ready before the date
+- `events[].end` (optional): the last day of a multi-day event, inclusive
+- `events[].freeze` (optional): `true` on the release freeze; it runs from `date` to `end`. `release-readiness`, `capacity-plan` (hours) and `incident-review` (on-call cover) take the freeze window from here: the one in force today, else the next. A freeze event with no valid `end` stops the script; with no freeze event the window is "unknown", never guessed
 - `horizon_days`: how far ahead the list reaches
 - `as_of`
 
@@ -611,7 +613,7 @@ Booked leave per person, for capacity over a window and on-call cover.
 Fields skills rely on:
 - `leave[]`: `person_id`, `team` (squad id), `start`, `end` (both inclusive), `kind` (vacation / personal / training, ...), `source`
 - Only weekdays count as working days lost
-- `freeze_window` (optional): `start`, `end` of the release freeze
+- The release freeze window is not here: it is an event in `calendar.business-events`
 - `as_of`
 
 ### `people.names`
@@ -748,6 +750,22 @@ Fields skills rely on:
 - `adrs[].superseded_by`: the replacing ADR (superseded entries)
 - `adrs[].proposed_by`, `decision_needed_by`, `blocks[]`: open decisions and what waits on them
 - `coverage_gaps[]`: decisions that were made but never written down
+
+### `quality.flaky-tests`
+
+Mock: `mock-data/quality/flaky-tests.json`
+Tier: internal
+Drop fields: none
+
+Flaky tests from the CI test results: each test that failed and then passed on retry at least once in the window.
+
+Fields skills rely on:
+- `tests[]`: `id`, `test` (its name), `repo` (a repo in `repos.settings`), `team` (the team whose repo runs it), `owner_team` (who owns fixing it; null when nobody does), `source`
+- `tests[].runs`: times the test ran in the window; `flaky_failures`: runs that failed and passed on retry
+- `tests[].first_seen`: the first day it flaked
+- `tests[].quarantined`: true when it was moved out of the merge gate into a non-blocking job (it still runs and still counts)
+- `window_days`, `as_of`
+- The flake rate is flaky failures ÷ runs (per test run). It is not the same unit as `flaky_test_rate_pct` in `quality.quality-signals` (percent of CI runs with a flaky failure)
 
 ### `quality.quality-signals`
 

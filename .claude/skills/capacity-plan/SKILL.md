@@ -60,6 +60,7 @@ gives Marc the numbers and the decision to take into the room.
 
 - `planning.capacity` — the capacity model and draws; its hours view (window, assumptions, committed packages, dedicated work, scenarios)
 - `people.leave` — booked leave (hours mode)
+- `calendar.business-events` — the release freeze, the hours window when neither the arguments nor the hours view give one (hours mode)
 - `incidents.oncall-rota` — the on-call weeks and who carries them (hours mode)
 - `incidents.escalations` — escalation history, for escalation load (hours mode)
 - `career.engineers` — who is on which team, for headcount and person moves (hours mode)
@@ -99,8 +100,9 @@ gives Marc the numbers and the decision to take into the room.
 ## Mode: hours — phases
 
 0. **Window and scenarios** — the window is `start end` from `$ARGUMENTS`, else
-   the hours view's window in `planning.capacity`, else the freeze window in
-   `people.leave`. Scenarios are the ones booked in the hours view (always
+   the hours view's window in `planning.capacity`, else the release freeze in
+   `calendar.business-events`. With none of these the script stops and asks for a
+   window: never guess one. Scenarios are the ones booked in the hours view (always
    including as booked) plus "custom" from any `--move`. A move is
    `person:<id>=<team>` (their leave and dedicated work move with them) or
    `duty:<id>=<team>` (a package id, a dedicated id, `oncall:<week_of>`, or
@@ -122,7 +124,8 @@ gives Marc the numbers and the decision to take into the room.
 4. **Recommend** — the scenario to take, or "neither fits" with the extra hours
    needed; the decision asked for, who makes it and by when.
 5. **Write** — header from `templates/_header.md` (Tier is private: `people.leave`
-   and `career.engineers` are private), then the hours section of
+   and `career.engineers` are private; add `calendar.business-events` to Sources when
+   the script's notes say the window came from it), then the hours section of
    `templates/capacity-plan.md`, then the Figures table: one row per number, the
    Fact id from the script, Check `python scripts/capacity-hours.py --fact <id>`
    (with the same `--start/--end/--move` arguments). Run `claims-check.py` and

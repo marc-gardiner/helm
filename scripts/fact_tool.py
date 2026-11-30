@@ -72,6 +72,59 @@ def as_date(text):
     return dt.date.fromisoformat(str(text)[:10])
 
 
+FREEZE_KEY = "calendar.business-events"
+
+
+def freeze_from_events(events, on):
+    """The release freeze among business events: an event with `freeze: true`, a `date` (its
+    first day) and an `end` (its last day, inclusive). The one in force on `on`, else the next to
+    start; None when no freeze ends on or after `on`. A freeze event with a missing or bad date,
+    or an end before its start, raises ValueError: a bad record is never read as "no freeze"."""
+    found = []
+    for e in events or []:
+        if not isinstance(e, dict) or e.get("freeze") is not True:
+            continue
+        try:
+            start, end = as_date(e.get("date")), as_date(e.get("end"))
+        except (TypeError, ValueError):
+            raise ValueError(f"{FREEZE_KEY}: freeze event {e.get('id')!r} needs a `date` and an `end` "
+                             "(ISO dates)") from None
+        if end < start:
+            raise ValueError(f"{FREEZE_KEY}: freeze event {e.get('id')!r} ends ({end}) before it starts ({start})")
+        if end >= on:
+            found.append((start, end, str(e.get("id") or "")))
+    if not found:
+        return None
+    start, end, eid = min(found)
+    return {"start": start, "end": end, "id": eid}
+
+
+def freeze_window(cfg, override=None):
+    """The release freeze window for a script, as a dict:
+        start, end   dates, or None when the window is unknown
+        source       "--freeze" for the override, else "calendar.business-events:<event id>"
+        read         True when calendar.business-events was read (name it in the report's Sources)
+        note         why the window is unknown (None when it is known)
+    `override` is the (START, END) pair from --freeze: it wins and the calendar is not read.
+    Otherwise the freeze event in calendar.business-events (see freeze_from_events). With no data
+    for that key the window is unknown ("no data for calendar.business-events"); with data but no
+    freeze in force or ahead it is unknown too. Never a guessed window."""
+    if override:
+        start, end = (as_date(d) for d in override)
+        if end < start:
+            raise ValueError(f"--freeze ends ({end}) before it starts ({start})")
+        return {"start": start, "end": end, "source": "--freeze", "read": False, "note": None}
+    data = load(FREEZE_KEY, cfg)
+    if no_data(data):
+        return {"start": None, "end": None, "source": None, "read": False,
+                "note": f"{no_data_text(FREEZE_KEY)}: freeze window unknown (pass --freeze START END)"}
+    fz = freeze_from_events((data or {}).get("events"), today(cfg))
+    if fz is None:
+        return {"start": None, "end": None, "source": None, "read": True,
+                "note": f"no release freeze in {FREEZE_KEY} from {today(cfg).isoformat()}: freeze window unknown"}
+    return {"start": fz["start"], "end": fz["end"], "source": f"{FREEZE_KEY}:{fz['id']}", "read": True, "note": None}
+
+
 def keys_list(items):
     """A list of ids as one Figures-table cell ("none" when empty)."""
     items = list(items)

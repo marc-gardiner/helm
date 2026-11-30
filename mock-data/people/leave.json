@@ -1,7 +1,6 @@
 {
-  "description": "Booked leave, from the HR leave calendar. start and end are both inclusive; only weekdays count as working days lost. team is the squad id. The release freeze runs 2026-09-14 to 2026-09-27 (only the Unified Checkout launch ships inside it); capacity-plan's hours view and incident-review's on-call cover check read this file against that window and incidents.oncall-rota.",
+  "description": "Booked leave, from the HR leave calendar. start and end are both inclusive; only weekdays count as working days lost. team is the squad id. Most of it falls around the release freeze (2026-09-14 to 2026-09-27). The freeze window itself is a dated event in calendar.business-events, not in this file; capacity-plan's hours view and incident-review's on-call cover check read this file against that window and incidents.oncall-rota.",
   "as_of": "2026-09-01",
-  "freeze_window": { "start": "2026-09-14", "end": "2026-09-27" },
   "leave": [
     { "person_id": "hana-kim",       "team": "growth",   "start": "2026-08-24", "end": "2026-08-28", "kind": "vacation", "source": "hr-leave-calendar:LV-311" },
     { "person_id": "lee-park",       "team": "platform", "start": "2026-09-09", "end": "2026-09-11", "kind": "vacation", "source": "hr-leave-calendar:LV-318" },

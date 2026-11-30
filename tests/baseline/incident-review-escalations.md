@@ -1,7 +1,7 @@
 # Incident Review — Escalations — 2026-09-01
 
 Config: example · As of: 2026-09-01 · Tier: private
-Sources: `incidents.escalations`, `policies.incident`, `incidents.reviews`, `work.tickets`, `alerts.rules`, `org.ownership-claims`, `incidents.oncall-rota`, `people.leave`, `people.names`
+Sources: `incidents.escalations`, `policies.incident`, `incidents.reviews`, `work.tickets`, `alerts.rules`, `org.ownership-claims`, `incidents.oncall-rota`, `people.leave`, `people.names`, `calendar.business-events`
 
 ## Summary
 - **Main finding:** The escalation policy mostly holds (one breach of each rule), but the department does not finish what its reviews decide: 3 review actions are stale and 3 were never ticketed, and one never-tracked action (a mobile crash-rate alert) is exactly the gap that let INC-252 be found from store reviews.
@@ -68,6 +68,8 @@ The rota's path is primary → secondary (15 min) → squad lead (30 min) → di
 | 2026-09-08 | platform | Primary `lee-park` is on leave 2026-09-09 to 2026-09-11 |
 | 2026-09-15 | — | Unassigned: no squad, inside the 2026-09-14 → 2026-09-27 freeze |
 | every week | growth | Pool of 2 (below 4) all 4 weeks |
+
+The release freeze (2026-09-14 to 2026-09-27, from `calendar.business-events`) touches three rota weeks: 2026-09-08, 2026-09-15 and 2026-09-22.
 
 12 pool-weeks fall below 4 available responders across the window, mostly from freeze leave (Ledger, Mobile, Platform at 3, Mobile at 2 in the week of 2026-09-15) and Growth's two-person pool.
 
@@ -139,6 +141,8 @@ Most important follow-up: #1. The cheapest incident to prevent is one a review a
 | alerts.owner-conflict-ids | Alerts whose service owner is in conflict | AL-06, AL-08 | `org.ownership-claims` | `python scripts/escalation-stats.py --fact alerts.owner-conflict-ids` |
 | oncall.leave-clashes | Rota weeks with the on-call person on leave | 1 | `people.leave` | `python scripts/escalation-stats.py --fact oncall.leave-clashes` |
 | oncall.leave-clash-weeks | Which | 2026-09-08 platform primary | `people.leave` | `python scripts/escalation-stats.py --fact oncall.leave-clash-weeks` |
+| oncall.freeze-window | Release freeze | 2026-09-14 to 2026-09-27 | `calendar.business-events` | `python scripts/escalation-stats.py --fact oncall.freeze-window` |
+| oncall.freeze-weeks | Rota weeks with a day inside the freeze | 2026-09-08, 2026-09-15, 2026-09-22 | `calendar.business-events` | `python scripts/escalation-stats.py --fact oncall.freeze-weeks` |
 | oncall.unassigned-weeks | Unassigned rota weeks | 2026-09-15 | `incidents.oncall-rota` | `python scripts/escalation-stats.py --fact oncall.unassigned-weeks` |
 | oncall.short-pool-weeks | Pool-weeks under 4 available | 12 | `incidents.oncall-rota` | `python scripts/escalation-stats.py --fact oncall.short-pool-weeks` |
 | escalations.by-type.bug | Bug escalations | 6 | `incidents.escalations` | `python scripts/escalation-stats.py --fact escalations.by-type.bug` |

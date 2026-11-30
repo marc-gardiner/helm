@@ -1,0 +1,374 @@
+{
+  "as_of": "2026-09-01",
+  "description": "CI minutes and cost for August 2026 by repo, workflow and runner SKU, with the per-minute rates and the run list the totals come from. A superseded run was overtaken by a newer push to the same branch; with cancel-in-progress it stops after about a minute, without it it runs to the end. duplicate_of names the run (same commit, other workflow) whose checks this one repeats.",
+  "rates": {
+    "linux-2core": 0.008,
+    "linux-4core": 0.016,
+    "windows-2core": 0.016,
+    "macos-3core": 0.08
+  },
+  "usage": [
+    {
+      "repo": "payments-api",
+      "workflow": "ci.yml",
+      "runner_sku": "linux-2core",
+      "minutes": 74,
+      "cost": 0.59,
+      "period": [
+        "2026-08-01",
+        "2026-08-31"
+      ],
+      "source": "billing:actions-usage-2026-08#payments-api/ci.yml"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "pr-checks.yml",
+      "runner_sku": "linux-2core",
+      "minutes": 44,
+      "cost": 0.35,
+      "period": [
+        "2026-08-01",
+        "2026-08-31"
+      ],
+      "source": "billing:actions-usage-2026-08#payments-api/pr-checks.yml"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "release.yml",
+      "runner_sku": "linux-2core",
+      "minutes": 36,
+      "cost": 0.29,
+      "period": [
+        "2026-08-01",
+        "2026-08-31"
+      ],
+      "source": "billing:actions-usage-2026-08#payments-api/release.yml"
+    },
+    {
+      "repo": "growth-web",
+      "workflow": "ci.yml",
+      "runner_sku": "linux-4core",
+      "minutes": 120,
+      "cost": 1.92,
+      "period": [
+        "2026-08-01",
+        "2026-08-31"
+      ],
+      "source": "billing:actions-usage-2026-08#growth-web/ci.yml"
+    },
+    {
+      "repo": "ci-pipeline",
+      "workflow": "tools.yml",
+      "runner_sku": "windows-2core",
+      "minutes": 100,
+      "cost": 1.6,
+      "period": [
+        "2026-08-01",
+        "2026-08-31"
+      ],
+      "source": "billing:actions-usage-2026-08#ci-pipeline/tools.yml"
+    },
+    {
+      "repo": "mobile-app",
+      "workflow": "ios.yml",
+      "runner_sku": "macos-3core",
+      "minutes": 75,
+      "cost": 6.0,
+      "period": [
+        "2026-08-01",
+        "2026-08-31"
+      ],
+      "source": "billing:actions-usage-2026-08#mobile-app/ios.yml"
+    },
+    {
+      "repo": "auth-service",
+      "workflow": "ci.yml",
+      "runner_sku": "linux-2core",
+      "minutes": 36,
+      "cost": 0.29,
+      "period": [
+        "2026-08-01",
+        "2026-08-31"
+      ],
+      "source": "billing:actions-usage-2026-08#auth-service/ci.yml"
+    }
+  ],
+  "runs": [
+    {
+      "repo": "payments-api",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 12,
+      "cancelled_superseded": false,
+      "source": "run:700101"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 12,
+      "cancelled_superseded": false,
+      "source": "run:700102"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 12,
+      "cancelled_superseded": false,
+      "source": "run:700103"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 12,
+      "cancelled_superseded": false,
+      "source": "run:700104"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 12,
+      "cancelled_superseded": false,
+      "source": "run:700105"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 12,
+      "cancelled_superseded": false,
+      "source": "run:700106"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 1,
+      "cancelled_superseded": true,
+      "source": "run:700107"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 1,
+      "cancelled_superseded": true,
+      "source": "run:700108"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "pr-checks.yml",
+      "runner_os": "linux",
+      "minutes": 11,
+      "cancelled_superseded": false,
+      "duplicate_of": "run:700101",
+      "source": "run:700109"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "pr-checks.yml",
+      "runner_os": "linux",
+      "minutes": 11,
+      "cancelled_superseded": false,
+      "duplicate_of": "run:700102",
+      "source": "run:700110"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "pr-checks.yml",
+      "runner_os": "linux",
+      "minutes": 11,
+      "cancelled_superseded": false,
+      "duplicate_of": "run:700103",
+      "source": "run:700111"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "pr-checks.yml",
+      "runner_os": "linux",
+      "minutes": 11,
+      "cancelled_superseded": false,
+      "duplicate_of": "run:700104",
+      "source": "run:700112"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "release.yml",
+      "runner_os": "linux",
+      "minutes": 18,
+      "cancelled_superseded": false,
+      "source": "run:700113"
+    },
+    {
+      "repo": "payments-api",
+      "workflow": "release.yml",
+      "runner_os": "linux",
+      "minutes": 18,
+      "cancelled_superseded": false,
+      "source": "run:700114"
+    },
+    {
+      "repo": "growth-web",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 15,
+      "cancelled_superseded": false,
+      "source": "run:700115"
+    },
+    {
+      "repo": "growth-web",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 15,
+      "cancelled_superseded": true,
+      "source": "run:700116"
+    },
+    {
+      "repo": "growth-web",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 15,
+      "cancelled_superseded": false,
+      "source": "run:700117"
+    },
+    {
+      "repo": "growth-web",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 15,
+      "cancelled_superseded": true,
+      "source": "run:700118"
+    },
+    {
+      "repo": "growth-web",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 15,
+      "cancelled_superseded": false,
+      "source": "run:700119"
+    },
+    {
+      "repo": "growth-web",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 15,
+      "cancelled_superseded": true,
+      "source": "run:700120"
+    },
+    {
+      "repo": "growth-web",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 15,
+      "cancelled_superseded": false,
+      "source": "run:700121"
+    },
+    {
+      "repo": "growth-web",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 15,
+      "cancelled_superseded": true,
+      "source": "run:700122"
+    },
+    {
+      "repo": "ci-pipeline",
+      "workflow": "tools.yml",
+      "runner_os": "windows",
+      "minutes": 20,
+      "cancelled_superseded": false,
+      "source": "run:700123"
+    },
+    {
+      "repo": "ci-pipeline",
+      "workflow": "tools.yml",
+      "runner_os": "windows",
+      "minutes": 20,
+      "cancelled_superseded": false,
+      "source": "run:700124"
+    },
+    {
+      "repo": "ci-pipeline",
+      "workflow": "tools.yml",
+      "runner_os": "windows",
+      "minutes": 20,
+      "cancelled_superseded": false,
+      "source": "run:700125"
+    },
+    {
+      "repo": "ci-pipeline",
+      "workflow": "tools.yml",
+      "runner_os": "windows",
+      "minutes": 20,
+      "cancelled_superseded": false,
+      "source": "run:700126"
+    },
+    {
+      "repo": "ci-pipeline",
+      "workflow": "tools.yml",
+      "runner_os": "windows",
+      "minutes": 20,
+      "cancelled_superseded": false,
+      "source": "run:700127"
+    },
+    {
+      "repo": "mobile-app",
+      "workflow": "ios.yml",
+      "runner_os": "macos",
+      "minutes": 25,
+      "cancelled_superseded": false,
+      "source": "run:700128"
+    },
+    {
+      "repo": "mobile-app",
+      "workflow": "ios.yml",
+      "runner_os": "macos",
+      "minutes": 25,
+      "cancelled_superseded": false,
+      "source": "run:700129"
+    },
+    {
+      "repo": "mobile-app",
+      "workflow": "ios.yml",
+      "runner_os": "macos",
+      "minutes": 25,
+      "cancelled_superseded": false,
+      "source": "run:700130"
+    },
+    {
+      "repo": "auth-service",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 9,
+      "cancelled_superseded": false,
+      "source": "run:700131"
+    },
+    {
+      "repo": "auth-service",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 9,
+      "cancelled_superseded": false,
+      "source": "run:700132"
+    },
+    {
+      "repo": "auth-service",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 9,
+      "cancelled_superseded": false,
+      "source": "run:700133"
+    },
+    {
+      "repo": "auth-service",
+      "workflow": "ci.yml",
+      "runner_os": "linux",
+      "minutes": 9,
+      "cancelled_superseded": false,
+      "source": "run:700134"
+    }
+  ]
+}

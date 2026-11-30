@@ -1,0 +1,28 @@
+{
+  "person_id": "tomas-guerrero",
+  "relationship": "lead",
+  "team": "platform",
+  "source": "one-on-ones/tomas-guerrero.md",
+  "open_topics": [
+    { "text": "Weekly Platform update: sent twice, missed the week of INC-247. Keep it going through the freeze.", "source": "one-on-ones/tomas-guerrero.md:6" },
+    { "text": "auth-service-v2 ETA 2026-09-11 with almost no buffer: raise date risk the day he knows it.", "source": "one-on-ones/tomas-guerrero.md:7" },
+    { "text": "INC-247 action items have no owners or dates.", "source": "one-on-ones/tomas-guerrero.md:8" }
+  ],
+  "follow_ups": [
+    { "text": "Put owners and dates on every INC-247 action.", "owner": "tomas-guerrero", "by": "2026-09-03", "source": "one-on-ones/tomas-guerrero.md:12" },
+    { "text": "Ask kai-nakamura about an informal mentoring hour.", "owner": "marc", "source": "one-on-ones/tomas-guerrero.md:13" }
+  ],
+  "skills_interests": [
+    { "text": "Wants to keep a hand in CI pipeline design while he learns to manage.", "date": "2026-08-20", "source": "one-on-ones/tomas-guerrero.md:17" }
+  ],
+  "performance_notes": [
+    { "text": "Three months in; upward communication is the growth area, not technical judgement.", "date": "2026-08-27", "source": "one-on-ones/tomas-guerrero.md:21" }
+  ],
+  "framework_notes": [
+    { "text": "TL1; Stakeholder influence is the first dimension to move.", "date": "2026-08-27", "source": "one-on-ones/tomas-guerrero.md:25" }
+  ],
+  "log": [
+    { "date": "2026-08-20", "title": "Weekly update experiment set up", "source": "one-on-ones/tomas-guerrero.md:30" },
+    { "date": "2026-08-27", "title": "INC-247 follow-through; auth-service-v2 date", "source": "one-on-ones/tomas-guerrero.md:36" }
+  ]
+}

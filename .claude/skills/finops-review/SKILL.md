@@ -1,14 +1,16 @@
 ---
 name: finops-review
-argument-hint: "[--period ytd|month|<YYYY-MM>]"
+argument-hint: "[--period ytd|month|<YYYY-MM>] [--focus ci]"
 description: >
   Review engineering cloud and vendor spend: budget variance by squad and by service with the top
   drivers of the delta, unit economics (cost per transaction and per customer) so growth is
   separated from waste, a prioritised optimization list with dollars-per-month and owners, and the
   committed-spend decisions (savings plans, reserved instances) that are due. Reads the finops and
   vendor sources directly. Activate on "finops review", "/finops-review", "cloud cost review",
-  "where's the spend going", "budget variance", "cost optimization", "savings plan decision".
-  Produces a report in the configured output_dir.
+  "where's the spend going", "budget variance", "cost optimization", "savings plan decision",
+  "CI minutes", "Actions minutes", "CI waste". Also CI minutes as a spend line: by repo, workflow
+  and runner OS, with the wasteful patterns and estimated minutes saved (`--focus ci` for that
+  section alone). Produces a report in the configured output_dir.
 ---
 
 # finops-review
@@ -29,9 +31,11 @@ Marc a costed list and a recommendation per decision.
 - [ ] Budget-variance table: department actual vs budget, latest month + YTD + trend; by squad and by service, actual and the change since the first month on file (if the budget is held at department level only, as in the mock data, there is no per-squad budget to compare against); the top 3 drivers of the delta named.
 - [ ] Unit-economics section: cost per transaction and per active customer over the available months, with the plain-English read (is spend up because of growth or because of waste?).
 - [ ] Optimization list: every item from `finops.waste` and any on-demand commitment gap, with $/month, recoverable $/month, owner, effort, risk — ranked by (recoverable ÷ effort).
+- [ ] CI minutes line (from `python scripts/ci-usage.py`): minutes and cost by repo, workflow and runner OS for the period; waste minutes (superseded + duplicate runs) and their cost; each wasteful pattern (no cancel-in-progress, full-history checkout, Windows where Linux would do, duplicate checks) with the workflow, estimated minutes and dollars saved, and the basis of the estimate, or "not measurable" where the run data can't say. Investigate only.
 - [ ] Commitment decisions: each savings plan / RI that is expiring or missing, with coverage, the recommendation, the dollar effect, and the deadline.
 - [ ] A one-paragraph summary written for `exec-brief --audience board`.
-- [ ] Report written to `<output_dir>/finops-review-<date>.md`.
+- [ ] Report opens with `templates/_header.md` and ends with a Figures table; every CI figure has a `python scripts/ci-usage.py --fact <id>` Check, and `claims-check.py` and `drift-check.py` pass.
+- [ ] Report written to `<output_dir>/finops-review-<date>.md` (`--focus ci`: `<output_dir>/finops-ci-<date>.md`, the CI section only).
 
 ## Data it reads
 
@@ -41,12 +45,14 @@ Marc a costed list and a recommendation per decision.
 - `finops.waste` — identified waste, $/month, remediation
 - `vendors.vendors` — vendor spend, utilisation, renewal dates
 - `org` — headcount cost, for total-cost-of-engineering context
+- `ci.usage` — CI minutes and cost by repo, workflow and runner, the rates, and the run list
+- `repos.settings` — workflow settings behind the CI waste patterns (cancel-in-progress, checkout depth, runner OS)
 
 ## Phases
 
 ### 0 — Period
 Parse `$ARGUMENTS`. Default: YTD plus the latest month. "As of" is the `as_of`
-in `finops.cloud-spend`.
+in `finops.cloud-spend`. `--focus ci` runs only phases 3b and 6.
 
 ### 1 — Variance
 Actual vs budget for the latest month and YTD. Break the latest month down by
@@ -68,6 +74,19 @@ Rank by recoverable ÷ effort. Sum the recoverable total and compare it to the
 current budget overage — can the department get back to budget by cleaning up
 waste alone?
 
+### 3b — CI minutes
+Run `python scripts/ci-usage.py` (`--json` for everything). Take every number from
+it: total minutes and cost, by repo / workflow / OS, waste minutes, and the
+per-pattern estimate. The script counts waste as superseded-run minutes plus
+duplicate-run minutes, and estimates savings per pattern: cancel-in-progress saves
+a superseded run's minutes less about one minute per run; a duplicate workflow saves
+all its minutes; a Windows-to-Linux move saves dollars, not minutes; a full-history
+checkout can't be costed from run data, so say "not measurable" rather than guess.
+State the gap between waste and the saving (the minutes that stay). Put the CI total
+next to the cloud bill for scale; a small line can still be the cheapest fix. Each
+pattern gets the repo's owning team as owner. If `ci.usage` has no data, write "no
+data for ci.usage" and skip this section.
+
 ### 4 — Commitment decisions
 For each savings plan / RI expiring, missing, or under-covered: current coverage,
 the recommendation on file, the annual dollar effect, the decision deadline, and
@@ -81,11 +100,17 @@ One paragraph, plain language, for the board pack: the cost-vs-growth story plus
 the single biggest lever. No service names.
 
 ### 6 — Write the report
-Put the `Config:` line under the title, then save to `<output_dir>/finops-review-<date>.md`. End with the most time-sensitive
-decision and its deadline.
+Open with `templates/_header.md` (Config, As of, Tier, Sources, Summary). End with
+the Figures table; CI rows use the fact ids the script defines (waste minutes,
+minutes saved, per repo and OS; listed by `python scripts/ci-usage.py --fact list`)
+with `python scripts/ci-usage.py --fact <id>` Checks.
+Board numbers get the challenge step (CLAUDE.md rule 9). Save to
+`<output_dir>/finops-review-<date>.md` (or `finops-ci-<date>.md` with `--focus ci`).
+End with the most time-sensitive decision and its deadline.
 
 ## House rules
 
 - Always normalise against volume before calling spend a problem. A bigger bill on much bigger volume can be a win.
 - Every optimization item needs a named owner and a dollar figure, or it is not on the list.
 - "Do nothing and it auto-renews / reverts to on-demand" is a decision with a cost. Price it.
+- CI waste is investigated, not fixed. The report names the workflow and the setting; the owning team changes it.

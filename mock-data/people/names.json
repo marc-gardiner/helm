@@ -1,0 +1,43 @@
+{
+  "description": "The private people-names map (plan Formats rule 5). Every other fixture names people by id; this is the only place an id becomes a display name. customers lists the customer names the leak check must catch. All names are fictional.",
+  "as_of": "2026-09-01",
+  "source": "hr-export/people-names.csv",
+  "people": {
+    "marc": "Marc Gardiner",
+    "vp-morgan": "Morgan Hayes",
+    "pm-lee": "Jordan Lee",
+    "priya-raman": "Priya Raman",
+    "tomas-guerrero": "Tomás Guerrero",
+    "dana-whitfield": "Dana Whitfield",
+    "kai-nakamura": "Kai Nakamura",
+    "sam-okafor": "Sam Okafor",
+    "devi-menon": "Devi Menon",
+    "carl-ericsson": "Carl Ericsson",
+    "mia-toivonen": "Mia Toivonen",
+    "raj-patel": "Raj Patel",
+    "nora-hale": "Nora Hale",
+    "lee-park": "Lee Park",
+    "nadia-rahman": "Nadia Rahman",
+    "owen-blake": "Owen Blake",
+    "pris-vahl": "Pris Vahl",
+    "jomo-adeyemi": "Jomo Adeyemi",
+    "alex-kim": "Alex Kim",
+    "bella-cruz": "Bella Cruz",
+    "tom-ridley": "Tom Ridley",
+    "yuki-sato": "Yuki Sato",
+    "greg-olsen": "Greg Olsen",
+    "hana-kim": "Hana Kim",
+    "ivan-petrov": "Ivan Petrov",
+    "rosa-iglesias": "Rosa Iglesias",
+    "tim-fletcher": "Tim Fletcher",
+    "bea-santos": "Bea Santos",
+    "carl-nguyen": "Carl Nguyen",
+    "deni-ok": "Deni Ok",
+    "jo-reyes": "Jo Reyes"
+  },
+  "customers": [
+    "Kestrel Freight",
+    "Marlow Dental Group",
+    "Opal Street Bakery"
+  ]
+}

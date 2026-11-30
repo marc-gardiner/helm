@@ -1,0 +1,549 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Top-priority escalation tickets over the last 90 days (2026-06-03 to 2026-09-01). Times are UTC. pickup_hours and time_in_status are derived from first_response and history; an open escalation counts its current status up to 2026-09-01T00:00:00Z.",
+  "escalations": [
+    {
+      "key": "ESC-101",
+      "summary": "Invoice PDF shows the wrong tax line for one region",
+      "created": "2026-06-09T10:00:00Z",
+      "resolved": "2026-06-12T16:00:00Z",
+      "priority": "P2",
+      "severity": "SEV-3",
+      "team": "ledger",
+      "type": "data",
+      "status": "resolved",
+      "root_cause": "Tax-rule edge case for one region",
+      "product": "invoicing",
+      "linked": [
+        "LED-101"
+      ],
+      "channel": "#esc-101",
+      "first_response": "2026-06-09T11:30:00Z",
+      "updates": [
+        "2026-06-10T10:00:00Z",
+        "2026-06-11T09:00:00Z",
+        "2026-06-12T09:00:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-06-09T10:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-06-09T11:30:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-06-12T16:00:00Z"
+        }
+      ],
+      "pickup_hours": 1.5,
+      "time_in_status": {
+        "new": 1.5,
+        "in-progress": 76.5
+      },
+      "source": "ESC-101"
+    },
+    {
+      "key": "ESC-102",
+      "summary": "Duplicate settlement after a payment-provider retry",
+      "created": "2026-07-06T08:20:00Z",
+      "resolved": "2026-07-06T13:40:00Z",
+      "priority": "P1",
+      "severity": "SEV-2",
+      "team": "ledger",
+      "type": "bug",
+      "status": "resolved",
+      "root_cause": "Settlement retry path is not idempotent",
+      "product": "settlement",
+      "linked": [
+        "LED-102"
+      ],
+      "channel": "#esc-102",
+      "first_response": "2026-07-06T08:50:00Z",
+      "updates": [
+        "2026-07-06T10:30:00Z",
+        "2026-07-06T12:15:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-07-06T08:20:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-07-06T08:50:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-07-06T13:40:00Z"
+        }
+      ],
+      "pickup_hours": 0.5,
+      "time_in_status": {
+        "new": 0.5,
+        "in-progress": 4.83
+      },
+      "source": "ESC-102"
+    },
+    {
+      "key": "ESC-103",
+      "summary": "Password reset emails not arriving",
+      "created": "2026-07-14T09:00:00Z",
+      "resolved": "2026-07-16T12:00:00Z",
+      "priority": "P2",
+      "severity": "SEV-3",
+      "team": "platform",
+      "type": "integration",
+      "status": "resolved",
+      "root_cause": "Email provider throttled the reset template",
+      "product": "auth",
+      "linked": [
+        "PLT-201"
+      ],
+      "channel": "#esc-103",
+      "first_response": "2026-07-14T11:00:00Z",
+      "updates": [
+        "2026-07-15T09:30:00Z",
+        "2026-07-16T08:00:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-07-14T09:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-07-14T11:00:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-07-16T12:00:00Z"
+        }
+      ],
+      "pickup_hours": 2.0,
+      "time_in_status": {
+        "new": 2.0,
+        "in-progress": 49.0
+      },
+      "source": "ESC-103"
+    },
+    {
+      "key": "ESC-104",
+      "summary": "Payment confirmations delayed up to 40 minutes",
+      "created": "2026-08-12T14:10:00Z",
+      "resolved": "2026-08-12T15:40:00Z",
+      "priority": "P1",
+      "severity": "SEV-2",
+      "team": "ledger",
+      "type": "performance",
+      "status": "resolved",
+      "root_cause": "Webhook consumers capped at 3",
+      "product": "payments",
+      "linked": [
+        "INC-241",
+        "LED-110"
+      ],
+      "channel": "#esc-104",
+      "first_response": "2026-08-12T14:20:00Z",
+      "updates": [
+        "2026-08-12T14:50:00Z",
+        "2026-08-12T15:20:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-08-12T14:10:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-08-12T14:20:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-08-12T15:40:00Z"
+        }
+      ],
+      "pickup_hours": 0.17,
+      "time_in_status": {
+        "new": 0.17,
+        "in-progress": 1.33
+      },
+      "customer": "Kestrel Freight",
+      "customer_impact": "About 1,200 payment confirmations delayed",
+      "source": "ESC-104"
+    },
+    {
+      "key": "ESC-105",
+      "summary": "Push notifications not delivered on iOS",
+      "created": "2026-06-22T10:00:00Z",
+      "resolved": "2026-06-25T11:00:00Z",
+      "priority": "P2",
+      "severity": "SEV-3",
+      "team": "mobile",
+      "type": "integration",
+      "status": "resolved",
+      "root_cause": "Push token refresh failed after an OS update",
+      "product": "mobile-app",
+      "linked": [
+        "MOB-401"
+      ],
+      "channel": "#esc-105",
+      "first_response": "2026-06-22T12:00:00Z",
+      "updates": [
+        "2026-06-23T09:00:00Z",
+        "2026-06-25T01:00:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-06-22T10:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-06-22T12:00:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-06-25T11:00:00Z"
+        }
+      ],
+      "pickup_hours": 2.0,
+      "time_in_status": {
+        "new": 2.0,
+        "in-progress": 71.0
+      },
+      "source": "ESC-105"
+    },
+    {
+      "key": "ESC-106",
+      "summary": "Login loop after token refresh",
+      "created": "2026-07-22T07:40:00Z",
+      "resolved": "2026-07-22T16:00:00Z",
+      "priority": "P1",
+      "severity": "SEV-2",
+      "team": "platform",
+      "type": "bug",
+      "status": "resolved",
+      "root_cause": "auth-service v1 refresh edge case",
+      "product": "auth",
+      "linked": [
+        "PLT-202"
+      ],
+      "channel": "#esc-106",
+      "first_response": "2026-07-22T08:10:00Z",
+      "updates": [
+        "2026-07-22T10:00:00Z",
+        "2026-07-22T13:30:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-07-22T07:40:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-07-22T08:10:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-07-22T16:00:00Z"
+        }
+      ],
+      "pickup_hours": 0.5,
+      "time_in_status": {
+        "new": 0.5,
+        "in-progress": 7.83
+      },
+      "source": "ESC-106"
+    },
+    {
+      "key": "ESC-107",
+      "summary": "Checkout API returning 5xx: token validation failing",
+      "created": "2026-08-08T02:10:00Z",
+      "resolved": "2026-08-08T09:15:00Z",
+      "priority": "P1",
+      "severity": "SEV-1",
+      "team": "platform",
+      "type": "outage",
+      "status": "resolved",
+      "root_cause": "Clock skew on one auth node",
+      "product": "checkout",
+      "linked": [
+        "PLT-203"
+      ],
+      "channel": "#esc-107",
+      "first_response": "2026-08-08T04:25:00Z",
+      "updates": [
+        "2026-08-08T05:30:00Z",
+        "2026-08-08T08:00:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-08-08T02:10:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-08-08T04:25:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-08-08T09:15:00Z"
+        }
+      ],
+      "pickup_hours": 2.25,
+      "time_in_status": {
+        "new": 2.25,
+        "in-progress": 4.83
+      },
+      "source": "ESC-107"
+    },
+    {
+      "key": "ESC-108",
+      "summary": "Admin SSO login takes over 30 seconds",
+      "created": "2026-08-24T15:00:00Z",
+      "resolved": "2026-08-26T10:00:00Z",
+      "priority": "P2",
+      "severity": "SEV-3",
+      "team": "platform",
+      "type": "performance",
+      "status": "resolved",
+      "root_cause": "Group lookup not cached",
+      "product": "auth",
+      "linked": [
+        "PLT-204"
+      ],
+      "channel": "#esc-108",
+      "first_response": "2026-08-24T17:30:00Z",
+      "updates": [
+        "2026-08-25T12:00:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-08-24T15:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-08-24T17:30:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-08-26T10:00:00Z"
+        }
+      ],
+      "pickup_hours": 2.5,
+      "time_in_status": {
+        "new": 2.5,
+        "in-progress": 40.5
+      },
+      "source": "ESC-108"
+    },
+    {
+      "key": "ESC-109",
+      "summary": "Offline mode loses draft orders",
+      "created": "2026-07-29T11:00:00Z",
+      "resolved": "2026-07-31T09:00:00Z",
+      "priority": "P2",
+      "severity": "SEV-3",
+      "team": "mobile",
+      "type": "bug",
+      "status": "resolved",
+      "root_cause": "Drafts kept in memory only",
+      "product": "mobile-app",
+      "linked": [
+        "MOB-404"
+      ],
+      "channel": "#esc-109",
+      "first_response": "2026-07-29T13:00:00Z",
+      "updates": [
+        "2026-07-30T10:00:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-07-29T11:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-07-29T13:00:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-07-31T09:00:00Z"
+        }
+      ],
+      "pickup_hours": 2.0,
+      "time_in_status": {
+        "new": 2.0,
+        "in-progress": 44.0
+      },
+      "source": "ESC-109"
+    },
+    {
+      "key": "ESC-110",
+      "summary": "App-store rating prompt shows on every launch",
+      "created": "2026-08-11T09:00:00Z",
+      "resolved": "2026-08-12T11:00:00Z",
+      "priority": "P2",
+      "severity": "SEV-3",
+      "team": "mobile",
+      "type": "bug",
+      "status": "resolved",
+      "root_cause": "Prompt counter reset on upgrade",
+      "product": "mobile-app",
+      "linked": [
+        "MOB-405"
+      ],
+      "first_response": "2026-08-11T10:00:00Z",
+      "updates": [
+        "2026-08-11T16:00:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-08-11T09:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-08-11T10:00:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-08-12T11:00:00Z"
+        }
+      ],
+      "pickup_hours": 1.0,
+      "time_in_status": {
+        "new": 1.0,
+        "in-progress": 25.0
+      },
+      "source": "ESC-110"
+    },
+    {
+      "key": "ESC-111",
+      "summary": "App crashes on launch after 4.2.0",
+      "created": "2026-08-27T09:20:00Z",
+      "resolved": "2026-08-27T18:00:00Z",
+      "priority": "P1",
+      "severity": "SEV-2",
+      "team": "mobile",
+      "type": "bug",
+      "status": "resolved",
+      "root_cause": "Analytics SDK synchronous init on the main thread",
+      "product": "mobile-app",
+      "linked": [
+        "INC-252",
+        "MOB-406"
+      ],
+      "channel": "#esc-111",
+      "first_response": "2026-08-27T09:35:00Z",
+      "updates": [
+        "2026-08-27T10:10:00Z",
+        "2026-08-27T11:40:00Z",
+        "2026-08-27T15:25:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-08-27T09:20:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-08-27T09:35:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-08-27T18:00:00Z"
+        }
+      ],
+      "pickup_hours": 0.25,
+      "time_in_status": {
+        "new": 0.25,
+        "in-progress": 8.42
+      },
+      "source": "ESC-111"
+    },
+    {
+      "key": "ESC-112",
+      "summary": "Cards wrongly declined on web checkout",
+      "created": "2026-08-19T09:00:00Z",
+      "resolved": "2026-08-21T15:00:00Z",
+      "priority": "P2",
+      "severity": "SEV-3",
+      "team": "ledger",
+      "type": "bug",
+      "status": "resolved",
+      "root_cause": "Web uses an older decline-code mapping",
+      "product": "checkout",
+      "linked": [
+        "LED-113"
+      ],
+      "channel": "#esc-112",
+      "first_response": "2026-08-19T10:30:00Z",
+      "updates": [
+        "2026-08-20T09:00:00Z",
+        "2026-08-21T08:00:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-08-19T09:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-08-19T10:30:00Z"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-08-21T15:00:00Z"
+        }
+      ],
+      "pickup_hours": 1.5,
+      "time_in_status": {
+        "new": 1.5,
+        "in-progress": 52.5
+      },
+      "source": "ESC-112"
+    },
+    {
+      "key": "ESC-113",
+      "summary": "Payment confirmation webhook missing for one partner",
+      "created": "2026-08-28T13:00:00Z",
+      "priority": "P2",
+      "severity": "SEV-3",
+      "team": "ledger",
+      "type": "integration",
+      "status": "in-progress",
+      "product": "payments",
+      "linked": [
+        "LED-114"
+      ],
+      "channel": "#esc-113",
+      "first_response": "2026-08-28T14:00:00Z",
+      "updates": [
+        "2026-08-29T10:00:00Z",
+        "2026-08-30T09:00:00Z",
+        "2026-08-31T08:00:00Z"
+      ],
+      "history": [
+        {
+          "status": "new",
+          "at": "2026-08-28T13:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "at": "2026-08-28T14:00:00Z"
+        }
+      ],
+      "pickup_hours": 1.0,
+      "time_in_status": {
+        "new": 1.0,
+        "in-progress": 82.0
+      },
+      "source": "ESC-113"
+    }
+  ]
+}

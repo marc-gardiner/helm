@@ -1,0 +1,2238 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Ticket export for the four squads: sprint work for 2026-S16 to S18, escalation fixes, review actions and backlog. A sample of each squad's work, so counts are not meant to equal metrics.flow totals. time_in_status is whole days per status (open tickets count up to 2026-09-01; Done is not counted).",
+  "tickets": [
+    {
+      "key": "LED-101",
+      "summary": "Fix tax rule for region-specific invoices",
+      "type": "Bug",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-06-09",
+      "resolved": "2026-06-12",
+      "updated": "2026-06-12",
+      "team": "ledger",
+      "story_points": 3,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "invoicing"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "assignee_id": "carl-ericsson",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 183,
+      "source": "LED-101"
+    },
+    {
+      "key": "LED-102",
+      "summary": "Make settlement retries idempotent on duplicate callback",
+      "type": "Bug",
+      "priority": "Highest",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-06",
+      "resolved": "2026-07-08",
+      "updated": "2026-07-08",
+      "team": "ledger",
+      "story_points": 5,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "settlement"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "assignee_id": "sam-okafor",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 88,
+      "source": "LED-102"
+    },
+    {
+      "key": "LED-103",
+      "summary": "Idempotency key on the settlement retry path",
+      "type": "Story",
+      "priority": "High",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-07-10",
+      "updated": "2026-07-15",
+      "team": "ledger",
+      "story_points": 5,
+      "labels": [
+        "pir-action"
+      ],
+      "components": [
+        "settlement"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 53
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 192,
+      "source": "LED-103"
+    },
+    {
+      "key": "LED-104",
+      "summary": "Contract test for the refund API",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-10",
+      "resolved": "2026-07-24",
+      "updated": "2026-07-24",
+      "team": "ledger",
+      "story_points": 3,
+      "labels": [
+        "pir-action"
+      ],
+      "components": [
+        "settlement"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16"
+      ],
+      "assignee_id": "mia-toivonen",
+      "time_in_status": {
+        "To Do": 4,
+        "In Progress": 9,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 156,
+      "source": "LED-104"
+    },
+    {
+      "key": "LED-110",
+      "summary": "Raise webhook consumer autoscaling max and load test",
+      "type": "Task",
+      "priority": "Highest",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-12",
+      "resolved": "2026-08-14",
+      "updated": "2026-08-14",
+      "team": "ledger",
+      "story_points": 3,
+      "labels": [
+        "escalation",
+        "pir-action"
+      ],
+      "components": [
+        "payments-api"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17"
+      ],
+      "assignee_id": "devi-menon",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 76,
+      "source": "LED-110"
+    },
+    {
+      "key": "LED-111",
+      "summary": "Alert when webhook consumers are at max for more than 5 minutes",
+      "type": "Task",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-13",
+      "resolved": "2026-08-19",
+      "updated": "2026-08-19",
+      "team": "ledger",
+      "story_points": 2,
+      "labels": [
+        "pir-action"
+      ],
+      "components": [
+        "payments-api"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17",
+        "2026-S18"
+      ],
+      "assignee_id": "sam-okafor",
+      "time_in_status": {
+        "To Do": 2,
+        "In Progress": 3,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 109,
+      "source": "LED-111"
+    },
+    {
+      "key": "LED-112",
+      "summary": "Add batch-pattern question to the partner onboarding checklist",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-14",
+      "updated": "2026-08-27",
+      "team": "ledger",
+      "story_points": 1,
+      "labels": [
+        "pir-action"
+      ],
+      "components": [
+        "payments-api"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "assignee_id": "priya-raman",
+      "time_in_status": {
+        "To Do": 18
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 106,
+      "source": "LED-112"
+    },
+    {
+      "key": "LED-113",
+      "summary": "Fix decline-code mapping on web checkout",
+      "type": "Bug",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-19",
+      "resolved": "2026-08-21",
+      "updated": "2026-08-21",
+      "team": "ledger",
+      "story_points": 3,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "web-checkout"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "raj-patel",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 180,
+      "source": "LED-113"
+    },
+    {
+      "key": "LED-114",
+      "summary": "Investigate missing payment webhook for one partner",
+      "type": "Bug",
+      "priority": "High",
+      "status": "In Progress",
+      "status_category": "in-progress",
+      "created": "2026-08-28",
+      "updated": "2026-08-31",
+      "team": "ledger",
+      "story_points": 5,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "payments-api"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "devi-menon",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 3
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 73,
+      "source": "LED-114"
+    },
+    {
+      "key": "LED-120",
+      "summary": "Unified Checkout: payment intents v2 endpoint",
+      "type": "Story",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-13",
+      "resolved": "2026-07-30",
+      "updated": "2026-07-30",
+      "team": "ledger",
+      "story_points": 8,
+      "labels": [
+        "unified-checkout"
+      ],
+      "components": [
+        "payments-api"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16"
+      ],
+      "assignee_id": "devi-menon",
+      "time_in_status": {
+        "To Do": 5,
+        "In Progress": 11,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 195,
+      "source": "LED-120"
+    },
+    {
+      "key": "LED-121",
+      "summary": "Refund status webhooks",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-15",
+      "resolved": "2026-08-06",
+      "updated": "2026-08-06",
+      "team": "ledger",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "payments-api"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16",
+        "2026-S17"
+      ],
+      "assignee_id": "nora-hale",
+      "time_in_status": {
+        "To Do": 7,
+        "In Progress": 14,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 126,
+      "source": "LED-121"
+    },
+    {
+      "key": "LED-122",
+      "summary": "Settlement report CSV export",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-16",
+      "resolved": "2026-07-29",
+      "updated": "2026-07-29",
+      "team": "ledger",
+      "story_points": 3,
+      "labels": [],
+      "components": [
+        "settlement"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16"
+      ],
+      "assignee_id": "carl-ericsson",
+      "time_in_status": {
+        "To Do": 4,
+        "In Progress": 8,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 144,
+      "source": "LED-122"
+    },
+    {
+      "key": "LED-123",
+      "summary": "Unified Checkout: card decline reasons API",
+      "type": "Story",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-01",
+      "resolved": "2026-08-25",
+      "updated": "2026-08-25",
+      "team": "ledger",
+      "story_points": 8,
+      "labels": [
+        "unified-checkout"
+      ],
+      "components": [
+        "web-checkout"
+      ],
+      "fix_versions": [
+        "checkout-2026.09.22"
+      ],
+      "sprints": [
+        "2026-S17",
+        "2026-S18"
+      ],
+      "assignee_id": "raj-patel",
+      "time_in_status": {
+        "To Do": 7,
+        "In Progress": 16,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 186,
+      "source": "LED-123"
+    },
+    {
+      "key": "LED-124",
+      "summary": "Webhook signature key rotation",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-03",
+      "resolved": "2026-08-13",
+      "updated": "2026-08-13",
+      "team": "ledger",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "payments-api"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17"
+      ],
+      "assignee_id": "sam-okafor",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 6,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 150,
+      "source": "LED-124"
+    },
+    {
+      "key": "LED-125",
+      "summary": "Ledger test coverage: settlement module",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "Blocked",
+      "status_category": "in-progress",
+      "created": "2026-08-04",
+      "updated": "2026-08-21",
+      "team": "ledger",
+      "story_points": 5,
+      "labels": [
+        "tech-debt"
+      ],
+      "components": [
+        "settlement"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17",
+        "2026-S18"
+      ],
+      "assignee_id": "owen-blake",
+      "time_in_status": {
+        "To Do": 9,
+        "In Progress": 5,
+        "Blocked": 14
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 177,
+      "source": "LED-125"
+    },
+    {
+      "key": "LED-126",
+      "summary": "Unified Checkout: 3DS challenge flow",
+      "type": "Story",
+      "priority": "High",
+      "status": "In Review",
+      "status_category": "in-progress",
+      "created": "2026-08-14",
+      "updated": "2026-08-31",
+      "team": "ledger",
+      "story_points": 8,
+      "labels": [
+        "unified-checkout"
+      ],
+      "components": [
+        "web-checkout"
+      ],
+      "fix_versions": [
+        "checkout-2026.09.22"
+      ],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "devi-menon",
+      "time_in_status": {
+        "To Do": 8,
+        "In Progress": 5,
+        "In Review": 5
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 168,
+      "source": "LED-126"
+    },
+    {
+      "key": "LED-127",
+      "summary": "Invoice PDF: show the tax breakdown",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-17",
+      "resolved": "2026-08-26",
+      "updated": "2026-08-26",
+      "team": "ledger",
+      "story_points": 3,
+      "labels": [],
+      "components": [
+        "invoicing"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "mia-toivonen",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 5,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 165,
+      "source": "LED-127"
+    },
+    {
+      "key": "LED-128",
+      "summary": "Payment intents: rate limit per merchant",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-14",
+      "updated": "2026-08-17",
+      "team": "ledger",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "payments-api"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "nora-hale",
+      "time_in_status": {
+        "To Do": 18
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 180,
+      "source": "LED-128"
+    },
+    {
+      "key": "LED-130",
+      "summary": "Migrate legacy settlement cron to the scheduler",
+      "type": "Task",
+      "priority": "Low",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-02-10",
+      "updated": "2026-04-02",
+      "team": "ledger",
+      "story_points": 5,
+      "labels": [
+        "tech-debt"
+      ],
+      "components": [
+        "settlement"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 203
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "LED-130"
+    },
+    {
+      "key": "LED-131",
+      "summary": "Multi-currency settlement",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Planned",
+      "status_category": "to-do",
+      "created": "2026-07-27",
+      "updated": "2026-07-27",
+      "team": "ledger",
+      "story_points": 13,
+      "labels": [],
+      "components": [
+        "settlement"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "Planned": 36
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "LED-131"
+    },
+    {
+      "key": "LED-132",
+      "summary": "Ownership handover plan for payment-intents-api",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-10",
+      "updated": "2026-08-24",
+      "team": "ledger",
+      "story_points": 3,
+      "labels": [
+        "ownership"
+      ],
+      "components": [
+        "payments-api"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "assignee_id": "priya-raman",
+      "time_in_status": {
+        "To Do": 22
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 61,
+      "source": "LED-132"
+    },
+    {
+      "key": "PLT-201",
+      "summary": "Fix password reset email deliverability",
+      "type": "Bug",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-14",
+      "resolved": "2026-07-16",
+      "updated": "2026-07-16",
+      "team": "platform",
+      "story_points": 3,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "auth-service"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "assignee_id": "nadia-rahman",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 177,
+      "source": "PLT-201"
+    },
+    {
+      "key": "PLT-202",
+      "summary": "Patch token refresh edge case in auth v1",
+      "type": "Bug",
+      "priority": "Highest",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-22",
+      "resolved": "2026-07-24",
+      "updated": "2026-07-24",
+      "team": "platform",
+      "story_points": 3,
+      "labels": [
+        "escalation",
+        "pir-action"
+      ],
+      "components": [
+        "auth-service"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16"
+      ],
+      "assignee_id": "nadia-rahman",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 180,
+      "source": "PLT-202"
+    },
+    {
+      "key": "PLT-203",
+      "summary": "Hotfix checkout token validation clock skew",
+      "type": "Bug",
+      "priority": "Highest",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-08",
+      "resolved": "2026-08-10",
+      "updated": "2026-08-10",
+      "team": "platform",
+      "story_points": 2,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "auth-service"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17"
+      ],
+      "assignee_id": "lee-park",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 189,
+      "source": "PLT-203"
+    },
+    {
+      "key": "PLT-204",
+      "summary": "Cache group lookups for admin SSO login",
+      "type": "Bug",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-24",
+      "resolved": "2026-08-26",
+      "updated": "2026-08-26",
+      "team": "platform",
+      "story_points": 3,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "sso"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "jomo-adeyemi",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 177,
+      "source": "PLT-204"
+    },
+    {
+      "key": "PLT-205",
+      "summary": "auth-service-v2: refresh token flow",
+      "type": "Story",
+      "priority": "Highest",
+      "status": "In Progress",
+      "status_category": "in-progress",
+      "created": "2026-07-01",
+      "updated": "2026-08-28",
+      "team": "platform",
+      "story_points": 13,
+      "labels": [
+        "unified-checkout",
+        "pir-action"
+      ],
+      "components": [
+        "auth-service"
+      ],
+      "fix_versions": [
+        "auth-v2-cutover"
+      ],
+      "sprints": [
+        "2026-S16",
+        "2026-S17",
+        "2026-S18"
+      ],
+      "assignee_id": "nadia-rahman",
+      "time_in_status": {
+        "To Do": 33,
+        "In Progress": 29
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 165,
+      "source": "PLT-205"
+    },
+    {
+      "key": "PLT-206",
+      "summary": "Alert when reset emails stop arriving",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-07-28",
+      "updated": "2026-07-30",
+      "team": "platform",
+      "story_points": 2,
+      "labels": [
+        "pir-action"
+      ],
+      "components": [
+        "auth-service"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 35
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 171,
+      "source": "PLT-206"
+    },
+    {
+      "key": "PLT-207",
+      "summary": "Patch JWT library CVE in auth v1 or accept until v2",
+      "type": "Bug",
+      "priority": "Highest",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-07",
+      "updated": "2026-08-28",
+      "team": "platform",
+      "story_points": 3,
+      "labels": [
+        "security"
+      ],
+      "components": [
+        "auth-service"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "lee-park",
+      "time_in_status": {
+        "To Do": 25
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 73,
+      "source": "PLT-207"
+    },
+    {
+      "key": "PLT-208",
+      "summary": "Spike: ephemeral CI runner proof of concept",
+      "type": "Spike",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-04-22",
+      "updated": "2026-05-12",
+      "team": "platform",
+      "story_points": 5,
+      "labels": [
+        "ci-runners"
+      ],
+      "components": [
+        "ci-pipeline"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "assignee_id": "owen-blake",
+      "time_in_status": {
+        "To Do": 132
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 189,
+      "source": "PLT-208"
+    },
+    {
+      "key": "PLT-209",
+      "summary": "CI host build-cache cleanup job",
+      "type": "Task",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-26",
+      "resolved": "2026-08-28",
+      "updated": "2026-08-28",
+      "team": "platform",
+      "story_points": 3,
+      "labels": [],
+      "components": [
+        "ci-pipeline"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "owen-blake",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 153,
+      "source": "PLT-209"
+    },
+    {
+      "key": "PLT-210",
+      "summary": "Auth service: rotate signing keys",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-20",
+      "resolved": "2026-07-30",
+      "updated": "2026-07-30",
+      "team": "platform",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "auth-service"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16"
+      ],
+      "assignee_id": "lee-park",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 6,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 159,
+      "source": "PLT-210"
+    },
+    {
+      "key": "PLT-211",
+      "summary": "CI: cache dependencies between jobs",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-20",
+      "resolved": "2026-08-05",
+      "updated": "2026-08-05",
+      "team": "platform",
+      "story_points": 3,
+      "labels": [],
+      "components": [
+        "ci-pipeline"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16",
+        "2026-S17"
+      ],
+      "assignee_id": "pris-vahl",
+      "time_in_status": {
+        "To Do": 5,
+        "In Progress": 10,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 165,
+      "source": "PLT-211"
+    },
+    {
+      "key": "PLT-212",
+      "summary": "auth-service-v2: session migration script",
+      "type": "Story",
+      "priority": "High",
+      "status": "In Review",
+      "status_category": "in-progress",
+      "created": "2026-08-03",
+      "updated": "2026-08-21",
+      "team": "platform",
+      "story_points": 8,
+      "labels": [
+        "unified-checkout"
+      ],
+      "components": [
+        "auth-service"
+      ],
+      "fix_versions": [
+        "auth-v2-cutover"
+      ],
+      "sprints": [
+        "2026-S17",
+        "2026-S18"
+      ],
+      "assignee_id": "jomo-adeyemi",
+      "time_in_status": {
+        "To Do": 13,
+        "In Progress": 5,
+        "In Review": 11
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 183,
+      "source": "PLT-212"
+    },
+    {
+      "key": "PLT-213",
+      "summary": "Release batching: weekly train runbook",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-04",
+      "resolved": "2026-08-12",
+      "updated": "2026-08-12",
+      "team": "platform",
+      "story_points": 2,
+      "labels": [],
+      "components": [
+        "ci-pipeline"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17"
+      ],
+      "assignee_id": "tomas-guerrero",
+      "time_in_status": {
+        "To Do": 2,
+        "In Progress": 5,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 174,
+      "source": "PLT-213"
+    },
+    {
+      "key": "PLT-214",
+      "summary": "CI: parallelise integration tests",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-17",
+      "resolved": "2026-08-27",
+      "updated": "2026-08-27",
+      "team": "platform",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "ci-pipeline"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "pris-vahl",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 6,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 159,
+      "source": "PLT-214"
+    },
+    {
+      "key": "PLT-215",
+      "summary": "auth-service-v2: load test",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-14",
+      "updated": "2026-08-17",
+      "team": "platform",
+      "story_points": 3,
+      "labels": [
+        "unified-checkout"
+      ],
+      "components": [
+        "auth-service"
+      ],
+      "fix_versions": [
+        "auth-v2-cutover"
+      ],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "lee-park",
+      "time_in_status": {
+        "To Do": 18
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 138,
+      "source": "PLT-215"
+    },
+    {
+      "key": "PLT-216",
+      "summary": "Upgrade the build image base OS",
+      "type": "Task",
+      "priority": "Low",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-01-15",
+      "updated": "2026-03-03",
+      "team": "platform",
+      "story_points": 3,
+      "labels": [
+        "tech-debt"
+      ],
+      "components": [
+        "ci-pipeline"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 229
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 153,
+      "source": "PLT-216"
+    },
+    {
+      "key": "PLT-217",
+      "summary": "Service mesh evaluation",
+      "type": "Spike",
+      "priority": "Medium",
+      "status": "Planned",
+      "status_category": "to-do",
+      "created": "2026-08-03",
+      "updated": "2026-08-03",
+      "team": "platform",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "auth-service"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "Planned": 29
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "PLT-217"
+    },
+    {
+      "key": "GRW-301",
+      "summary": "Experiment results page v2",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-14",
+      "resolved": "2026-07-31",
+      "updated": "2026-07-31",
+      "team": "growth",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "experimentation"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16"
+      ],
+      "assignee_id": "bella-cruz",
+      "time_in_status": {
+        "To Do": 5,
+        "In Progress": 11,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "GRW-301"
+    },
+    {
+      "key": "GRW-302",
+      "summary": "Onboarding checklist A/B test",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-20",
+      "resolved": "2026-07-28",
+      "updated": "2026-07-28",
+      "team": "growth",
+      "story_points": 3,
+      "labels": [],
+      "components": [
+        "experimentation"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16"
+      ],
+      "assignee_id": "tom-ridley",
+      "time_in_status": {
+        "To Do": 2,
+        "In Progress": 5,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "GRW-302"
+    },
+    {
+      "key": "GRW-303",
+      "summary": "Referral link tracking",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-20",
+      "resolved": "2026-08-11",
+      "updated": "2026-08-11",
+      "team": "growth",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "dashboard"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16",
+        "2026-S17"
+      ],
+      "assignee_id": "yuki-sato",
+      "time_in_status": {
+        "To Do": 7,
+        "In Progress": 14,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 126,
+      "source": "GRW-303"
+    },
+    {
+      "key": "GRW-304",
+      "summary": "Pricing page experiment",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "In Progress",
+      "status_category": "in-progress",
+      "created": "2026-07-17",
+      "updated": "2026-08-31",
+      "team": "growth",
+      "story_points": 8,
+      "labels": [],
+      "components": [
+        "experimentation"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16",
+        "2026-S17",
+        "2026-S18"
+      ],
+      "assignee_id": "greg-olsen",
+      "time_in_status": {
+        "To Do": 38,
+        "In Progress": 8
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "GRW-304"
+    },
+    {
+      "key": "GRW-305",
+      "summary": "Experiment wrapper: evaluate the FeatureGate module",
+      "type": "Spike",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-03",
+      "resolved": "2026-08-14",
+      "updated": "2026-08-14",
+      "team": "growth",
+      "story_points": 3,
+      "labels": [],
+      "components": [
+        "experimentation"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17"
+      ],
+      "assignee_id": "alex-kim",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 7,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 73,
+      "source": "GRW-305"
+    },
+    {
+      "key": "GRW-306",
+      "summary": "Dashboard: saved filters",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-03",
+      "resolved": "2026-08-13",
+      "updated": "2026-08-13",
+      "team": "growth",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "dashboard"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17"
+      ],
+      "assignee_id": "hana-kim",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 6,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "GRW-306"
+    },
+    {
+      "key": "GRW-307",
+      "summary": "Data export: paginate report queries",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "In Review",
+      "status_category": "in-progress",
+      "created": "2026-08-03",
+      "updated": "2026-08-19",
+      "team": "growth",
+      "story_points": 5,
+      "labels": [
+        "tech-debt"
+      ],
+      "components": [
+        "data-export"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17",
+        "2026-S18"
+      ],
+      "assignee_id": "ivan-petrov",
+      "time_in_status": {
+        "To Do": 11,
+        "In Progress": 5,
+        "In Review": 13
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 168,
+      "source": "GRW-307"
+    },
+    {
+      "key": "GRW-308",
+      "summary": "Fix flaky checkout experiment tests",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-05",
+      "resolved": "2026-08-14",
+      "updated": "2026-08-14",
+      "team": "growth",
+      "story_points": 3,
+      "labels": [
+        "tech-debt"
+      ],
+      "components": [
+        "experimentation"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17"
+      ],
+      "assignee_id": "tom-ridley",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 5,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 165,
+      "source": "GRW-308"
+    },
+    {
+      "key": "GRW-309",
+      "summary": "Set the board WIP limit to 8",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-17",
+      "resolved": "2026-08-18",
+      "updated": "2026-08-18",
+      "team": "growth",
+      "story_points": 1,
+      "labels": [],
+      "components": [
+        "dashboard"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "dana-whitfield",
+      "time_in_status": {
+        "To Do": 0,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 144,
+      "source": "GRW-309"
+    },
+    {
+      "key": "GRW-310",
+      "summary": "Win-back email experiment",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-17",
+      "resolved": "2026-08-27",
+      "updated": "2026-08-27",
+      "team": "growth",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "experimentation"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "yuki-sato",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 6,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "GRW-310"
+    },
+    {
+      "key": "GRW-311",
+      "summary": "Dashboard: activity widgets",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "In Progress",
+      "status_category": "in-progress",
+      "created": "2026-08-14",
+      "updated": "2026-08-31",
+      "team": "growth",
+      "story_points": 8,
+      "labels": [],
+      "components": [
+        "dashboard"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "bella-cruz",
+      "time_in_status": {
+        "To Do": 11,
+        "In Progress": 7
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "GRW-311"
+    },
+    {
+      "key": "GRW-312",
+      "summary": "Experiment assignment: reduce error-alert noise",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-12",
+      "updated": "2026-08-18",
+      "team": "growth",
+      "story_points": 3,
+      "labels": [],
+      "components": [
+        "experimentation"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "alex-kim",
+      "time_in_status": {
+        "To Do": 20
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 61,
+      "source": "GRW-312"
+    },
+    {
+      "key": "GRW-313",
+      "summary": "Image-processing dependency: critical CVE",
+      "type": "Bug",
+      "priority": "Highest",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-18",
+      "updated": "2026-08-18",
+      "team": "growth",
+      "story_points": 3,
+      "labels": [
+        "security"
+      ],
+      "components": [
+        "image-processing"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 14
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 183,
+      "source": "GRW-313"
+    },
+    {
+      "key": "GRW-314",
+      "summary": "Re-enable Dependabot on data-pipelines",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-20",
+      "updated": "2026-08-21",
+      "team": "growth",
+      "story_points": 1,
+      "labels": [
+        "security"
+      ],
+      "components": [
+        "data-export"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 12
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 174,
+      "source": "GRW-314"
+    },
+    {
+      "key": "GRW-315",
+      "summary": "Activity feed slow for accounts with long history",
+      "type": "Bug",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-05",
+      "updated": "2026-08-06",
+      "team": "growth",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "activity-feed"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 27
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "GRW-315"
+    },
+    {
+      "key": "GRW-316",
+      "summary": "Activity feed slow to load for accounts with a long history",
+      "type": "Bug",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-24",
+      "updated": "2026-08-24",
+      "team": "growth",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "activity-feed"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 8
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 97,
+      "source": "GRW-316"
+    },
+    {
+      "key": "GRW-317",
+      "summary": "Legacy growth dashboard: remove v1 charts",
+      "type": "Task",
+      "priority": "Low",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2025-11-04",
+      "updated": "2026-02-19",
+      "team": "growth",
+      "story_points": 2,
+      "labels": [
+        "tech-debt"
+      ],
+      "components": [
+        "dashboard"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 301
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 183,
+      "source": "GRW-317"
+    },
+    {
+      "key": "GRW-318",
+      "summary": "Investigate bounce-rate tracking gap",
+      "type": "Spike",
+      "priority": "Low",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-03-10",
+      "updated": "2026-05-28",
+      "team": "growth",
+      "story_points": 3,
+      "labels": [],
+      "components": [
+        "dashboard"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "assignee_id": "hana-kim",
+      "time_in_status": {
+        "To Do": 175
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 168,
+      "source": "GRW-318"
+    },
+    {
+      "key": "GRW-319",
+      "summary": "Self-serve experiment builder",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Planned",
+      "status_category": "to-do",
+      "created": "2026-08-17",
+      "updated": "2026-08-17",
+      "team": "growth",
+      "story_points": 13,
+      "labels": [],
+      "components": [
+        "experimentation"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "Planned": 15
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "GRW-319"
+    },
+    {
+      "key": "MOB-401",
+      "summary": "Fix iOS push token refresh",
+      "type": "Bug",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-06-22",
+      "resolved": "2026-06-25",
+      "updated": "2026-06-25",
+      "team": "mobile",
+      "story_points": 3,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "push"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "assignee_id": "tim-fletcher",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 138,
+      "source": "MOB-401"
+    },
+    {
+      "key": "MOB-402",
+      "summary": "Device matrix test for push notifications",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-06-30",
+      "updated": "2026-08-20",
+      "team": "mobile",
+      "story_points": 5,
+      "labels": [
+        "pir-action"
+      ],
+      "components": [
+        "push"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "assignee_id": "bea-santos",
+      "time_in_status": {
+        "To Do": 63
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 183,
+      "source": "MOB-402"
+    },
+    {
+      "key": "MOB-403",
+      "summary": "Default staged rollout to 10 percent",
+      "type": "Task",
+      "priority": "High",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-06-30",
+      "updated": "2026-07-14",
+      "team": "mobile",
+      "story_points": 2,
+      "labels": [
+        "pir-action"
+      ],
+      "components": [
+        "release"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 63
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 168,
+      "source": "MOB-403"
+    },
+    {
+      "key": "MOB-404",
+      "summary": "Offline mode: persist draft orders",
+      "type": "Bug",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-29",
+      "resolved": "2026-07-31",
+      "updated": "2026-07-31",
+      "team": "mobile",
+      "story_points": 5,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "offline"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S16"
+      ],
+      "assignee_id": "deni-ok",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 162,
+      "source": "MOB-404"
+    },
+    {
+      "key": "MOB-405",
+      "summary": "Rating prompt shows on every launch",
+      "type": "Bug",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-11",
+      "resolved": "2026-08-12",
+      "updated": "2026-08-12",
+      "team": "mobile",
+      "story_points": 2,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "mobile-app"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S17"
+      ],
+      "assignee_id": "carl-nguyen",
+      "time_in_status": {
+        "To Do": 0,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 165,
+      "source": "MOB-405"
+    },
+    {
+      "key": "MOB-406",
+      "summary": "Roll back 4.2.0 and fix analytics SDK init",
+      "type": "Bug",
+      "priority": "Highest",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-27",
+      "resolved": "2026-08-28",
+      "updated": "2026-08-28",
+      "team": "mobile",
+      "story_points": 5,
+      "labels": [
+        "escalation"
+      ],
+      "components": [
+        "mobile-app"
+      ],
+      "fix_versions": [
+        "4.2.1"
+      ],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "rosa-iglesias",
+      "time_in_status": {
+        "To Do": 0,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 186,
+      "source": "MOB-406"
+    },
+    {
+      "key": "MOB-410",
+      "summary": "Checkout screen: unified payment sheet",
+      "type": "Story",
+      "priority": "High",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-15",
+      "resolved": "2026-08-12",
+      "updated": "2026-08-12",
+      "team": "mobile",
+      "story_points": 8,
+      "labels": [
+        "unified-checkout"
+      ],
+      "components": [
+        "mobile-app"
+      ],
+      "fix_versions": [
+        "4.2.0"
+      ],
+      "sprints": [
+        "2026-S16",
+        "2026-S17"
+      ],
+      "assignee_id": "rosa-iglesias",
+      "time_in_status": {
+        "To Do": 8,
+        "In Progress": 19,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 174,
+      "source": "MOB-410"
+    },
+    {
+      "key": "MOB-411",
+      "summary": "Android 14 permissions update",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-20",
+      "resolved": "2026-07-29",
+      "updated": "2026-07-29",
+      "team": "mobile",
+      "story_points": 3,
+      "labels": [],
+      "components": [
+        "mobile-app"
+      ],
+      "fix_versions": [
+        "4.2.0"
+      ],
+      "sprints": [
+        "2026-S16"
+      ],
+      "assignee_id": "carl-nguyen",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 5,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 147,
+      "source": "MOB-411"
+    },
+    {
+      "key": "MOB-412",
+      "summary": "Order history pagination",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-07-20",
+      "resolved": "2026-07-30",
+      "updated": "2026-07-30",
+      "team": "mobile",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "mobile-app"
+      ],
+      "fix_versions": [
+        "4.2.0"
+      ],
+      "sprints": [
+        "2026-S16"
+      ],
+      "assignee_id": "tim-fletcher",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 6,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 132,
+      "source": "MOB-412"
+    },
+    {
+      "key": "MOB-413",
+      "summary": "Analytics SDK upgrade to v5",
+      "type": "Story",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-03",
+      "resolved": "2026-08-13",
+      "updated": "2026-08-13",
+      "team": "mobile",
+      "story_points": 5,
+      "labels": [],
+      "components": [
+        "mobile-app"
+      ],
+      "fix_versions": [
+        "4.2.0"
+      ],
+      "sprints": [
+        "2026-S17"
+      ],
+      "assignee_id": "deni-ok",
+      "time_in_status": {
+        "To Do": 3,
+        "In Progress": 6,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 141,
+      "source": "MOB-413"
+    },
+    {
+      "key": "MOB-414",
+      "summary": "Dark-mode contrast fixes",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-04",
+      "resolved": "2026-08-12",
+      "updated": "2026-08-12",
+      "team": "mobile",
+      "story_points": 2,
+      "labels": [],
+      "components": [
+        "mobile-app"
+      ],
+      "fix_versions": [
+        "4.2.0"
+      ],
+      "sprints": [
+        "2026-S17"
+      ],
+      "assignee_id": "carl-nguyen",
+      "time_in_status": {
+        "To Do": 2,
+        "In Progress": 5,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 132,
+      "source": "MOB-414"
+    },
+    {
+      "key": "MOB-415",
+      "summary": "Release 4.2.0 notes and rollout",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-24",
+      "resolved": "2026-08-26",
+      "updated": "2026-08-26",
+      "team": "mobile",
+      "story_points": 1,
+      "labels": [],
+      "components": [
+        "release"
+      ],
+      "fix_versions": [
+        "4.2.0"
+      ],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "kai-nakamura",
+      "time_in_status": {
+        "To Do": 1,
+        "In Progress": 1,
+        "In Review": 0
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 153,
+      "source": "MOB-415"
+    },
+    {
+      "key": "MOB-416",
+      "summary": "Unified Checkout: wallet payments",
+      "type": "Story",
+      "priority": "High",
+      "status": "In Progress",
+      "status_category": "in-progress",
+      "created": "2026-08-14",
+      "updated": "2026-08-31",
+      "team": "mobile",
+      "story_points": 8,
+      "labels": [
+        "unified-checkout"
+      ],
+      "components": [
+        "mobile-app"
+      ],
+      "fix_versions": [
+        "checkout-2026.09.22"
+      ],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "tim-fletcher",
+      "time_in_status": {
+        "To Do": 10,
+        "In Progress": 8
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 159,
+      "source": "MOB-416"
+    },
+    {
+      "key": "MOB-417",
+      "summary": "Crash reporting: symbol upload",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "Done",
+      "status_category": "done",
+      "resolution": "Done",
+      "created": "2026-08-18",
+      "resolved": "2026-08-25",
+      "updated": "2026-08-25",
+      "team": "mobile",
+      "story_points": 2,
+      "labels": [],
+      "components": [
+        "release"
+      ],
+      "fix_versions": [],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "bea-santos",
+      "time_in_status": {
+        "To Do": 2,
+        "In Progress": 4,
+        "In Review": 1
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 150,
+      "source": "MOB-417"
+    },
+    {
+      "key": "MOB-418",
+      "summary": "Small-screen layout fixes",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-14",
+      "updated": "2026-08-18",
+      "team": "mobile",
+      "story_points": 3,
+      "labels": [],
+      "components": [
+        "mobile-app"
+      ],
+      "fix_versions": [
+        "checkout-2026.09.22"
+      ],
+      "sprints": [
+        "2026-S18"
+      ],
+      "assignee_id": "carl-nguyen",
+      "time_in_status": {
+        "To Do": 18
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 135,
+      "source": "MOB-418"
+    },
+    {
+      "key": "MOB-419",
+      "summary": "Wire dependency scanning into the mobile repos",
+      "type": "Task",
+      "priority": "Medium",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2026-08-28",
+      "updated": "2026-08-28",
+      "team": "mobile",
+      "story_points": 2,
+      "labels": [
+        "security"
+      ],
+      "components": [
+        "release"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 4
+      },
+      "has_acceptance_criteria": true,
+      "description_words": 198,
+      "source": "MOB-419"
+    },
+    {
+      "key": "MOB-420",
+      "summary": "Tablet layout support",
+      "type": "Story",
+      "priority": "Low",
+      "status": "To Do",
+      "status_category": "to-do",
+      "created": "2025-09-12",
+      "updated": "2026-01-20",
+      "team": "mobile",
+      "story_points": 8,
+      "labels": [],
+      "components": [
+        "mobile-app"
+      ],
+      "fix_versions": [],
+      "sprints": [],
+      "time_in_status": {
+        "To Do": 354
+      },
+      "has_acceptance_criteria": false,
+      "description_words": 14,
+      "source": "MOB-420"
+    }
+  ]
+}

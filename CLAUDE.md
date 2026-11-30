@@ -51,14 +51,28 @@ paste data the config already points at.
    (`finops.*`) means every key with that prefix. `file`/`glob`: read the files.
    `docs`: read them and pull out the fields `docs/SOURCES.md` lists, using
    `notes`. `command`: run it (read-only). `mcp`: read operations only.
+   A key with a `fields` map in the config, or a non-empty `Drop fields:` in
+   `docs/SOURCES.md`, is read only through `python scripts/load-source.py <key>`
+   (it renames and drops fields); never read a dropped field another way.
 4. `kind = "none"`, or a key missing from the config: write "no data for <key>"
    in the report and skip what depends on it. Never fill the gap from memory or
    from `mock-data/`.
 5. "Today" is the config's `today`, or the real date if it has none.
 6. Write reports to the config's `output_dir` (written `<output_dir>/...` in the
    skills), not a hard-coded folder.
-7. Put which config was used directly under the report's title: `Config: example`,
-   `Config: local`, or the path when `HELM_CONFIG` is set.
+7. Open every report with `templates/_header.md`: the line `Config: example`
+   (or `local`, or the `HELM_CONFIG` path) `· As of: <today> · Tier: <tier>`, where
+   the tier is the strictest (private > internal > shareable) of the keys read;
+   a `Sources:` line naming every key read; then the Summary block. A report that
+   states computed numbers ends with the Figures table and must pass
+   `python scripts/claims-check.py <report>` and `python scripts/drift-check.py <report>`.
+8. `--share leads|manager`: the shared version must pass
+   `python scripts/share-check.py <report> --share <audience>` (no private
+   source, no names). If it fails, say why; don't share it.
+9. High-stakes reports (`exec-brief`, `finops-review` board numbers, anything that
+   asks for a decision) get a challenge step before they are final: a fresh
+   reasoning pass that re-checks each claim against its source and fixes or
+   removes any it can't trace.
 
 Sources are read-only, whatever the kind: no config entry makes a skill change a
 real system. Paths in `private` may be read but never sent to an external tool.
@@ -68,7 +82,7 @@ the through-line that connects its files. Check a config with
 
 ## Skills
 
-22 skills. `docs/FEATURES.md` is the full inventory — trigger phrases, inputs,
+30 skills. `docs/FEATURES.md` is the full inventory — trigger phrases, inputs,
 outputs, and how they compose. Grouped by pillar:
 
 1. **Delivery & Architecture** — `flow-audit` (DORA/flow/critical-path),
@@ -76,19 +90,26 @@ outputs, and how they compose. Grouped by pillar:
    retrospective + last-retro continuity check), `risk-scan` (proactive risk
    register), `architecture-decision` (ADR audit / draft / shift-left gate),
    `tech-debt` (register + investment ratio), `org-design` (team-shape review /
-   org-change proposal — Conway check, misplaced capabilities, costed moves).
+   org-change proposal — Conway check, misplaced capabilities, costed moves),
+   `world-model` (one ownership snapshot + conflicts + roster drift),
+   `release-readiness` (checklist evidence, go/no-go owner, freeze readiness),
+   `backlog-health` (stale / duplicate / bankruptcy rules + ranked backlog),
+   `project-charter` (charter, RACI, milestones, principles gate).
 2. **People & Leadership** — `one-on-one-kit` (agenda + coaching framework),
    `growth-plan` (lead or engineer development plan + readiness call),
    `attrition-watch` (retention risk + bus-factor exposure), `knowledge-map`
    (effective bus factor + transfer plan), `hiring-kit` (rubric / onboarding /
-   pipeline / headcount plan).
+   pipeline / headcount plan / requisition case), `ramp-tracker` (30/60/90 goals
+   vs evidence).
 3. **Stakeholder & Operational Governance** — `exec-brief`
-   (`--audience vp|cto|board`), `incident-review` (post-mortem scoring + coverage),
+   (`--audience vp|cto|board|manager`), `incident-review` (post-mortem scoring + coverage),
    `ops-calendar` (90-day forward view + decision windows), `operating-rhythm`
    (meeting audit + missing-decision map), `quality-review` (shift-left + escaped
    defects), `security-posture` (`--audience eng|board`), `vendor-renewals`
    (utilisation + right-sizing + build-vs-buy), `support-triage` (ticket clusters
-   by impact ÷ effort).
+   by impact ÷ effort), `repo-standards` (per-repo scorecard + changes since last
+   run), `meeting-digest` (transcript → sourced facts, actions, proposed edits),
+   `leads-note` (weekly note to the leads; drafts only).
 4. **Strategy & Finance** — `okr-review` (`review` / `draft`), `finops-review`
    (variance + unit economics + optimization list).
 
@@ -99,6 +120,9 @@ Composition: `exec-brief --audience board` composes `okr-review` and
 are read together. `attrition-watch` and `knowledge-map` compound. `org-design`
 reads the structural layer under `capacity-plan`, `knowledge-map`, and
 `flow-audit`, and checks a proposed team move against `growth-plan`.
+`world-model`'s snapshot is read by `org-design`, `knowledge-map`, `tech-debt`
+and `incident-review`. `leads-note` (down) and `exec-brief --audience manager`
+(up) are the comms cascade; `meeting-digest` feeds both.
 
 ## Output
 

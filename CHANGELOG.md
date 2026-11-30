@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+Built `plans/riva-todo-features.md` on mock data: 8 new skills, 21 skill extensions,
+27 new source keys, and a trust layer that every report goes through. Helm can now
+read the kinds of records a department's TODO list, 1:1 files, calendar, escalation
+tickets, repo settings and decision logs hold, and every report says how widely it
+can be shared, checks its own numbers, and refuses to be shared if it carries private
+sources or names. Real data still connects only through a git-ignored local config.
+
+### Added
+
+- **Trust layer.** `templates/_header.md` opens every report (config, as-of date, sharing tier, sources read) with a findings summary and ends with a Figures table whose fact ids and check commands `scripts/claims-check.py` re-runs. `scripts/drift-check.py` flags a fact that contradicts an earlier report. `scripts/share-check.py --share leads|manager` refuses a report built from a private source or one that names a person or customer (`scripts/leak-check.py`, reading `people.names`). (F2, F3)
+- **`scripts/load-source.py`** — reads a key through the config, applies the source's `fields` rename map and the key's `Drop fields` (e.g. `performance` on `career.engineers`), loads UTF-8 with or without a byte-order mark, refuses a command with a write word. (change C)
+- **`scripts/check-snapshot.py`** — validates the `world-model` snapshot: an owner is set only when every claim agrees or an answer is recorded; otherwise the unit is listed as a conflict.
+- **27 source keys with fictional fixtures**, each with a tier and drop list in `docs/SOURCES.md` and a field-list check in `check-fixtures.py`: `commitments.todo`, `people.one-on-ones`, `meetings.transcripts`, `calendar.events`, `plan.onboarding`, `people.names`, `people.leave`, `people.dates`, `credentials.expiry`, `principles`, `checks.leak`, `checks.claims`, `incidents.escalations`, `incidents.reviews`, `policies.incident`, `alerts.rules`, `work.tickets`, `work.boards`, `repos.settings`, `quality.sonar`, `ci.usage`, `decisions`, `org.ownership-claims`, `release.checklists`, `security.findings`, `code.activity`, `tools.ai-adoption`. Every test plant is listed in `mock-data/README.md` "Planted for tests".
+- **New skills:** `world-model` (N3, ownership snapshot, conflicts, unowned units, roster drift), `repo-standards` (N4, per-repo scorecard and changes since the last run), `backlog-health` (N5, stale/duplicate/bankruptcy rules and a ranked backlog), `release-readiness` (N6, checklist evidence, go/no-go owner, freeze readiness, rollout tracking), `project-charter` (N7, first version, with the principles gate), `meeting-digest` (N1, sourced facts, actions and proposed edits), `leads-note` (N2, the weekly note to the leads, drafts only), `ramp-tracker` (N8, 30/60/90 goals against evidence). Each has a template in `templates/`.
+- **One script per computed number** (`escalation-stats`, `flow-stats`, `timeline-check`, `capacity-hours`, `bus-factor`, `paydown-check`, `goal-check`, `rhythm-stats`, `ops-dates`, `agenda-items`, `transcript-digest`, `leads-note-inputs`, `world-model`, `org-move`, `repo-standards`, `sonar-baseline`, `ci-usage`, `decision-status`, `principles-gate`, `release-readiness`, `charter-check`, `risk-signals`, `security-findings`, `backlog-health`, `ramp-tracker`, `manager-insights`, `okr-scorecard`, `ai-adoption`, `code-pain-match`). Each prints a table, `--json`, or one `--fact` value.
+- **Tests:** `tests/features/` (one file per feature id, run by `run-tests.py`) and a short sample report per new mode in `tests/baseline/`, each passing the claims and drift checks, and the share check where the plan asks for it.
+
+### Changed
+
+- **`check-config.py`** — E8: a key in `docs/SOURCES.md` without a valid `Tier:` or `Drop fields:` line (change B); E9: a config that reads real data (the local config, a command or MCP source, or a path outside `mock-data/` and `tests/`) with an `output_dir` inside the repo, even a git-ignored one (change A); E1 now also covers a malformed `fields` map.
+- **`CLAUDE.md` resolution rule** — keys with a `fields` map or drop list are read through the loader; every report uses the header, summary and Figures table; `--share` runs the share check; high-stakes reports get a challenge step.
+- **Extended skills:** `incident-review` (E2, escalations as incidents: policy compliance, action follow-through, alert routing, escalation path, on-call cover vs leave), `flow-audit` (E3, dated team-level baseline and change, stuck tickets, commit vs done, board order), `capacity-plan` (E4, hours over a window and scenario compare), `one-on-one-kit` (E5, manager / skip-level / peer / meeting-prep modes), `growth-plan` (E6, HR-shape goal with milestones), `knowledge-map` (E7, loader, teaching pairs, hand-run compare), `hiring-kit` (E8, requisition case), `org-design` (E9, `move`), `quality-review` (E10, Sonar baseline), `security-posture` (E11, findings at the private tier), `architecture-decision` (E12, decision-log reconcile and principles gate), `exec-brief` (E13, `--audience manager`), `okr-review` (E14, source line per KR, retro mode), `ops-calendar` (E15, credentials, due dates, opt-out-aware shout-out draft), `operating-rhythm` (E16, personal fragmentation and a needs-their-OK layout), `finops-review` (E17, CI minutes), `vendor-renewals` (E18, AI tool adoption), `retro` (E1, timeline mode), `support-triage` (E19, code health vs customer pain), `risk-scan` (E20, leads version), `tech-debt` (E21, paydown staffing).
+- **Groups** — skills that read `incidents.*` or `quality.*` now list their keys by name, so the new keys in those groups don't silently widen what they read.
+- **`tests/test_equivalence.py`** — keys added after the config change are allowed widenings; files of new keys no longer count as "dropped" by an old folder glob.
+- **Fixtures** — `career.engineers` records carry `performance` (dropped by the loader); `planning.capacity` has an `hours_view`; `quality.tech-debt` has paydown packages; `release.checklists` and `work.tickets` carry the freeze-window release.
+
 ### Fixed
 
 - `check-config.py` E2 stops at the first file it finds in a `docs` folder or pattern instead of walking the whole tree to learn it isn't empty; `resolve_files` still returns every file for the equivalence test. (HB-012)

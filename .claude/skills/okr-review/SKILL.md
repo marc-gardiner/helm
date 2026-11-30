@@ -1,14 +1,16 @@
 ---
 name: okr-review
-argument-hint: "review [quarter] | draft [quarter]"
+argument-hint: "review [quarter] | retro [quarter] | draft [quarter]"
 description: >
   review = assess the department OKRs: a scorecard with baseline-current-target and percent-to-target
   per key result, at-risk KRs traced to their blocking cause, a confidence-vs-reality check, and a
-  board-ready narrative. draft = propose the next quarter's OKRs from the roadmap plan, the current
+  board-ready narrative; every scorecard number traces to a source line (scripts/okr-scorecard.py).
+  retro = the review plus OKR-retro prep (what each objective taught, keep / change / drop, questions
+  for the retro). draft = propose the next quarter's OKRs from the roadmap plan, the current
   risks, and the standards gaps, with a cascade suggestion to squad level. Reads the OKR, initiative,
   metrics, planning, and risk sources directly. Activate on "okr review", "/okr-review", "how are we
   tracking on OKRs", "okr scorecard", "which key results are at risk", "draft next quarter's OKRs",
-  "okr narrative for the board". Produces a report in the configured output_dir.
+  "okr narrative for the board", "okr retro prep", "prepare the okr retro". Produces a report in the configured output_dir.
 ---
 
 # okr-review
@@ -29,11 +31,14 @@ disagreement.
 
 ## Definition of done
 
-- [ ] Scorecard from `templates/okr-scorecard.md`: every KR with baseline → current → target, % to target, owner confidence, Helm's read of the trend, and the owner's status.
+- [ ] Report opens with the `templates/_header.md` block (Config, As of, Tier, Sources, Summary).
+- [ ] Scorecard from `templates/okr-scorecard.md`: every KR with baseline → current → target, % to target, owner confidence, Helm's read of the trend, the owner's status, and the **source line** its numbers come from.
+- [ ] Every score, gap and source line comes from `scripts/okr-scorecard.py` and sits in the Figures table with its `--fact` Check; `python scripts/claims-check.py <report>` passes.
 - [ ] "% to target" handles lower-is-better KRs correctly (progress toward the ceiling), and hold KRs (baseline already meets the target) are scored holding / breached, not as a %.
 - [ ] Each at-risk / behind KR traced to a specific squad, dependency, or decision — not just labelled red.
 - [ ] Confidence-vs-reality section: every KR where owner confidence and the metric disagree, with the gap named.
 - [ ] Narrative: 3-4 sentences per objective, board/QBR-ready.
+- [ ] **OKR-retro prep** (retro mode, or review within 30 days of the quarter end): per objective — result, the cause, keep / change / drop, a carry-forward KR candidate — plus the questions the retro must answer.
 - [ ] Report written to `<output_dir>/okr-review-<quarter>-<date>.md`.
 
 ## Data it reads
@@ -47,8 +52,9 @@ disagreement.
 ## Phases
 
 ### 0 — Mode & quarter
-Parse `$ARGUMENTS`: `review` (default) or `draft`, plus an optional quarter.
-Default quarter: the `quarter` in `okrs` for review, the next quarter for draft.
+Parse `$ARGUMENTS`: `review` (default), `retro` (review plus phase 5a) or `draft`,
+plus an optional quarter. Default quarter: the `quarter` in `okrs` for review and
+retro, the next quarter for draft.
 "As of" is the `as_of` date in `okrs`.
 
 ### draft mode
@@ -64,7 +70,12 @@ that rolls up to it. Then stop — the review phases below are for `review` mode
 Put the `Config:` line under the title, then save to `<output_dir>/okr-draft-<quarter>-<date>.md`.
 
 ### 1 — Score each KR
-For each KR: baseline, current, target. Compute % to target:
+Run `python scripts/okr-scorecard.py --json`. It applies the rules below to every KR
+and gives each one's kind (progress / hold), score, gap and **source**: the record's
+own `source` field when it has one, else the file and line of its `current` value.
+Copy those into the scorecard; every score and gap goes in the Figures table with its
+`--fact` Check (`okr.<KR id>.score`, `okr.<KR id>.gap`, `okr.<KR id>.source`). The
+rules, for reading the output:
 - higher-is-better: `(current - baseline) / (target - baseline)`
 - lower-is-better: progress from baseline toward the target ceiling; if `current`
   is worse than baseline, that is negative progress — say so.
@@ -101,12 +112,27 @@ starting point but do your own read.
 3-4 sentences per objective: where it stands, why, what happens next, any decision
 it depends on. Plain language — this feeds `exec-brief --audience board`.
 
+### 5a — OKR-retro prep
+In `retro` mode, or in `review` mode when the quarter ends within 30 days of "as of",
+add the retro prep section of `templates/okr-scorecard.md`. Per objective: the result
+so far (hit / partly / missed, from the scorecard), the cause (phase 3's trace), what
+to keep, change or drop next quarter, and one carry-forward KR candidate with its
+baseline taken from this scorecard. Then 3–5 questions the retro must answer — the
+ones where the data and the owners disagree (phase 4) come first. It prepares the
+conversation; it does not grade the owners.
+
+Product's quality key results are scored the same way when the `okrs` source holds
+them (as extra objectives): the script reads every objective it is given.
+
 ### 6 — Write the report
-Put the `Config:` line under the title, then save to `<output_dir>/okr-review-<quarter>-<date>.md`. End with the one KR most
-likely to be a surprise at quarter end and what would change that.
+Open with the `templates/_header.md` block, then save to `<output_dir>/okr-review-<quarter>-<date>.md`
+(`okr-retro-<quarter>-<date>.md` in retro mode). End with the one KR most likely to be a
+surprise at quarter end and what would change that. Run
+`python scripts/claims-check.py <report>` and fix any failure.
 
 ## House rules
 
 - A KR is only "on track" if both the owner and the metric agree. If they disagree, it is "at risk — confidence gap".
 - Trace, don't label. "Behind" with no cause is not a finding.
+- A scorecard number without a source line is not on the scorecard.
 - The narrative is for people who do not know the squads. No squad-internal shorthand.

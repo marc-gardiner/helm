@@ -1,9 +1,9 @@
 # Support triage — most impactful fixes — {date}
 
-Config: {config}
+> Open with the block from `templates/_header.md` (Config, As of, Tier, Sources, Summary).
+> Delete this note.
 
 Window: {start}–{end}. Backlog: {N} open tickets across {M} clusters.
-Sources: `support.tickets` (+ incidents, initiatives, quality signals).
 
 ## Ranked clusters
 
@@ -38,3 +38,38 @@ Sources: `support.tickets` (+ incidents, initiatives, quality signals).
 ## Feeds forward
 
 {Clusters that corroborate a quality finding (→ quality-review), a risk (→ risk-scan), or belong in the exec brief's customer-impact section.}
+
+## Code health vs customer pain
+
+> With `--code-health` only. Write the test table first, then the map, then the result.
+> Every count comes from `scripts/code-pain-match.py`. Delete this note.
+
+**Match test (fixed before the data was read)**
+
+| Term | Definition |
+|---|---|
+| hot spot | 40+ commits and 5+ defect-fix commits in 90 days |
+| pain | mapped clusters hold 20+ tickets |
+| match | both |
+| overlap | matches ÷ modules hot or in pain |
+| verdict | 60%+ shapes match · 30–59% partial match · under 30% shapes differ |
+
+**Map** (cluster → module, and why): `--map {module=cluster,...}`
+
+| Cluster | Module | Why (from the cluster's cause) |
+|---|---|---|
+| {id} | {repo/path} | {phrase} |
+
+Unmapped: {clusters with no code home}.
+
+| Module | Team | Churn | Defect fixes | Tickets | Cell |
+|---|---|---|---|---|---|
+| {repo/path} | {team} | {n} | {n} | {n} | match / hot, no pain / pain, not hot / neither |
+
+**Result:** {verdict} — overlap {n}% ({matches} of {hot or pain}). {What it means for the paydown case, either way.}
+
+## Figures
+
+| Fact id | Figure | Value | Source | Check |
+|---|---|---|---|---|
+| codehealth.verdict | do hot spots and support pain line up | {verdict} | `code.activity`, `support.tickets` | `python scripts/code-pain-match.py --map {...} --fact codehealth.verdict` |

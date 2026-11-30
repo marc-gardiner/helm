@@ -18,7 +18,7 @@ CLI, or an MCP service — or `none` until it exists. See `docs/SOURCES.md` and
 
 ## Use it
 
-Start a session here and ask, or invoke a skill directly. A few of the 22:
+Start a session here and ask, or invoke a skill directly. A few of the 30:
 
 | Ask | Skill |
 |---|---|
@@ -33,6 +33,10 @@ Start a session here and ask, or invoke a skill directly. A few of the 22:
 | "Run a retro on the last sprint" | `retro sprint 2026-S18` |
 | "What could go wrong with Unified Checkout?" | `risk-scan unified-checkout` |
 | "Is this the right team structure?" | `org-design` |
+| "Who owns what, and where do the sources disagree?" | `world-model` |
+| "Digest this meeting" | `meeting-digest` |
+| "Draft this week's note to the leads" | `leads-note` |
+| "Are we ready for the release?" | `release-readiness` |
 
 Full list with triggers, inputs, and outputs: **`docs/FEATURES.md`**.
 Reports are written to the config's `output_dir` (`.untracked/` by default).
@@ -43,22 +47,25 @@ Reports are written to the config's `output_dir` (`.untracked/` by default).
 CLAUDE.md              Helm persona + pillars + the source resolution rule (always on)
 helm.config.example.toml  every source -> mock-data/ (the default and the test config)
 helm.config.local.toml    your real sources (git-ignored; you create it)
-docs/FEATURES.md       the feature inventory — all 22 skills
+docs/FEATURES.md       the feature inventory — all 30 skills
 docs/SOURCES.md        every source key and the fields skills rely on
 docs/ARCHITECTURE.md   how it's built; how to add a skill; going from mock to real
 mock-data/             the fictional test department — see mock-data/README.md
 templates/             report skeletons the skills fill in
-scripts/               check-config.py (config + skills), check-fixtures.py (fixture totals)
+scripts/               check-config.py, check-fixtures.py, load-source.py (the loader),
+                       claims/drift/share/leak checks, and one script per skill that computes numbers
 tests/                 baseline reports, test configs, run-tests.py
-.claude/skills/        22 skills
+.claude/skills/        30 skills
 .untracked/            generated reports (git-ignored)
-ROADMAP.md             what's next (mostly: live connectors)
+ROADMAP.md             what's next
 CHANGELOG.md           what's been done
 ```
 
 ## Status
 
-v2.2 — 22 skills across the four pillars, reading named sources through a config.
+v2.3 — 30 skills across the four pillars, reading named sources through a config.
+Every report carries a sharing tier, its figures are checked by script, and a share
+step keeps private sources and names out of anything meant for the leads or the VP.
 The example config runs everything on the mock department. Pointing a source at a
 real system (Trello/Jira, cloud billing, Google Calendar, vuln scanner, support
 tool, HRIS) is one local config entry per source. See `ROADMAP.md`.

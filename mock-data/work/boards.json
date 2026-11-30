@@ -1,0 +1,71 @@
+{
+  "as_of": "2026-09-01",
+  "description": "One board per squad: what the backlog is ordered by, the columns, and WIP limits per column. Growth's board is ordered by creation date, not by rank or priority.",
+  "boards": [
+    {
+      "id": "BRD-LED",
+      "team": "ledger",
+      "order_by": "rank",
+      "columns": [
+        "Planned",
+        "To Do",
+        "In Progress",
+        "Blocked",
+        "In Review",
+        "Done"
+      ],
+      "wip_limits": {
+        "In Progress": 6
+      },
+      "source": "jira:board/11"
+    },
+    {
+      "id": "BRD-PLT",
+      "team": "platform",
+      "order_by": "rank",
+      "columns": [
+        "Planned",
+        "To Do",
+        "In Progress",
+        "In Review",
+        "Done"
+      ],
+      "wip_limits": {
+        "In Progress": 5,
+        "In Review": 3
+      },
+      "source": "jira:board/12"
+    },
+    {
+      "id": "BRD-GRW",
+      "team": "growth",
+      "order_by": "created",
+      "columns": [
+        "Planned",
+        "To Do",
+        "In Progress",
+        "In Review",
+        "Done"
+      ],
+      "wip_limits": {
+        "In Progress": 8
+      },
+      "source": "jira:board/13"
+    },
+    {
+      "id": "BRD-MOB",
+      "team": "mobile",
+      "order_by": "priority",
+      "columns": [
+        "To Do",
+        "In Progress",
+        "In Review",
+        "Done"
+      ],
+      "wip_limits": {
+        "In Progress": 5
+      },
+      "source": "jira:board/14"
+    }
+  ]
+}

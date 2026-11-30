@@ -1,0 +1,628 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Each squad's release and hotfix checklist (seven stages), and recent or upcoming releases with the steps done so far, their evidence, and steps skipped on purpose with the reason.",
+  "checklists": [
+    {
+      "team": "ledger",
+      "kind": "release",
+      "stages": [
+        {
+          "name": "scope",
+          "items": [
+            {
+              "text": "Release scope agreed and linked to tickets",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "handoff",
+          "items": [
+            {
+              "text": "Dev-to-test handoff notes written",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "tester entry",
+          "items": [
+            {
+              "text": "Test environment matches the release build",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "PO sign-off",
+          "items": [
+            {
+              "text": "Product owner accepts the scope",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "tester exit",
+          "items": [
+            {
+              "text": "Regression suite passed",
+              "evidence_required": true
+            },
+            {
+              "text": "Known issues listed",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "name": "go/no-go and deploy",
+          "items": [
+            {
+              "text": "Go/no-go call recorded",
+              "evidence_required": true
+            },
+            {
+              "text": "Deploy run linked",
+              "evidence_required": true
+            },
+            {
+              "text": "Rollback plan tested",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "post-release",
+          "items": [
+            {
+              "text": "Release announced to Support",
+              "evidence_required": false
+            },
+            {
+              "text": "Post-release monitoring watched for 24 hours",
+              "evidence_required": true
+            }
+          ]
+        }
+      ],
+      "go_no_go_owner": "priya-raman",
+      "has_rollback": true,
+      "has_post_release_monitoring": true,
+      "source": "confluence:REL-LED-release"
+    },
+    {
+      "team": "ledger",
+      "kind": "hotfix",
+      "stages": [
+        {
+          "name": "scope",
+          "items": [
+            {
+              "text": "Release scope agreed and linked to tickets",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "handoff",
+          "items": [
+            {
+              "text": "Dev-to-test handoff notes written (may be after deploy for a hotfix)",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "name": "tester entry",
+          "items": [
+            {
+              "text": "Test environment matches the release build",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "PO sign-off",
+          "items": [
+            {
+              "text": "Product owner accepts the scope (may be after deploy for a hotfix)",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "name": "tester exit",
+          "items": [
+            {
+              "text": "Regression suite passed",
+              "evidence_required": true
+            },
+            {
+              "text": "Known issues listed",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "name": "go/no-go and deploy",
+          "items": [
+            {
+              "text": "Go/no-go call recorded",
+              "evidence_required": true
+            },
+            {
+              "text": "Deploy run linked",
+              "evidence_required": true
+            },
+            {
+              "text": "Rollback plan tested",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "post-release",
+          "items": [
+            {
+              "text": "Release announced to Support",
+              "evidence_required": false
+            },
+            {
+              "text": "Post-release monitoring watched for 24 hours",
+              "evidence_required": true
+            }
+          ]
+        }
+      ],
+      "go_no_go_owner": "priya-raman",
+      "has_rollback": true,
+      "has_post_release_monitoring": true,
+      "source": "confluence:REL-LED-hotfix"
+    },
+    {
+      "team": "platform",
+      "kind": "release",
+      "stages": [
+        {
+          "name": "scope",
+          "items": [
+            {
+              "text": "Release scope agreed and linked to tickets",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "handoff",
+          "items": [
+            {
+              "text": "Dev-to-test handoff notes written",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "tester entry",
+          "items": [
+            {
+              "text": "Test environment matches the release build",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "PO sign-off",
+          "items": [
+            {
+              "text": "Product owner accepts the scope",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "tester exit",
+          "items": [
+            {
+              "text": "Regression suite passed",
+              "evidence_required": true
+            },
+            {
+              "text": "Known issues listed",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "name": "go/no-go and deploy",
+          "items": [
+            {
+              "text": "Go/no-go call recorded",
+              "evidence_required": true
+            },
+            {
+              "text": "Deploy run linked",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "post-release",
+          "items": [
+            {
+              "text": "Release announced to Support",
+              "evidence_required": false
+            },
+            {
+              "text": "Post-release monitoring watched for 24 hours",
+              "evidence_required": true
+            }
+          ]
+        }
+      ],
+      "has_rollback": false,
+      "has_post_release_monitoring": true,
+      "source": "confluence:REL-PLA-release"
+    },
+    {
+      "team": "growth",
+      "kind": "release",
+      "stages": [
+        {
+          "name": "scope",
+          "items": [
+            {
+              "text": "Release scope agreed and linked to tickets",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "handoff",
+          "items": [
+            {
+              "text": "Dev-to-test handoff notes written",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "tester entry",
+          "items": [
+            {
+              "text": "Test environment matches the release build",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "PO sign-off",
+          "items": [
+            {
+              "text": "Product owner accepts the scope",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "tester exit",
+          "items": [
+            {
+              "text": "Regression suite passed",
+              "evidence_required": true
+            },
+            {
+              "text": "Known issues listed",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "name": "go/no-go and deploy",
+          "items": [
+            {
+              "text": "Go/no-go call recorded",
+              "evidence_required": true
+            },
+            {
+              "text": "Deploy run linked",
+              "evidence_required": true
+            },
+            {
+              "text": "Rollback plan tested",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "post-release",
+          "items": [
+            {
+              "text": "Release announced to Support",
+              "evidence_required": false
+            },
+            {
+              "text": "Post-release monitoring watched for 24 hours",
+              "evidence_required": true
+            }
+          ]
+        }
+      ],
+      "go_no_go_owner": "dana-whitfield",
+      "has_rollback": true,
+      "has_post_release_monitoring": true,
+      "source": "confluence:REL-GRO-release"
+    },
+    {
+      "team": "mobile",
+      "kind": "release",
+      "stages": [
+        {
+          "name": "scope",
+          "items": [
+            {
+              "text": "Release scope agreed and linked to tickets",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "handoff",
+          "items": [
+            {
+              "text": "Dev-to-test handoff notes written",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "tester entry",
+          "items": [
+            {
+              "text": "Test environment matches the release build",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "PO sign-off",
+          "items": [
+            {
+              "text": "Product owner accepts the scope",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "tester exit",
+          "items": [
+            {
+              "text": "Regression suite passed",
+              "evidence_required": true
+            },
+            {
+              "text": "Known issues listed",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "name": "go/no-go and deploy",
+          "items": [
+            {
+              "text": "Go/no-go call recorded",
+              "evidence_required": true
+            },
+            {
+              "text": "Deploy run linked",
+              "evidence_required": true
+            },
+            {
+              "text": "Rollback plan tested",
+              "evidence_required": true
+            }
+          ]
+        },
+        {
+          "name": "post-release",
+          "items": [
+            {
+              "text": "Release announced to Support",
+              "evidence_required": false
+            }
+          ]
+        }
+      ],
+      "go_no_go_owner": "kai-nakamura",
+      "has_rollback": true,
+      "has_post_release_monitoring": false,
+      "source": "confluence:REL-MOB-release"
+    }
+  ],
+  "releases": [
+    {
+      "version": "ledger-2026.08.2",
+      "teams": [
+        "ledger"
+      ],
+      "date": "2026-08-18",
+      "checklist_team": "ledger",
+      "steps_done": [
+        {
+          "stage": "scope",
+          "item": "Release scope agreed and linked to tickets",
+          "evidence": "jira:filter/ledger-2026.08.2"
+        },
+        {
+          "stage": "handoff",
+          "item": "Dev-to-test handoff notes written",
+          "evidence": "confluence:LED-REL-0818#handoff"
+        },
+        {
+          "stage": "tester entry",
+          "item": "Test environment matches the release build",
+          "skipped_reason": "No embedded QA since June; developers self-tested"
+        },
+        {
+          "stage": "PO sign-off",
+          "item": "Product owner accepts the scope",
+          "evidence": "confluence:LED-REL-0818#po"
+        },
+        {
+          "stage": "tester exit",
+          "item": "Regression suite passed",
+          "evidence": "ci:run/699812"
+        },
+        {
+          "stage": "go/no-go and deploy",
+          "item": "Go/no-go call recorded",
+          "evidence": "confluence:LED-REL-0818#go"
+        },
+        {
+          "stage": "go/no-go and deploy",
+          "item": "Deploy run linked",
+          "evidence": "ci:run/699840"
+        },
+        {
+          "stage": "go/no-go and deploy",
+          "item": "Rollback plan tested",
+          "evidence": "confluence:LED-REL-0818#rollback"
+        },
+        {
+          "stage": "post-release",
+          "item": "Post-release monitoring watched for 24 hours",
+          "evidence": "datawatch:dashboard/ledger"
+        }
+      ],
+      "source": "confluence:LED-REL-0818"
+    },
+    {
+      "version": "growth-2026.08.3",
+      "teams": [
+        "growth"
+      ],
+      "date": "2026-08-24",
+      "checklist_team": "growth",
+      "steps_done": [
+        {
+          "stage": "scope",
+          "item": "Release scope agreed and linked to tickets",
+          "evidence": "jira:filter/growth-2026.08.3"
+        },
+        {
+          "stage": "tester entry",
+          "item": "Test environment matches the release build",
+          "skipped_reason": "Growth has no dedicated tester"
+        },
+        {
+          "stage": "tester exit",
+          "item": "Regression suite passed",
+          "evidence": "ci:run/700012"
+        },
+        {
+          "stage": "go/no-go and deploy",
+          "item": "Go/no-go call recorded",
+          "evidence": "chat:#growth-release 2026-08-24"
+        },
+        {
+          "stage": "go/no-go and deploy",
+          "item": "Deploy run linked",
+          "evidence": "ci:run/700020"
+        }
+      ],
+      "source": "confluence:GRW-REL-0824"
+    },
+    {
+      "version": "mobile-4.2.0",
+      "teams": [
+        "mobile"
+      ],
+      "date": "2026-08-26",
+      "checklist_team": "mobile",
+      "steps_done": [
+        {
+          "stage": "scope",
+          "item": "Release scope agreed and linked to tickets",
+          "evidence": "jira:version/4.2.0"
+        },
+        {
+          "stage": "handoff",
+          "item": "Dev-to-test handoff notes written",
+          "evidence": "confluence:MOB-REL-420#handoff"
+        },
+        {
+          "stage": "tester entry",
+          "item": "Test environment matches the release build",
+          "evidence": "confluence:MOB-REL-420#entry"
+        },
+        {
+          "stage": "PO sign-off",
+          "item": "Product owner accepts the scope",
+          "evidence": "confluence:MOB-REL-420#po"
+        },
+        {
+          "stage": "tester exit",
+          "item": "Regression suite passed",
+          "evidence": "ci:run/700031"
+        },
+        {
+          "stage": "go/no-go and deploy",
+          "item": "Go/no-go call recorded",
+          "evidence": "confluence:MOB-REL-420#go"
+        },
+        {
+          "stage": "go/no-go and deploy",
+          "item": "Deploy run linked",
+          "evidence": "store:release/4.2.0"
+        },
+        {
+          "stage": "post-release",
+          "item": "Release announced to Support",
+          "evidence": "chat:#support 2026-08-26"
+        }
+      ],
+      "source": "confluence:MOB-REL-420"
+    },
+    {
+      "version": "auth-v2-cutover",
+      "teams": [
+        "ledger",
+        "platform"
+      ],
+      "date": "2026-09-10",
+      "checklist_team": "platform",
+      "steps_done": [
+        {
+          "stage": "scope",
+          "item": "Release scope agreed and linked to tickets",
+          "evidence": "jira:epic/PLT-205"
+        },
+        {
+          "stage": "handoff",
+          "item": "Dev-to-test handoff notes written",
+          "evidence": "confluence:PLT-REL-0910#handoff"
+        }
+      ],
+      "source": "confluence:PLT-REL-0910"
+    },
+    {
+      "version": "checkout-2026.09.22",
+      "teams": [
+        "ledger",
+        "mobile",
+        "growth",
+        "platform"
+      ],
+      "date": "2026-09-22",
+      "checklist_team": "ledger",
+      "steps_done": [
+        {
+          "stage": "scope",
+          "item": "Release scope agreed and linked to tickets",
+          "evidence": "jira:version/checkout-2026.09.22"
+        }
+      ],
+      "source": "confluence:LED-REL-0922"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "person_id": "vp-morgan",
+  "relationship": "manager",
+  "source": "one-on-ones/vp-morgan.md",
+  "open_topics": [
+    { "text": "Decision to ask for: approve cutting Datawatch from 250 to 120 seats before the 2026-09-11 notice deadline.", "source": "one-on-ones/vp-morgan.md:6" },
+    { "text": "Decision to ask for: hold the Unified Checkout launch at 2026-09-22 or move to the 2026-10-06 fallback; the go/no-go call is 2026-09-15.", "source": "one-on-ones/vp-morgan.md:7" },
+    { "text": "Decision to ask for: a pen test budget line in FY27 (overdue and unbudgeted).", "source": "one-on-ones/vp-morgan.md:8" },
+    { "text": "FY27 headcount ask: shape of the case (Ledger QA backfill plus Platform capacity).", "source": "one-on-ones/vp-morgan.md:9" },
+    { "text": "Day-60 check on the onboarding plan: the delivery-risk review (G60-3) has not started.", "source": "one-on-ones/vp-morgan.md:10" }
+  ],
+  "follow_ups": [
+    { "text": "Send the one-page Datawatch right-sizing recommendation.", "owner": "marc", "by": "2026-09-04", "source": "one-on-ones/vp-morgan.md:14" },
+    { "text": "Share the Q4 QBR outline so Marc can slot in the engineering section.", "owner": "vp-morgan", "by": "2026-09-18", "source": "one-on-ones/vp-morgan.md:15" }
+  ],
+  "skills_interests": [
+    { "text": "Wants engineering to own a cost-per-transaction story for the board.", "date": "2026-08-12", "source": "one-on-ones/vp-morgan.md:19" }
+  ],
+  "log": [
+    { "date": "2026-08-12", "title": "Onboarding check-in: day-30 goals", "source": "one-on-ones/vp-morgan.md:24" },
+    { "date": "2026-08-26", "title": "FY27 planning approach; Datawatch; launch risk", "source": "one-on-ones/vp-morgan.md:30" }
+  ]
+}

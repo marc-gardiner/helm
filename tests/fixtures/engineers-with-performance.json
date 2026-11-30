@@ -1,0 +1,29 @@
+{
+  "description": "Test-only copy of a few career.engineers records, each with a `performance` field (also nested in history) that the loader must drop. Fictional.",
+  "as_of": "2026-09-01",
+  "engineers": [
+    {
+      "id": "devi-menon",
+      "name": "Devi Menon",
+      "squad": "ledger",
+      "level": "E3",
+      "tenure_years": 2.5,
+      "promotion_readiness": "ready now",
+      "flight_risk": "medium",
+      "performance": "exceeds",
+      "history": [{ "quarter": "2026-Q2", "performance": "exceeds", "level": "E3" }]
+    },
+    {
+      "id": "owen-blake",
+      "name": "Owen Blake",
+      "squad": "platform",
+      "level": "E3",
+      "tenure_years": 3.0,
+      "promotion_readiness": "not yet",
+      "flight_risk": "low",
+      "performance": "meets",
+      "history": [{ "quarter": "2026-Q2", "performance": "meets", "level": "E3" }]
+    }
+  ],
+  "summary": { "headcount": 2 }
+}

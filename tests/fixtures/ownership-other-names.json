@@ -1,0 +1,34 @@
+{
+  "as_of": "2026-09-01",
+  "note": "knowledge.ownership as a real bus-factor export might name its fields: system, owning_teams, bus_factor, holders. tests/configs/fields-map.toml maps them to Helm's names with a fields map. Fictional.",
+  "systems": [
+    {
+      "system": "payment-intents-api",
+      "owning_teams": "ledger",
+      "criticality": "critical",
+      "bus_factor": 1,
+      "holders": ["priya-raman"],
+      "secondary": ["devi-menon"],
+      "source": "bus-factor.json:3"
+    },
+    {
+      "system": "ci-cd-pipeline",
+      "owning_teams": "platform",
+      "criticality": "high",
+      "bus_factor": 1,
+      "holders": ["tomas-guerrero"],
+      "secondary": ["owen-blake"],
+      "source": "bus-factor.json:11"
+    },
+    {
+      "system": "mobile-release-pipeline",
+      "owning_teams": "mobile",
+      "criticality": "high",
+      "bus_factor": 2,
+      "holders": ["kai-nakamura", "tim-fletcher"],
+      "secondary": ["rosa-iglesias"],
+      "source": "bus-factor.json:19"
+    }
+  ],
+  "summary": { "critical_or_high_systems": 3, "bus_factor_1": 2 }
+}

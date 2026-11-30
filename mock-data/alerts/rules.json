@@ -1,0 +1,94 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Alert rules with their owner and route, and how often each fired and was acted on in the last 30 days. There is no crash-rate alert for the mobile app (see INC-252).",
+  "alerts": [
+    {
+      "id": "AL-01",
+      "name": "Payment webhook queue depth over 5,000",
+      "service": "payment-intents-api",
+      "owner_team": "ledger",
+      "route": "pageralert:ledger-oncall",
+      "fires_30d": 6,
+      "actioned_30d": 5,
+      "source": "datawatch:monitor/1101"
+    },
+    {
+      "id": "AL-02",
+      "name": "Webhook consumers at max for more than 5 minutes",
+      "service": "payment-intents-api",
+      "owner_team": "ledger",
+      "route": "pageralert:ledger-oncall",
+      "fires_30d": 3,
+      "actioned_30d": 3,
+      "source": "datawatch:monitor/1144"
+    },
+    {
+      "id": "AL-03",
+      "name": "Settlement p95 latency over 2 seconds",
+      "service": "settlement-engine",
+      "owner_team": "ledger",
+      "route": "chat:#ledger-alerts",
+      "fires_30d": 18,
+      "actioned_30d": 4,
+      "source": "datawatch:monitor/1012"
+    },
+    {
+      "id": "AL-04",
+      "name": "Auth token error rate over 1 percent",
+      "service": "auth-service",
+      "owner_team": "platform",
+      "route": "pageralert:platform-oncall",
+      "fires_30d": 9,
+      "actioned_30d": 7,
+      "source": "datawatch:monitor/0907"
+    },
+    {
+      "id": "AL-05",
+      "name": "CI queue wait over 15 minutes",
+      "service": "ci-cd-pipeline",
+      "owner_team": "platform",
+      "route": "chat:#platform-alerts",
+      "fires_30d": 22,
+      "actioned_30d": 6,
+      "source": "datawatch:monitor/0988"
+    },
+    {
+      "id": "AL-06",
+      "name": "Experiment assignment errors",
+      "service": "experimentation-platform",
+      "owner_team": "growth",
+      "route": "chat:#growth-alerts",
+      "fires_30d": 88,
+      "actioned_30d": 1,
+      "source": "datawatch:monitor/1210"
+    },
+    {
+      "id": "AL-07",
+      "name": "Warehouse ingest lag over 2 hours",
+      "service": "data-warehouse-and-pipelines",
+      "fires_30d": 12,
+      "actioned_30d": 0,
+      "source": "datawatch:monitor/1233"
+    },
+    {
+      "id": "AL-08",
+      "name": "Dashboard p95 load time over 4 seconds",
+      "service": "experimentation-platform",
+      "owner_team": "growth",
+      "route": "chat:#growth-alerts",
+      "fires_30d": 31,
+      "actioned_30d": 3,
+      "source": "datawatch:monitor/1251"
+    },
+    {
+      "id": "AL-09",
+      "name": "Mobile API error rate over 2 percent",
+      "service": "mobile-release-pipeline",
+      "owner_team": "mobile",
+      "route": "pageralert:mobile-oncall",
+      "fires_30d": 4,
+      "actioned_30d": 4,
+      "source": "datawatch:monitor/1302"
+    }
+  ]
+}

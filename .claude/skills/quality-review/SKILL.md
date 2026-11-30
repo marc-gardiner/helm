@@ -1,6 +1,6 @@
 ---
 name: quality-review
-argument-hint: "[squad|all] [sprint-range]"
+argument-hint: "[squad|all] [sprint-range] | baseline"
 description: >
   Audit quality engineering across the squads: quality-signal trends (escaped defects, flaky tests,
   mutation score, build health), a shift-left scorecard of how much quality work happens before code
@@ -8,7 +8,9 @@ description: >
   should have been caught — ending in ranked quality interventions with named owners. Reads the
   quality, standards, and DORA sources directly. Activate on "quality review", "/quality-review",
   "quality engineering audit", "shift-left check", "why is our change failure rate up", "escaped
-  defects", "test health". Produces a report in the configured output_dir.
+  defects", "test health", "Sonar baseline", "quality KR baseline", "mutation testing status".
+  `baseline` = the per-repo Sonar baseline for a quality key result plus mutation-testing status
+  per team. Produces a report in the configured output_dir.
 ---
 
 # quality-review
@@ -31,8 +33,16 @@ Marc and the leads where the quality process is leaking.
 - [ ] Shift-left scorecard: the six pre-code checks per squad (yes/partial/no), regressions flagged, tied to that squad's escaped-defect and CFR numbers.
 - [ ] Release-governance line: adherence % and unreviewed-merge count per squad (from `metrics.standards`).
 - [ ] Escaped-defect root-stage analysis for the current sprint: where the defects should have been caught, and what that says about the process.
+- [ ] Sonar baseline per repo (from `python scripts/sonar-baseline.py`): coverage, new-code coverage, the new-code bar the gate enforces (or "no real bar" when its condition can't fail), meets / below, blocker + critical issues, scanner version.
+- [ ] Mutation-testing status per team: projects measured of total ("2 of 3", "not measured") and the mean score of the measured ones; "not measured" is a finding.
 - [ ] Top 3 quality interventions, each with squad, named owner, expected effect, tradeoff.
+- [ ] Report opens with `templates/_header.md` and ends with a Figures table; every Sonar number has a `python scripts/sonar-baseline.py --fact <id>` Check, and `claims-check.py` and `drift-check.py` pass.
 - [ ] Report written to `<output_dir>/quality-review-<date>.md`.
+
+### `baseline` mode
+- [ ] Only the Sonar baseline and the mutation-testing status, framed as the starting point of a quality key result: the department line (projects, mean coverage, how many meet their new-code bar, how many have no real bar), the per-repo table, the per-team mutation table.
+- [ ] Every figure from `scripts/sonar-baseline.py`, with its `--fact` Check, so a later run (or `okr-review`) compares against the same fact ids.
+- [ ] Report written to `<output_dir>/quality-baseline-<date>.md`.
 
 ## Data it reads
 
@@ -40,19 +50,31 @@ Marc and the leads where the quality process is leaking.
 - `quality.shift-left` — the pre-code practice scorecard
 - `metrics.standards` — coverage, review turnaround, governance, unreviewed merges
 - `metrics.dora` — CFR and MTTR, to connect quality practice to reliability outcome
-- `incidents.*` — incidents that trace back to a quality gap
+- `incidents.postmortems` + `incidents.oncall-rota` — incidents that trace back to a quality gap
+- `quality.sonar` — per-repo gate, conditions, coverage, issues, scanner version, mutation score
 
 ## Phases
 
 ### 0 — Scope
 Parse `$ARGUMENTS`. Default: all squads, every sprint in the source (S15–S18 in the mock data). A squad name narrows every
-section.
+section. `baseline` runs only phases 1b and 6.
 
 ### 1 — Quality signals
 Per squad, current-sprint value + trend arrow vs the first sprint in range. Flag: escaped defects rising
 3+ sprints, flaky rate above 5%, mutation score falling, broken-main builds above
 3/sprint. For a squad that does not measure mutation score, say so — an unmeasured
 gap is a finding.
+
+### 1b — Sonar baseline and mutation testing
+Run `python scripts/sonar-baseline.py` (`--json` for everything). Copy its numbers;
+do not recompute them. Per repo: coverage, new-code coverage against the bar the
+gate enforces, blocker + critical issues, scanner version. A gate whose coverage
+condition can't fail (e.g., in the mock data, a `new_coverage lt 0` condition) has
+"no real bar": the repo is not "meeting" anything, say so. Per team: mutation
+testing measured on how many of its projects, and the mean score. Cross-check the
+measured scores against `mutation_score_pct` in `quality.quality-signals` for the
+latest sprint; a mismatch is a data finding. If `quality.sonar` has no data, write
+"no data for quality.sonar" and skip this section.
 
 ### 2 — Shift-left scorecard
 The six checks per squad as a yes/partial/no grid. Flag any `trend: regressed`.
@@ -81,11 +103,17 @@ gate — arrests the CFR climb — costs a hire and ~5% slower merges" not "impr
 Ledger quality".
 
 ### 6 — Write the report
-Put the `Config:` line under the title. Save to `<output_dir>/quality-review-<date>.md`. End with the single biggest quality
-leak and the one fix to start this week.
+Open with `templates/_header.md` (Config, As of, Tier, Sources, Summary). End with
+the Figures table: one row per Sonar figure stated, fact ids as the script names
+them (`sonar.<repo>.new-coverage`, `mutation.<team>.status`, ...), each with its
+`python scripts/sonar-baseline.py --fact <id>` Check. Save to
+`<output_dir>/quality-review-<date>.md` (or `quality-baseline-<date>.md` in
+`baseline` mode). End with the single biggest quality leak and the one fix to start
+this week.
 
 ## House rules
 
 - Connect practice to outcome. A shift-left "no" is only interesting next to the escaped-defect number it produced.
 - "Not measured" is a finding, not a blank — especially mutation score (and, in the mock data, mobile release gates).
 - In the mock data, Platform's strong practice has a cost (52-min suite → batching). Name tradeoffs both ways; the goal is not maximum gates everywhere.
+- A baseline is only useful if the next run measures the same thing. Keep the fact ids stable and the bar the gate's own, not a number picked for the report.

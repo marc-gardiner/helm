@@ -9,6 +9,8 @@
    ones fail with the expected error code and message, the positive ones pass
 4. tests/test_equivalence.py: every skill reads the same files as before the
    config change
+5. tests/bughunt/ regression tests, and tests/features/ (one file per feature
+   of plans/riva-todo-features.md: the loader, sharing, the trust layer, ...)
 
 The skill-run tests (baseline vs after, `none`, `docs`, output_dir) need a model
 to run the skills; see tests/README.md. Exit code 0 only if everything passes.
@@ -33,9 +35,14 @@ CONFIG_CASES = {
     "missing-key.toml": ([], 1, "ERROR [E4] key 'career.retention-signals' (docs/SOURCES.md) is missing from the config"),
     "outdir-not-ignored.toml": ([], 1, "ERROR [E6] output_dir reports/ is inside the repo but not git-ignored"),
     "command-confirm.toml": (["--strict"], 1, "WARN  [W1] source 'hiring.pipeline': command contains a write word '--confirm'"),
+    "fields-not-strings.toml": ([], 1, "ERROR [E1] source 'knowledge.ownership': 'fields' must be a table of non-empty strings"),
+    "fields-onto-dropped.toml": ([], 1, "ERROR [E1] source 'career.engineers': 'fields' renames 'rating' onto 'performance'"),
+    "real-outdir-command.toml": ([], 1, "ERROR [E9] output_dir .untracked/ is inside the repo, but this config reads real data (source 'hiring.pipeline' is a command)"),
+    "real-outdir-path.toml": ([], 1, "ERROR [E9] output_dir .untracked/ is inside the repo, but this config reads real data (source 'knowledge.ownership' reads README.md"),
     "partial.toml": ([], 0, "0 error(s)"),
     "docs-sample.toml": ([], 0, "0 error(s)"),
     "outdir.toml": ([], 0, "0 error(s)"),
+    "fields-map.toml": ([], 0, "0 error(s)"),
 }
 
 
@@ -89,6 +96,11 @@ def main():
     if list((REPO / "tests" / "bughunt").glob("test_*.py")):
         code, out = run(["-m", "unittest", "discover", "-s", "tests/bughunt", "-p", "test_*.py"])
         results.append(("tests/bughunt/ regression tests", code == 0, out))
+
+    # Feature tests: one file per feature id (tests/features/test_<id>.py), stdlib unittest.
+    if list((REPO / "tests" / "features").glob("test_*.py")):
+        code, out = run(["-m", "unittest", "discover", "-s", "tests/features", "-p", "test_*.py"])
+        results.append(("tests/features/ feature tests", code == 0, out))
 
     width = max(len(n) for n, _, _ in results)
     for name, ok, out in results:

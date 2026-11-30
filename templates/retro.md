@@ -50,3 +50,28 @@ sentences plus a small table.}
 
 {Anything here that should become a risk (→ risk-scan), a coaching thread
 (→ one-on-one-kit), or an OKR adjustment (→ okr-review).}
+
+---
+
+## Timeline mode only
+
+> `retro timeline <transcript|chat-export>`. These sections replace "What the data
+> says happened", "Went well" and "Went badly"; Continuity, Actions and Feeds forward
+> stay. The report opens with `templates/_header.md`, not the `Config:` line above.
+> Delete this note.
+
+## Timeline
+
+| Time | Event | Category | Source |
+|---|---|---|---|
+| {hh:mm as the source states it} | {what happened: role or system, neutral words} | {people / process / technology} | `{file}:{line}` |
+
+> Every row cites at least one `<file>:<line>` (the `NNN` utterance number in a
+> transcript, the file line in a chat export). `python scripts/timeline-check.py
+> <report>` must pass. No row without a citation.
+
+## Findings
+
+| Category | Finding | Went | Seen coming? | Earlier signal |
+|---|---|---|---|---|
+| {people / process / technology} | {situation, not person} | {well / badly} | {yes / partly / no} | {the earlier review action, alert or metric — cited} |

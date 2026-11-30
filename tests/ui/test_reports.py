@@ -62,7 +62,7 @@ class Baselines(unittest.TestCase):
                 self.assertNotIn("<script", data["html"].lower())
 
     def test_header_less_baseline_shows_no_header(self):
-        f = self.by_id["finops-review.md"]
+        f = self.by_id["flow-audit.md"]  # finops-review gained its header in task 0.2
         self.assertFalse(f["is_report"])
         self.assertEqual(f["header"], "no header")
         self.assertEqual(self.by_id["leads-note.md"]["header"], "ok")
@@ -86,7 +86,8 @@ class Baselines(unittest.TestCase):
         self.assertEqual([s["label"] for s in f["summary"]][:2], ["Main finding", "Headline numbers"])
         self.assertTrue(reports.is_none("none."))
         self.assertFalse(reports.is_none(f["decisions"]))
-        self.assertIsNone(self.by_id["finops-review.md"]["decisions"])
+        self.assertIn("Datawatch seat right-size", self.by_id["finops-review.md"]["decisions"])
+        self.assertIsNone(self.by_id["flow-audit.md"]["decisions"])  # no header, no Summary
 
     def test_filters_and_pillars(self):
         self.assertIn("flow-audit", self.listing["skills"])
@@ -99,7 +100,7 @@ class Baselines(unittest.TestCase):
         self.assertEqual(f["tier"], "private")
         self.assertFalse(f["share_offered"])
         self.assertTrue(self.by_id["leads-note.md"]["share_offered"])
-        self.assertFalse(self.by_id["finops-review.md"]["share_offered"])
+        self.assertFalse(self.by_id["flow-audit.md"]["share_offered"])  # no header: no tier to share from
 
     def test_mermaid_block_becomes_pre_mermaid(self):
         _, data = self.c.get_json("/api/reports/flow-audit.md")

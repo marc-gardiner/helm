@@ -158,7 +158,7 @@ is a free-text box pre-filled from a chosen mode, so any new mode or flag works.
 - Each fact links to "reports that cite this fact" and to its history.
 - Tier: shown when the script's JSON carries a sharing `tier` (today `ops-dates.py`,
   `security-findings.py` and `leads-note-inputs.py` do); otherwise
-  "tier unknown, treated as private". See open question 3.
+  "tier unknown, treated as private". Task 0.1 adds both before the build (decision 3).
 
 ### Fact history
 
@@ -219,8 +219,9 @@ flowchart TB
   lists, `- [ ]` checkboxes, bold, inline code, blockquotes, a few links, `<br/>` in
   table cells and one Mermaid block (surveyed across `tests/baseline/*.md`). A small
   stdlib renderer for that subset escapes all HTML except `<br/>`, because report
-  text comes from source data (ticket titles, transcript lines). Mermaid blocks show
-  as code in Phase 1 (open question 1).
+  text comes from source data (ticket titles, transcript lines). Mermaid blocks are
+  rendered in Phase 1 by a pinned `mermaid.min.js` kept in `ui/static/` (no CDN, no
+  network); a block that fails to render shows as code (decision 1).
 - **Live updates:** Server-Sent Events from the same server (Phase 2 progress, check
   results). No WebSocket.
 - **Layout:**
@@ -288,7 +289,7 @@ worker, a few at a time, and the page shows "checking…" until done.
 a real system (read-only). So when `real_data_reasons()` is non-empty, nothing runs on
 page load: claims re-checks, live figures and Home panels show the last cached value
 with its time and a "Re-check now" button. With test data everything runs
-automatically. (Open question 2.)
+automatically. (Decision 2.)
 
 ### Windows
 
@@ -367,7 +368,7 @@ claude -p "/<skill> <args>"
   --max-budget-usd <cap>
   --session-id <uuid>                          # so a run can be resumed by hand: claude --resume <uuid>
   [--add-dir <output_dir>]                     # when output_dir is outside the repo (a real config must be: E9)
-  [--model <model>]                            # only if Marc sets one (open question 7)
+  --model opus                                 # pinned (decision 7); the approval card names it and allows a per-run override
 ```
 
 Not used: `--bare` (it skips `CLAUDE.md` auto-discovery, and Helm needs `CLAUDE.md`),
@@ -381,7 +382,7 @@ Not used: `--bare` (it skips `CLAUDE.md` auto-discovery, and Helm needs `CLAUDE.
 | `Bash(python scripts/*)` | Figure scripts and the checks |
 | `Bash(<run>)` for each `command` source in the config | Only when `check-config.py` shows no W1 for it; the loader refuses write words anyway (`load_source.run_command`) |
 | `Write` / `Edit` limited to `output_dir` | The report. Exact path-rule syntax: to verify |
-| MCP read tools for `mcp` sources | Not in v1 (open question 5) |
+| MCP read tools for `mcp` sources | Not in v1 (decision 5) |
 
 **To verify before building Phase 2** (not checked in this repo):
 
@@ -444,13 +445,20 @@ Manual check per phase: open each screen on Windows, run one cheap skill (Phase 
 
 Each task fits one session and ends green on `python tests/run-tests.py`.
 
+### Before Phase 1
+
+| # | Task | Done when |
+|---|---|---|
+| 0.1 | Every figure script's `--json` states `tier` and `sources_read` (decision 3) | A test fails any figure script whose `--json` lacks either field |
+| 0.2 | A finops spend script: monthly actual vs budget, variance, by squad and service, run-rate, waste and commitments, with `--json` and fact ids; `finops-review` uses it and its sample gets a Figures table (decision 4) | The sample passes claims-check and drift-check; the script has a feature test |
+
 ### Phase 1: read-only
 
 | # | Task | Done when |
 |---|---|---|
 | 1.1 | Server skeleton: `ui/server.py`, loopback bind, token cookie, Host/Origin checks, CSP, static files, config badge | Security tests pass; `python ui/server.py` opens a page showing the config in force |
 | 1.2 | Inventory: config, keys, tiers, skills (front matter, keys, pillar from `docs/FEATURES.md`), scripts (`--help` scan); add `--json` to `check-config.py` | Inventory tests pass; Sources and Skills screens list everything |
-| 1.3 | Reports: index, report/other split, skill mapping, Markdown renderer, report view | Every baseline renders; escaping test passes |
+| 1.3 | Reports: index, report/other split, skill mapping, Markdown renderer with pinned Mermaid rendering, report view | Every baseline renders, diagrams included; escaping test passes |
 | 1.4 | Trust status: claims worker and cache, drift, share buttons, the real-data rule | Check tests match the three CLIs on every baseline |
 | 1.5 | Figure explorer and fact history | Figures tests pass; a fact links to the reports that cite it |
 | 1.6 | Home: panels and `ui/home.toml` | Smoke test passes; every Home line links to its report or script |
@@ -467,31 +475,16 @@ Each task fits one session and ends green on `python tests/run-tests.py`.
 | 2.4 | Run history screen | Every record shows with its reports and checks |
 | 2.5 | One real run with the example config (a cheap skill, e.g. `ops-calendar`), cost recorded | Report appears, checks green, cost shown; docs updated |
 
-## Open questions for Marc
+## Decisions (Marc, 2026-11-30)
 
-1. **Mermaid in reports:** show as code, or vendor a pinned `mermaid.min.js` (a few
-   MB) into `ui/static/`? *Recommend:* code in Phase 1; vendor it only if you miss the
-   diagrams (today one baseline report has one).
-2. **Re-checks with real data:** run claims re-checks and live figures on page load,
-   or only on click? *Recommend:* automatic for test data, click-only when the config
-   reads real data, so opening a page never quietly runs a real CLI.
-3. **Tier for live script output:** add `tier` and `sources_read` to every figure
-   script's `--json` (three do already), or keep treating unknown as private?
-   *Recommend:* add them, as a small follow-up across the scripts; until then, private.
-4. **Spend panel:** no script computes cloud spend today. Add a finops figure script,
-   or show the latest `finops-review` Figures? *Recommend:* the report's Figures now;
-   the script as its own roadmap item, since the UI must not compute numbers.
-5. **MCP sources in Phase 2 runs:** a headless run can't ask permission, and the
-   config names an MCP server but not its read-only tools. *Recommend:* v1 refuses to
-   run a skill whose keys resolve to `mcp` and says "run it in a terminal session";
-   add an explicit per-server read-tool list later.
-6. **Budget cap per run:** *Recommend:* start at $3 (`--max-budget-usd`), shown on
-   the approval card, and adjust after ten runs' recorded costs.
-7. **Model for runs:** *Recommend:* your Claude Code default, shown on the approval
-   card; pin one only if runs differ in quality.
-8. **Keep run sessions?** *Recommend:* yes (`--session-id`), so a failed run can be
-   picked up by hand with `claude --resume <id>`.
-9. **Where UI settings live:** committed `ui/home.toml` for defaults and
-   `<output_dir>/.helm-ui/settings.json` for your own, or a `[ui]` table in the config
-   (which means changing `check-config.py`'s allowed top-level fields)? *Recommend:*
-   the two files; leave the config format alone.
+| # | Question | Decision |
+|---|---|---|
+| 1 | Mermaid in reports | Render them in Phase 1 with a pinned `mermaid.min.js` in `ui/static/`; fall back to code if a block fails |
+| 2 | Re-checks with real data | Automatic on page load for test data; click-only when the config reads real data. Each figure shows when it was last checked |
+| 3 | Tier for live script output | Add `tier` and `sources_read` to every figure script's `--json` before the UI build (task 0.1); until a script has them, treat its output as private |
+| 4 | Spend panel | Add a finops spend script before the UI build (task 0.2); `finops-review` uses it |
+| 5 | MCP sources in Phase 2 runs | v1 refuses a skill whose keys resolve to `mcp` ("run it in a terminal session"); a per-server read-only tool list comes later |
+| 6 | Budget cap per run | $3 (`--max-budget-usd`), shown on the approval card; record each run's cost and set per-skill caps after about ten runs |
+| 7 | Model for runs | Pin Opus, named on the approval card, with a per-run override |
+| 8 | Keep run sessions | Yes (`--session-id`); a failed run offers "resume in terminal" (`claude --resume <id>`) |
+| 9 | Where UI settings live | Committed defaults in `ui/home.toml`; Marc's own in `<output_dir>/.helm-ui/settings.json`. The config format is unchanged |

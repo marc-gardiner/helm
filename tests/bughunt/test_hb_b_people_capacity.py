@@ -151,7 +151,6 @@ class TestHB224(unittest.TestCase):
 
 
 class TestHB225(unittest.TestCase):
-    @bughunt
     def test_cp1252_ladder_gives_a_message_not_a_traceback(self):  # HB-225: goal-check crashes on a non-UTF-8 ladder file
         with tempfile.TemporaryDirectory() as t:
             ladder = (REPO / "mock-data" / "career" / "lead-ladder.md").read_text(encoding="utf-8")
@@ -161,7 +160,6 @@ class TestHB225(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("utf-8", (out + err).lower())
 
-    @bughunt
     def test_utf16_hand_run_report_gives_a_message_not_a_traceback(self):  # HB-225: bus-factor --compare crashes on a UTF-16 report
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t)

@@ -333,7 +333,9 @@ def as_id(who, back):
 
 def cover_rows(rota, leave, names):
     back = name_to_id(names)
-    leaves = [(l["person_id"], dt.date.fromisoformat(l["start"]), dt.date.fromisoformat(l["end"]), l)
+    # Leave is whole days: a datetime ("2026-09-09T00:00:00") is cut to its date (HB-226).
+    leaves = [(l["person_id"], dt.date.fromisoformat(str(l["start"])[:10]),
+               dt.date.fromisoformat(str(l["end"])[:10]), l)
               for l in (leave or {}).get("leave") or []]
     pools = (rota or {}).get("pools") or {}
     weeks, clashes = [], []

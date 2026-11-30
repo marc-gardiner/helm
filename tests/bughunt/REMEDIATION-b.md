@@ -516,3 +516,13 @@ the `bus-factor --compare` fact id, the meeting-digest template gap, `--list` wi
 - (capacity-hours) an assigned rota week with no secondary charges only the primary's hours; the missing secondary's hours are neither charged nor "uncovered". The SKILL defines uncovered as an unassigned week only. Judgement call.
 - (capacity-hours) an escalation with `team: null` crashes the table (`sorted` on None and str), and an engineer with `squad: null` raises `KeyError`. Both fields are required, so only bad input reaches this.
 - (bus-factor) a primary who is both a lead and high flight risk counts 0.5, not less; the rules don't say whether the two discounts add up. Judgement call.
+
+---
+
+### Batch 3 — fix log
+
+Duplicate check re-run for each bug before fixing (the greps in its section, all three lanes' ledgers and backlogs, `git log fix/bug-loop-a fix/bug-loop-c --oneline -i --grep=<kw>` for goal-check, bus-factor, against, leave, agenda, paydown, learner, transcript, capacity); none had become a duplicate. Commit ids are in the ledger.
+
+- **HB-225 — fixed.** `goal-check.ladder_dimensions` and `check()` turn a `UnicodeDecodeError` on the ladder file or the report into `SourceError("<path> is not UTF-8 text (...): save it as UTF-8")`, which `main` prints as `goal-check: ...`, exit 1. `bus-factor.compare()` does the same for the hand-run report (`bus-factor: --compare <path> is not UTF-8 text ...`). Both docstrings unchanged in meaning; goal-check's names the exit.
+- **HB-226 — fixed.** `cover_rows` cuts `start` / `end` to their first 10 characters before `date.fromisoformat`, as `team_data.d` does for capacity-hours, so one leave file reads the same in both skills.
+- **HB-230 — fixed. Ruling (ordinary, as the section asks): an explicit `--against` is an error when it can't be used; an auto-found file is skipped.** `find_earlier` returns every earlier dated baseline, newest first; `pick_earlier` uses the first one `read_baseline` can read as a UTF-8 JSON object and adds `earlier baseline <path> not used: <why>` to a new `notes` list (printed as `Note:` lines and in `--json`). `--against <path>` that is missing, not UTF-8, not JSON or not an object raises `SourceError("--against <path>: ...")`, exit 1. The flow-audit SKILL's phase 7 asks the report to name a passed-over file; the docstring says both rules.

@@ -121,7 +121,9 @@ blocked dependency, a review queue, a borrowed engineer).
 The baseline metrics per team as a table. If an earlier baseline exists, a change
 table: metric, before (date), now, change, better / worse. Only metrics that moved;
 say how many held. With no earlier baseline, write "First baseline: no earlier one
-to compare with" — the next run will compare against this one. Name the metrics
+to compare with" — the next run will compare against this one. If the script
+passed over an earlier baseline it couldn't read (a `Note:` line), say so and name
+the file. Name the metrics
 that have no source ("no data for merge-to-release and revert rate").
 
 ### 8 — Board order

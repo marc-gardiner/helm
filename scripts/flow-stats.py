@@ -42,7 +42,10 @@ The baseline: --write-baseline saves the metrics to
 <output_dir>/flow-baseline-<today>.json (the only file this script writes; it
 never writes a source). Every run compares against the latest earlier baseline
 in <output_dir> (a file dated before today), or the file given with --against,
-and reports each metric's change as `flow.change.<metric>` facts.
+and reports each metric's change as `flow.change.<metric>` facts. An earlier
+baseline that can't be read (not JSON, not UTF-8) is passed over with a note and
+the next older one is used; a --against file that is missing or unreadable is an
+error (exit 1).
 Standard library only.
 """
 
@@ -233,16 +236,54 @@ def lower_is_better(metric):
 
 
 def find_earlier(cfg, today):
+    """Every baseline in <output_dir> dated before today, newest first."""
     out = cfg.get("output_dir")
     folder = ls.cc.resolve_path(out) if out else None
     if not folder or not folder.is_dir():
-        return None
-    best = None
+        return []
+    found = []
     for p in folder.glob("flow-baseline-*.json"):
         m = BASELINE.match(p.name)
-        if m and m.group(1) < today.isoformat() and (best is None or m.group(1) > best[0]):
-            best = (m.group(1), p)
-    return best[1] if best else None
+        if m and m.group(1) < today.isoformat():
+            found.append((m.group(1), p))
+    return [p for _, p in sorted(found, reverse=True)]
+
+
+def read_baseline(path):
+    """A baseline file's JSON object, or raise ValueError saying why it can't be used."""
+    try:
+        before = json.loads(path.read_text(encoding="utf-8-sig"))
+    except UnicodeDecodeError as e:
+        raise ValueError(f"not UTF-8 text ({e.reason})") from None
+    except json.JSONDecodeError as e:
+        raise ValueError(f"not valid JSON ({e})") from None
+    except OSError as e:
+        raise ValueError(f"can't be read ({e.strerror or e})") from None
+    if not isinstance(before, dict):
+        raise ValueError("not a baseline (no JSON object)")
+    return before
+
+
+def pick_earlier(cfg, today, against, notes):
+    """The baseline to compare with and its contents, or (None, None).
+
+    A file named with --against was asked for, so a missing or unreadable one is an error. An
+    earlier baseline found in <output_dir> that can't be read is passed over with a note, and the
+    next older one is tried (HB-230)."""
+    if against:
+        path = Path(against)
+        if not path.is_file():
+            raise ls.SourceError(f"--against {against}: no such file")
+        try:
+            return path, read_baseline(path)
+        except ValueError as e:
+            raise ls.SourceError(f"--against {against}: {e}") from None
+    for path in find_earlier(cfg, today):
+        try:
+            return path, read_baseline(path)
+        except ValueError as e:
+            notes.append(f"earlier baseline {ls.cc.shown(path)} not used: {e}")
+    return None, None
 
 
 def diff(now, before):
@@ -306,9 +347,9 @@ def compute(cfg, against=None, no_private=False):
     for k, v in metrics.items():
         if v is not None:
             facts[f"flow.baseline.{k}"] = v
-    earlier = Path(against) if against else find_earlier(cfg, today)
-    if earlier and earlier.is_file():
-        before = json.loads(earlier.read_text(encoding="utf-8-sig"))
+    res["notes"] = []
+    earlier, before = pick_earlier(cfg, today, against, res["notes"])
+    if earlier is not None:
         res["compared_with"] = {"path": ls.cc.shown(earlier), "as_of": before.get("as_of")}
         res["changes"] = diff(metrics, before.get("metrics") or {})
         facts["flow.compared-with"] = before.get("as_of")
@@ -345,6 +386,7 @@ def table(headers, rows):
 def human(res):
     out = [f"flow-stats - as of {res['as_of']} (team-level only)"]
     out += [f"  {n}" for n in res["no_data"]]
+    out += [f"  Note: {n}" for n in res.get("notes") or []]
     if "commit_done" in res:
         out += ["", "Commit vs done (story points)", table(
             ["team", "sprint", "committed", "done", "done %", "escalation pts", "escalation share %"],

@@ -55,7 +55,6 @@ def run(script, *args):
 
 
 class TestHB226(unittest.TestCase):
-    @bughunt
     def test_leave_with_datetimes_is_read(self):  # HB-226: an ISO datetime in people.leave crashes every escalation-stats run
         with tempfile.TemporaryDirectory() as t:
             leave = fixture("people/leave.json")
@@ -136,7 +135,6 @@ class TestHB229(unittest.TestCase):
 
 
 class TestHB230(unittest.TestCase):
-    @bughunt
     def test_unreadable_earlier_baseline_does_not_stop_the_run(self):  # HB-230: a broken earlier baseline makes every flow-stats figure exit 1
         for content in (b'{"as_of": "2026-08-15", "metrics": {', '{"as_of": "2026-08-15", "metrics": {}}'.encode("utf-16")):
             with self.subTest(content=content[:12]), tempfile.TemporaryDirectory() as t:
@@ -146,7 +144,6 @@ class TestHB230(unittest.TestCase):
                 self.assertNotIn("Traceback", err)
                 self.assertEqual((code, out.strip()), (0, "22"), err[-300:])
 
-    @bughunt
     def test_missing_against_file_is_an_error(self):  # HB-230: --against <typo> says "No earlier baseline to compare with", exit 0
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t)

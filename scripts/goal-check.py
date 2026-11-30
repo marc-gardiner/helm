@@ -15,7 +15,8 @@ with the columns Due | Milestone | Competency | Done signal. Checks that
     the config, so a local config can point it at the department's own framework)
   - every Done signal cell is filled in
 
-Exit 1 listing every problem. Fact ids: goal.<person>.milestones, .start, .due,
+Exit 1 listing every problem; a report or ladder file that isn't UTF-8 text is named, exit 1.
+Fact ids: goal.<person>.milestones, .start, .due,
 .months, where <person> is the id in the title ("# Growth plan — <id> — ..."), so
 two people's goals never share a fact id. Read-only. Standard library only.
 """
@@ -40,7 +41,11 @@ def ladder_dimensions(key, cfg):
         return None
     dims = []
     for f in files:
-        text = td.ls.cc.resolve_path(f).read_text(encoding="utf-8-sig")
+        path = td.ls.cc.resolve_path(f)
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError as e:
+            raise td.ls.SourceError(f"{key}: {path} is not UTF-8 text ({e.reason}): save it as UTF-8") from None
         inside = False
         for line in text.splitlines():
             if line.startswith("## "):
@@ -93,7 +98,10 @@ def person_of(text):
 
 def check(report, cfg):
     problems, facts = [], {}
-    text = Path(report).read_text(encoding="utf-8-sig")
+    try:
+        text = Path(report).read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise td.ls.SourceError(f"{report} is not UTF-8 text ({e.reason}): save it as UTF-8") from None
     who = person_of(text)
     pre = f"goal.{who}." if who else "goal."
     lines = goal_section(text)

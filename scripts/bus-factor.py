@@ -144,7 +144,10 @@ def table(info):
 
 def compare(facts, info, report):
     """At-risk systems a hand-run report doesn't mention, and not-at-risk ones it does."""
-    text = Path(report).read_text(encoding="utf-8-sig")
+    try:
+        text = Path(report).read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise td.ls.SourceError(f"--compare {report} is not UTF-8 text ({e.reason}): save it as UTF-8") from None
     named = {r["id"] for r in info["systems"]
              if re.search(rf"(?<![\w-]){re.escape(r['id'])}(?![\w-])", text)}
     risky = {r["id"] for r in info["systems"] if r["tier"] != "ok"}

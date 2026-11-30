@@ -185,3 +185,158 @@ Duplicate check re-run for each bug before fixing (the greps above, plus all thr
 - **HB-210 — filed by the fixer** (lane C's lead; section above). Same fix in `team_data.load`.
 - **HB-205 — ruling (ordinary): "resolved counts as picked up".** `policies.incident` defines pickup as "first human response on the escalation ticket"; resolving the ticket is a human response on it, and the earliest one when none was logged. So with no `first_response`, pickup runs to `resolved`, and to today 00:00Z only while the escalation is open (still waiting for anyone — `mock-data/README.md` measures only open ones to now). Chosen over "unknown" because it keeps the escalation in the medians and the breach count with a fixed figure, and an escalation left unanswered and closed late is still a breach. `docs/SOURCES.md` (`pickup_hours`), the incident-review SKILL's rule table and the script's docstring say so. Fixtures unchanged (every fixture escalation has a first response).
 - **HB-209 — fixed in the tests only.** `helm_test_support.clean_config()` writes the example config once per run with `output_dir` set to an empty temporary folder (removed at exit). The e2 "no snapshot" half runs escalation-stats with it; e7's `bus_factor()` and e21's `check()` use it unless the test passes its own `--config`. Checked beyond the repro: in a copy of the repo with `world-model --write` and `flow-stats --write-baseline` both run, every feature test passes except the five that need the copy to be a git repo (`test_plan_keys`, `test_change_a`'s git-ignore check), which fail the same way with nothing written. `world-model.py` is unchanged.
+
+---
+
+## Batch 2 — `flow-stats`, `rhythm-stats`, `ops-dates`, `escalation-stats` against the policy, the world-model snapshot readers, `timeline-check`
+
+Test files: `tests/bughunt/test_hb_b_flow_rhythm.py` (HB-211 to HB-214), `tests/bughunt/test_hb_b_ops_dates.py`
+(HB-215), `tests/bughunt/test_hb_b_policy_snapshot.py` (HB-216 to HB-219) and `tests/bughunt/test_hb_b_timeline.py`
+(HB-220). Every test builds its config from `helm.config.example.toml` in a temporary folder, with one source
+changed or one fixture record changed, and `output_dir` set to an empty temporary folder. Nothing is written in
+the repo.
+
+Line numbers are for commit `3ea4894`.
+
+Known sources checked for every bug: `CHANGELOG.md`, `ROADMAP.md`, `tests/RESULTS.md`,
+`tests/bughunt/REMEDIATION.md`, this file, lane A's `REMEDIATION-a.md`, lane C's `REMEDIATION-c.md`,
+`D:/helm/.untracked/bug-loop/backlog.md`, the one `check-fixtures.py` warning (Kai's watch-list entry), all
+three lanes' `ledger.md` and `backlog.md`, and `git log fix/bug-loop-a fix/bug-loop-b fix/bug-loop-c --oneline
+-i --grep=<kw>`. The PR #9 description was not readable offline (`gh` is off limits). Keywords per bug are
+listed in each section. The two batch-1 leads this batch was asked to settle: the "non-JSON source" lead for
+`flow-stats` and `rhythm-stats` is **proven** (HB-211, HB-213); the "no UTC offset" lead is **cleared** (see
+"Areas swept" below).
+
+### Fix groups and order
+
+| Order | Group | Bugs | Model | Why this order |
+|---|---|---|---|---|
+| 1 | Non-JSON and `none` sources | HB-211, HB-213, HB-215 | sonnet | The HB-203 helper (`is_placeholder`) copied into two more scripts, and ops-dates' facts gated on what was read |
+| 2 | Hours that can't be right | HB-216, HB-217 | sonnet | Two small changes in `escalation_rows()`; fix together |
+| 3 | Reading the real snapshot | HB-218, HB-219 | opus | Both in the snapshot readers (`escalation-stats`, `team_data`); HB-218 needs care so the hand-made test snapshot still works |
+| 4 | Baseline sprint | HB-212 | opus | Ordinary ruling on "latest sprint" |
+| 5 | Script crash | HB-220 | sonnet | One `try` in `check_citation()` |
+| 6 | Organizer count | HB-214 | opus | Owner decision: changes a figure `mock-data/README.md` states. Park unless Marc rules |
+
+---
+
+### HB-211 · flow-stats reads a `docs` / `mcp` / non-JSON source as an empty one: 0 outside-team tickets, 0% escalation share, no flagged board
+
+- **Anchor:** `scripts/flow-stats.py:101` (`load_all` treats only `none` as no data); the empty readings follow at `:120-123` (`escalation_tickets` takes the stand-in for escalation data and finds no linked keys), `:126-133` (`team_of_people` finds no engineers), `:175-181` (`board_rows` finds no boards).
+- **Failure scenario:** `career.engineers`, `work.boards` or `incidents.escalations` is a `docs` source (or a non-JSON file, an `mcp` server, a command that prints text). `load-source.py` returns its stand-in (`{"files": [...], "drop_fields": ..., "note": "not JSON: ..."}`); flow-stats takes it as data with no records and prints, with exit 0 and no "no data" line: `flow.outside-team = 0` (the planted LED-125 is gone), `flow.board-order-flagged = none` (Growth's `created` order is gone), and every `escalation-share-pct = 0` (Ledger S17 is 23 with the JSON, and 23 with `none`, because `none` falls back to the `escalation` label). `claims-check.py` then confirms "no ticket is worked outside its team" and "no board is mis-ordered". Expected: the same as `none` — "no data for <key>", the dependent facts left out (`--fact` exits 1), and the label fallback for escalations. Test: `TestHB211.test_non_json_sources_are_no_data_not_zero`.
+- **Rule broken:** `CLAUDE.md` Data rule 4 (a gap is reported and skipped, never filled); `.claude/skills/flow-audit/SKILL.md:81-82`; plan "What every feature must respect" 5 (numbers come from scripts — a number the script can't compute must not be printed as 0). Same class as HB-203 / HB-210 (fixed in other scripts; the batch-1 fixer's lead named this script).
+- **Kind:** functional (false all-clear).
+- **Fix:** copy `is_placeholder(data)` from `escalation-stats.py:100-107` (the same test as lane C's `fact_tool.is_placeholder`) and in `load_all` treat a stand-in exactly like `none`: `out[key] = None` and `notes.append(f"no data for {key}")`. Nothing else changes: every later step already handles `None`. Why it works: the loader already marks the stand-in; the script just has to read the mark.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `flow-stats`, `outside-team`, `board-order`, `escalation share`, `is_placeholder`, `not JSON`. Hits: the batch-1 lead (this bug, unproven), HB-203/HB-210/HB-301 (same class, other scripts), lane C's lead "flow-stats prints 0" for a team with no done points (a different case, see Leads). Not a duplicate.
+
+### HB-212 · The flow baseline takes a sprint that is still under way as the "latest sprint": commit/done 41% becomes 0%
+
+- **Anchor:** `scripts/flow-stats.py:202-205` (`latest = mine[-1]`: the last sprint in `org.sprints` that has committed work, finished or not); `:152` (escalation share 0 when nothing is done yet).
+- **Failure scenario:** a real `org` lists the current sprint — a Jira sprint list always does. With S19 (2026-08-31 to 2026-09-11) added and three Ledger tickets committed to it, a run on 2026-09-01 gives `flow.baseline.ledger.commit-done-pct = 0` and `escalation-share-pct = 0` (S18, finished on 2026-08-28, gives 41 and 19). `--write-baseline` saves the 0, and the next run's change table shows a 41-point commit/done swing for nothing that happened. The baseline's job is "later runs show change" (plan E3); a sprint one day old has no commit-vs-done figure yet. Expected: the baseline uses the latest sprint whose end is on or before today (41 and 19). Test: `TestHB212.test_baseline_uses_the_latest_finished_sprint`.
+- **Rule broken:** plan E3 ("commit vs done per team per sprint"; "a metrics baseline ... so later runs show change"); `scripts/flow-stats.py:31-32` ("commit/done ratio and escalation share (latest sprint)") read with the plan; lane C ruled the same way for `manager-insights` (HB-303: only sprints finished before today).
+- **Kind:** functional (wrong numbers in a saved baseline).
+- **Fix:** in `baseline_metrics`, pick `latest` from the rows whose sprint ended on or before `today` (pass `today` and the sprint end dates in, or add `end` to each `commit_done` row). Keep the unfinished sprint in the per-sprint `commit_done` table, marked as under way, so the report can still show it. Why it works: the baseline then only ever holds finished sprints, so two runs compare like with like.
+- **Needs a ruling:** yes (ordinary) — "latest finished sprint", and whether the per-sprint table marks or drops the unfinished one. **Needs an owner decision:** no (the fixtures have no unfinished sprint; no figure changes).
+- **Greps run:** `latest sprint`, `unfinished`, `in progress sprint`, `commit-done`, `baseline`, `flow-stats`. Only hit on the same rule: lane C's HB-303 (manager-insights, a different file). Not a duplicate.
+
+### HB-213 · rhythm-stats reads a `docs` calendar as an empty one (0 moves, 0 meetings booked, exit 0), and a `docs` org silently counts every squad lead as outside engineering
+
+- **Anchor:** `scripts/rhythm-stats.py:191` (`if cal.get("none")` — only `none` is no data), `:200-201` (the same for `org` and `career.engineers`), `:206` (the `none` list).
+- **Failure scenario:** `calendar.events` is a `docs` source (or an `mcp` calendar — the plan's real calendar is Outlook). The script prints "Calendar owner: None", an empty week table, and `rhythm.moves = 0`, `rhythm.organizers.engineering = 0`, `rhythm.organizers.outside = 0`, exit 0 — no "no data for calendar.events", although the SKILL says to write exactly that and skip phases 6 and 8. With `org` as `docs`, nothing says so: tomas-guerrero, priya-raman and kai-nakamura are counted outside engineering (`outside` 18 instead of 12) with no note, where a `none` org at least prints "no data for org (organizer groups use what is left)". Expected: a stand-in is treated like `none`. Tests: `TestHB213.test_non_json_calendar_is_no_data_not_zero`, `TestHB213.test_non_json_org_is_named_as_no_data`.
+- **Rule broken:** `.claude/skills/operating-rhythm/SKILL.md:79` ("If `calendar.events` is `none`, write 'no data for calendar.events' and skip phases 6 and 8"); `CLAUDE.md` Data rule 4. Same class as HB-203.
+- **Kind:** functional (false figures, a gap hidden).
+- **Fix:** add `is_placeholder` (as HB-211) and use `cal.get("none") or is_placeholder(cal)` at `:191`, the same test for `org` and `eng` at `:200-201` and in the `none` list at `:206`. Why it works: the script's existing `none` paths already do the right thing.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `rhythm-stats`, `organizer`, `who books`, `is_placeholder`, `not JSON`. Hits: the batch-1 lead (this bug, unproven) and the feature commit `b7ac90e`. Not a duplicate.
+
+### HB-214 · "Meetings booked" counts solo focus blocks and a declined event: 44 + 12 = 56 events, though there are 47 meetings
+
+- **Anchor:** `scripts/rhythm-stats.py:235` (`by_org = Counter(e.get("organizer_id") for e in events)` — every event, not every meeting); the facts at `:243-246`.
+- **Failure scenario:** on the fixture calendar the script says `rhythm.organizers.engineering = 44`, `rhythm.organizers.outside = 12`, while its own `rhythm.meetings` is 47 (29 + 18). The 9 extra are marc's 8 solo focus blocks and one event kai-nakamura booked that Marc declined. The sample report (`tests/baseline/operating-rhythm-marc.md:8`, `:55-56`, `:103-104`) labels them "Meetings booked in engineering | 44" and "12 of 56 meetings booked from outside engineering", in the same report whose table says 47 meetings. Engineering's share is overstated (44 of 56 = 79%; really 35 of 47 = 74%), and the gap grows with every focus block Marc adds to protect his time. Expected: engineering 35 (marc 29, tomas-guerrero 3, jomo-adeyemi 1, priya-raman 1, kai-nakamura 1), outside 12, summing to `rhythm.meetings`. Test: `TestHB214.test_meetings_booked_counts_meetings_only`.
+- **Rule broken:** the script's own definitions (`scripts/rhythm-stats.py:16-17`: "A *meeting* has other attendees and was not declined. Solo events ... are the owner's own time"); plan E16 ("who books which meetings"); `.claude/skills/operating-rhythm/SKILL.md:41` and `:78` ("Solo blocks are Marc's own; a meeting is someone else's time too").
+- **Kind:** functional (wrong numbers).
+- **Fix:** count `by_org` over `[e for e in events if is_meeting(e)]`, and keep the per-organizer facts on the same base. Update the "Organizers" line of `mock-data/README.md:144` ("`marc` 37, leads 6") and the sample report's numbers.
+- **Needs a ruling:** yes. **Needs an owner decision:** **yes** — `mock-data/README.md:144` states the planted result as "Engineering (`marc` 37, leads 6, `jomo-adeyemi` 1)", which is the count of events. Fixing the script changes a figure the data dictionary states (runbook: park). Options: (a) count meetings only and change the README and the sample (recommended: it is what every label says); (b) keep counting events and rename the facts and labels to "events booked".
+- **Greps run:** `organizer`, `booked`, `who books`, `focus block`, `solo`, `is_meeting`, `declined`. Hits: the feature commit `b7ac90e`, lane C's ramp-tracker lead on a declined series (a different script). Not a duplicate.
+
+### HB-215 · ops-dates still gives a key's count as 0 when the key has no data: "0 credentials expiring", "0 unassigned on-call weeks", "Nothing to celebrate"
+
+- **Anchor:** `scripts/ops-dates.py:244-258` (every fact is set whatever `missing` holds); `:273-274` (the shout-out draft says "Nothing to celebrate" when it has no people dates at all).
+- **Failure scenario:** `credentials.expiry = { kind = "none" }` (before the credential inventory exists): the script prints "no data for credentials.expiry", then `ops.credentials-in-window.90d = 0` with exit 0. The same for `incidents.oncall-rota` (`ops.unassigned-oncall-weeks.90d = 0`; the planted unassigned week of 2026-09-15 is gone), `people.dates` (`ops.anniversaries-in-window.90d = 0`, `ops.birthdays-in-window.90d = 0`, `ops.opted-out-skipped.90d = 0`) and `commitments.todo` (`ops.todo-due-in-window.90d = 0`), and for a `docs` credentials source. A report whose Figures row says "Credentials expiring in the window | 0" passes `claims-check.py`, so the missing CRED-02 token expiry can't be caught. `--shout-outs` with `people.dates` `none` prints a draft saying "Nothing to celebrate in the window.", exit 0, which Marc saves as the week's draft. HB-203's fix made `ops-dates.load` call a stand-in "no data" (for leads-note-inputs), but the facts here were not gated. Expected: a fact whose key is in `no_data` is left out (`--fact` exits 1, as escalation-stats and leads-note-inputs now do), and `--shout-outs` says "no data for people.dates" and exits 1. Tests: `TestHB215.test_a_key_with_no_data_leaves_its_figures_out`, `TestHB215.test_shout_out_draft_without_people_dates_is_not_nothing_to_celebrate`.
+- **Rule broken:** `.claude/skills/ops-calendar/SKILL.md:121` ("A key set to `none` is written as 'no data for <key>' and its rows are skipped (no credentials table without `credentials.expiry`, no shout-outs without `people.dates`)"); `CLAUDE.md` Data rule 4; HB-203's ruling (per figure, `none` included).
+- **Kind:** functional (false all-clear).
+- **Fix:** set each fact only when its key was read: `ops.credentials-in-window` and `ops.credential-days-left.*` need `credentials.expiry`; `ops.unassigned-oncall-weeks` needs `incidents.oncall-rota`; the anniversary, birthday and opted-out facts need `people.dates`; `ops.todo-due-in-window` needs `commitments.todo`. `ops.items-in-window` and `ops.items.<type>` count what was read; leave them (the report already lists the gaps). In `main`, `--shout-outs` with `people.dates` in `no_data` prints `ops-dates: no data for people.dates` to stderr and exits 1 (as it does for `--max-tier internal`). Why it works: a figure the script couldn't compute is absent, not zero, so a Check against it fails.
+- **Needs a ruling:** no (HB-203's ruling covers it). **Needs an owner decision:** no.
+- **Greps run:** `ops-dates`, `credentials-in-window`, `Nothing to celebrate`, `shout-out`, `people.dates`, `opt_out`. Hits: the feature commit `b1b412f`, HB-203's fix note (`ops-dates.load` only). Not a duplicate.
+
+### HB-216 · An open escalation created after midnight of `today` gets a negative pickup: a P1 nobody answered is not a breach
+
+- **Anchor:** `scripts/escalation-stats.py:138` (an open escalation's end is `now` = today 00:00Z, set at `:373`) and `:143-145` (`pickup = hours(created, end)`; the update gap from `created` to `end`).
+- **Failure scenario:** on a real config `today` is the real date, so every run measures open escalations to 00:00 UTC of the run's day. A P1 / SEV-1 raised at 03:00 UTC that morning and not answered yet gets `pickup_hours = -3.0` and `longest_update_gap_hours = -3.0`: not a pickup breach (`-3 > 1` is false), not a trigger miss, and it pulls the median pickup from 1.5 to 1.25 h. The incident-review run on the morning of an incident is exactly the run that should flag it. In the test it is an added ESC-114 created `2026-09-01T03:00:00Z` with the example config's `today`. Expected: no negative hours, and the median unchanged. Test: `TestHB216.test_an_escalation_opened_after_midnight_has_no_negative_pickup`.
+- **Rule broken:** `docs/SOURCES.md:367` (`pickup_hours` = first response, else resolved or `as_of` while open, minus created: a duration, never negative); the `policies.incident` pickup SLA; runbook non-functional class "clock dependence" (the figure depends on the hour of the export against a fixed midnight).
+- **Kind:** functional (missed breach, wrong median) and non-functional (clock dependence).
+- **Fix:** an escalation created after `now` did not exist as of the report's date. Either leave it out of every figure and list it in a note ("created after the as-of time: not measured"), or measure it to `max(now, created)` (pickup 0). Leaving it out is the more honest choice, since its pickup is unknown, not 0. Why it works: `now` is the as-of moment; nothing created after it can be measured against it.
+- **Needs a ruling:** yes (ordinary): leave out vs clamp to 0. **Needs an owner decision:** no.
+- **Greps run:** `negative`, `pickup`, `first_response`, `as_of`, `escalation-stats`. Hits: HB-205 (no first response on a *resolved* escalation; fixed) and unrelated check-fixtures negatives. Not a duplicate.
+
+### HB-217 · A status update posted after the escalation was resolved counts as an "update gap": 185.67 h on a P1 closed in 1.5 h
+
+- **Anchor:** `scripts/escalation-stats.py:144-145` (`points = [first] + sorted(updates) + [end]`, with no limit at `end`).
+- **Failure scenario:** ESC-104 (P1) was resolved 2026-08-12 15:40 after updates every 30 minutes. A week later someone adds the RCA link as a status update (`2026-08-20T09:00:00Z`), which is normal in a real ticket export. The script puts that update after the last real one and measures the gap to it: `longest_update_gap_hours = 185.67`, a breach of the 4-hour P1 interval, and `escalations.update-gap-keys = ESC-104, ESC-105`. The escalation was closed, so there was nothing to update. Expected: only ESC-105 breaches; ESC-104's longest gap is 0.5 h. Test: `TestHB217.test_an_update_after_resolution_is_not_an_open_gap`.
+- **Rule broken:** `mock-data/policies/incident.json` ("Update interval = the longest allowed gap between status updates while the escalation is open"); `docs/SOURCES.md:723` (the same words); the script's rule text (`:35-36`).
+- **Kind:** functional (false breach).
+- **Fix:** keep only the updates at or before `end`: `sorted(u for u in map(utc, e.get("updates") or []) if u <= end)`. Why it works: the gap is then measured only over the time the escalation was open.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `update gap`, `updates`, `update_interval`, `while open`. Only hit: batch 1's sweep note ("update gap ... match the README plants"). Not a duplicate.
+
+### HB-218 · The snapshot world-model writes is never matched: every system "unclaimed" in bus-factor and paydown-check, most alert services "missing" in escalation-stats
+
+- **Anchor:** `scripts/escalation-stats.py:261-268` (`snapshot_owner` matches `u["id"] == unit`, and the conflict test `c["unit"] == u["id"]`), `scripts/team_data.py:160` (`Ownership` keys units by `u["id"]`, and `owner(unit_id)` looks up the bare id). The writer: `scripts/world-model.py:137` (`uid = f"{c['kind']}:{c['unit']}"`, ids like `system:payment-intents-api`, `repo:payments-api`).
+- **Failure scenario:** Marc runs the world-model skill (`python scripts/world-model.py --write`, its documented step), which writes `<output_dir>/world-model-<today>.json`. From then on: `bus-factor.py` says "unclaimed" for all 7 systems (it said "agreed" from the claims); `paydown-check.py` says "unclaimed, so the item's squad" for every package, so the planted payments-api conflict (ledger vs platform) behind PD-01 disappears; `escalation-stats.py` gives `{"owner_team": None, "missing": True}` for 7 of 9 alerts, so AL-07's unrouted alert gets no owner to route to (the snapshot says growth) and AL-06/AL-08's experimentation-platform conflict is not shown. (The two that match, settlement-engine and auth-service, match the *repo* unit by name, not the system.) The more current ownership picture makes all three reports worse than having no snapshot. The feature tests pass because `tests/fixtures/snapshot/world-model.json` is hand-made with bare ids, unlike the real writer. Expected: a snapshot written by `world-model.py` is matched. Test: `TestHB218.test_the_snapshot_world_model_writes_is_matched` (runs `world-model.py --write` into a temporary `output_dir`).
+- **Rule broken:** `.claude/skills/incident-review/SKILL.md:154-156` ("If a world-model snapshot is in `<output_dir>`, use its `owner_team` for the service"); `.claude/skills/knowledge-map/SKILL.md:34` and `.claude/skills/tech-debt/SKILL.md:35` (owner from the snapshot when one exists); runbook "False pass" (the feature tests pass on a snapshot shape the writer never produces).
+- **Kind:** functional (wrong ownership, a planted conflict hidden; false pass in the feature tests).
+- **Fix:** in both readers, match a unit by its id with or without the `<kind>:` prefix (`bare = uid.split(":", 1)[1] if ":" in uid else uid`), and use the bare id for `Ownership.units`, for `snapshot_owner`'s lookup and for its conflict test. Prefer a unit of kind `system` over `repo` when both bare ids match (`settlement-engine` is both). Add a feature test that runs `world-model.py --write` into a temporary folder, so the readers are tested against the real writer. Don't change `world-model.py` (lane C) or the snapshot format; `check-snapshot.py` accepts both.
+- **Needs a ruling:** yes (ordinary): system before repo when both match. **Needs an owner decision:** no.
+- **Greps run:** `system:`, `unclaimed`, `snapshot_owner`, `Ownership(`, `find_snapshot`, `unit id`, `snapshot`. Hits: lane C's org-move bugs HB-312 and HB-314 (org-move reads prefixed ids correctly; a different file), HB-209 (test isolation: it noted the basis change, not the id mismatch), and the batch-1 `find_snapshot` lead (file choice, not ids). Not a duplicate.
+
+### HB-219 · `team_data.find_snapshot` searches every subfolder of `output_dir`, so an old or stray snapshot decides the owners
+
+- **Anchor:** `scripts/team_data.py:139` (`folder.rglob("*world-model*.json")`, sorted by full path).
+- **Failure scenario:** `output_dir` has no snapshot of its own, but a subfolder holds one: an archived `archive/world-model-2026-06-01.json`, a scratch copy, a test copy. `bus-factor.py` and `paydown-check.py` report `ownership_basis = "snapshot"` and take their owners from it, while `escalation-stats.py` (which looks only in `output_dir` itself) says "no snapshot" for the same config, so two reports of the same day disagree on who owns what. Because the files are sorted by full path, a subfolder whose name sorts after `world-model-` (`world-model/`, `zz-old/`) beats the real top-level snapshot too. This hunt hit it by accident: a scratch snapshot under `.untracked/bug-loop/scratch/` (the example config's `output_dir` is `.untracked/`) turned the plain `python scripts/bus-factor.py` run to "unclaimed" everywhere; lane C saw the same (their lead). Expected: only `<output_dir>/world-model-*.json` counts. Test: `TestHB219.test_a_snapshot_in_a_subfolder_of_output_dir_is_not_used`.
+- **Rule broken:** `scripts/team_data.py:133` docstring ("The newest world-model snapshot in <output_dir> (by name)"); `.claude/skills/knowledge-map/SKILL.md:34` and `.claude/skills/tech-debt/SKILL.md:35` ("the world-model snapshot in `<output_dir>`"); `escalation-stats.py:236` and `org-move.py:52` read only the folder itself.
+- **Kind:** functional (wrong owners) and non-functional (work over a whole folder tree).
+- **Fix:** `folder.glob("world-model-*.json")` (not `rglob`; the pattern the writer uses), newest by the date in the name. Why it works: the snapshot then comes from the one place the skills name.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `rglob`, `find_snapshot`, `world-model*`, `subfolder`. Hits: **lane C's lead** (batch 2, "Leads for other lanes": this exact fault, handed to lane B, not filed) and check-config's `rglob` in HB-012 (a different file, fixed). Filed here from lane C's lead, as HB-210 was.
+
+### HB-220 · A chat export timeline-check can't read (UTF-16, or a mistyped `--source` path) crashes it with a traceback
+
+- **Anchor:** `scripts/timeline-check.py:99` (`path.read_text(encoding="utf-8-sig")` in `check_citation`); `main` catches only `ls.SourceError` (`:168`), and `UnicodeDecodeError` and `FileNotFoundError` are neither. `source_files` (`:56-58`) accepts a `--source` path without checking it.
+- **Failure scenario:** retro's timeline mode is run against a Teams chat export saved as UTF-16 (a common Windows default for exports), or with a `--source` path that has a typo. `timeline-check.py` dies with `UnicodeDecodeError` / `FileNotFoundError` and a Python traceback. The retro SKILL tells Claude to fix any failure before saving; a traceback names no row and says nothing in plain words, and a caller can't tell "the timeline is wrong" from "the checker broke". Expected: exit 1 with a one-line message naming the file (the same export as UTF-8 passes). Test: `TestHB220.test_a_source_it_cannot_read_gives_a_message_not_a_traceback`.
+- **Rule broken:** plan "Formats" rule 4 (`plans/riva-todo-features.md:166`: files are read as UTF-8 with an optional BOM; a file outside that must be reported, as HB-202 ruled for transcripts); runbook non-functional class "a traceback instead of a message".
+- **Kind:** non-functional (resilience, operability).
+- **Fix:** in `check_citation`, wrap the read: on `UnicodeDecodeError` return `(False, f"{name}: not UTF-8 text ({e.reason})")`; on `OSError` return `(False, f"{name}: can't read {path}: {e.strerror}")`. Optionally check in `source_files` that each `--source` path exists. (Reading the report itself is lane A's HB-105 class; leave that to its fix.) Why it works: the problem becomes one more FAIL line and exit 1, like any other bad citation.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `timeline-check`, `UTF-16`, `UnicodeDecodeError`, `--source`, `read_text`. Hits: HB-202 (transcript-digest, fixed) and lane A's HB-105 (reports read by report_parts). Not a duplicate.
+
+---
+
+### Batch 2 — areas swept, nothing found
+
+- **flow-stats "no UTC offset" lead: cleared.** `utc()` returns a naive datetime for an offset-less stamp, but flow-stats only subtracts a record's `created` from its own `resolved` (open escalations are skipped), so a consistent export (all with offsets, or all without) gives the same hours and never crashes. Only a single record mixing the two styles would raise; no export writes that, so no reachable harm. Ticket dates are cut to the day (`[:10]`).
+- **rhythm-stats time zones: cleared.** `docs/SOURCES.md:99` and the fixture say event times are local with no zone; the script works in local minutes and never subtracts datetimes. Focus hours, short gaps, one-to-one counts and the 11 moves match the sample report and the README plants (week 1: 34 events, 8 one-to-ones over 4 days; the standup recorded 0 of 10). Every move is "needs their OK".
+- **flow-stats numbers.** Stuck (4: PLT-205, LED-125, GRW-307, PLT-212), outside team (LED-125), escalation-linked tickets (13), Growth's board order and the per-sprint commit/done figures match `mock-data/README.md`. No output names an assignee; `--no-private` leaves out the outside-team check.
+- **ops-dates window edges.** A credential, anniversary or birthday on today + 90 is in (both ends inclusive, as the docstring says); leave and the freeze that start before today are listed from today; a birthday or anniversary across a year end lands in the next year with the right years count; 02-29 falls on 03-01 in a non-leap year. Opted-out people are absent from the items, the people dates and the draft; only their count is kept. `--max-tier internal` reads no private key and reports tier internal.
+- **escalation-stats review actions and severity paths.** Done 4 / open 3 / stale 3 / never tracked 3 and the 30-day stale edge (`>= 30`) match the README; trigger misses (ESC-107) and the per-severity counts match `policies.incident`.
+- **timeline-check rules.** The sample `retro-timeline.md` passes; a row with no citation, a missing line, a blank line or a wrong minute fails; only the first citation's time is checked, as documented.
+
+### Batch 2 — leads (not proven, or not significant)
+
+- (rhythm-stats) with `org` or `career.engineers` `none`, the engineering/outside split is still published (squad leads counted outside: 37/19 instead of 44/12); the script says "organizer groups use what is left". HB-208's reasoning would leave the split out; needs a ruling on whether a partial split is useful.
+- (rhythm-stats) the proposed layout moves past occurrences (EVT-003 on 2026-08-31, the day before `today`); for recurring one-to-ones the moves are really series moves. Judgement call on what "this week" means.
+- (ops-dates) a birthday not in `MM-DD` form (`04/19`, `1990-04-19`) fails to parse and is silently shown on 03-01 (the 02-29 fallback catches every `ValueError`). Only bad input reaches it.
+- (flow-stats) `escalation_share_pct` is 0 when a team has no done points in a sprint (lane C's lead says manager-insights prints `None%` for the same case). Ruling on 0 vs "no data".
+- (flow-stats) `--against` with a path that doesn't exist silently gives "No earlier baseline"; the `--fact flow.change.*` error then says "unknown fact id, or no earlier baseline".
+- (escalation-stats, team_data) `find_snapshot` takes the last file name in sort order (batch-1 lead), and neither reader runs the snapshot through `check-snapshot.py` (lane C's HB-314 class, for org-move).
+- (README) `mock-data/README.md:143` says week 1 has "4.5 focus hours"; the script's focus hours are 15.25, and 4.5 is the focus-*block* hours. Wording in the data dictionary.

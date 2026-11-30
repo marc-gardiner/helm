@@ -56,6 +56,12 @@ ALLOWED_WIDENING = {
         "mock-data/career/engineers.json",
         "mock-data/incidents/oncall-rota.json",
     },
+    # E8: the requisition business case cites the capacity-in-hours figures, whose
+    # script reads the on-call rota and the team roster in org.
+    "hiring-kit": {
+        "mock-data/incidents/oncall-rota.json",
+        "mock-data/org.json",
+    },
 }
 
 # The same deliberate change seen at the key level. A file-set comparison can't

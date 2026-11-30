@@ -24,7 +24,8 @@ where a duty is a package id, a dedicated id, `oncall:<week_of>` or `escalations
 Workload is team-level only: nothing here prints a number next to a person.
 Fact ids: capacity.window.*, capacity.hours.<scenario>.<team>.<measure>,
 capacity.hours.<scenario>.total.headroom, capacity.hours.<scenario>.uncovered-oncall,
-capacity.escalations.<team>.{count-90d,p1-90d,hours-90d} (named for the lookback),
+capacity.escalations.lookback-days, capacity.escalations.<team>.{count-90d,p1-90d,hours-90d}
+(named for the lookback),
 capacity.sprints.<team>.net. Read-only. Standard library only.
 """
 
@@ -192,6 +193,7 @@ def run(cfg, start=None, end=None, only=None, moves=None):
         facts[f"capacity.hours.{sc['id']}.total.headroom"] = sum(r["headroom"] for r in res["rows"].values())
         facts[f"capacity.hours.{sc['id']}.uncovered-oncall"] = res["uncovered"]
         results.append({"scenario": sc, **res})
+    facts["capacity.escalations.lookback-days"] = g["lookback"]
     for t, h in history.items():
         days = g["lookback"]
         facts[f"capacity.escalations.{t}.count-{days}d"] = h["count"]

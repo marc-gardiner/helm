@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Docs review, 2026-11-30
+
+The docs now describe Helm as it is after the UI work: what a UI run is allowed to do, how the test suite is made up, and where the UI fits. Each claim was checked against the code (skills, source keys, script names, fixture files, the run command).
+
+#### Fixed
+
+- **`README.md`**: a UI run's allow list is each script by name, not `python scripts/*`; the token lasts until the server stops (it was called one-time); config edits are picked up without a restart (only switching files needs one); the `tests/` line lists every test folder; the status line no longer names a "v2.3" that was never released.
+- **`docs/ARCHITECTURE.md`**: the UI can run skills (it was called read-only); the test-suite step and the `tests/` line list all 24 steps' folders.
+- **`CLAUDE.md`**: a paragraph on the local UI, which it didn't mention.
+- **`docs/FEATURES.md`**: Fact history also shows the figure scripts' cached values.
+- **`mock-data/README.md`**: the file table lists `runbooks/*.md`.
+- **`plans/helm-ui.md`**: the run command block shows the `.helm-ui/` deny rule.
+- **`ui/server.py`**: the docstring's token and config wording, as in the README.
+
 ### UI low findings, 2026-11-30
 
 The 41 low findings from the UI test pass are settled: 32 fixed, 8 already fixed by earlier work, and 1 left as is with the reason written down. The fixes make the UI say what happened in more places: a dropped connection, a report built with another config, a report a run deleted, a link to something that doesn't exist, a copy that didn't reach the clipboard. Hostile Markdown can no longer slow or crash the report view, and a folder link inside the report folder can no longer show files from outside it.

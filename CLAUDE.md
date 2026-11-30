@@ -130,6 +130,11 @@ All skill reports are written to the config's `output_dir` (`.untracked/` in the
 example config; Markdown by default, HTML on request). Never commit reports, a
 local config, or anything it points at.
 
+`python ui/server.py` serves a local web UI over the same config: reports with their
+claims/drift/share status, sources, skills, figure scripts and fact history, and a way
+to run a skill through Claude Code after an approval card. It adds no data and no
+numbers of its own. Spec: `plans/helm-ui.md`.
+
 ## Conventions
 
 This project follows the global conventions in `~/.claude/CLAUDE.md`: feature

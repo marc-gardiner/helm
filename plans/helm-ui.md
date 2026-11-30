@@ -364,7 +364,7 @@ claude -p "/<skill> <args>"
   --setting-sources project                    # the user's own allow rules don't widen a run
   --strict-mcp-config                          # no MCP servers (decision 5)
   --allowedTools <list below>
-  --disallowedTools WebFetch WebSearch PowerShell
+  --disallowedTools WebFetch WebSearch PowerShell "Edit(<output_dir rule>/.helm-ui/**)"   # the UI's own state (added after testing)
   --append-system-prompt <fixed run rules>     # which tools work; no data, no paths (added after the first real run)
   --max-budget-usd <cap>
   --session-id <uuid>                          # so a run can be resumed by hand: claude --resume <uuid>

@@ -29,6 +29,7 @@ of this file.
 | `incidents/INC-247.md` | Post-mortem with gaps — no real root cause, unassigned actions, no follow-up, no runbook |
 | `incidents/INC-252.md` | No post-mortem — a pasted Slack thread only |
 | `incidents/oncall-rota.json` | 4-week rota + responder pools. Growth pool is 2 people; one week is unassigned |
+| `runbooks/*.md` | Runbooks, one per file: service, owner, last reviewed, symptoms, checks, mitigation, escalation. One today: Ledger's payment-webhook backlog, reviewed after INC-241 |
 | `leads/*.md` | One profile per team lead: strengths, growth areas, active coaching thread, 1:1 cadence, current squad context |
 | `vendors/vendors.json` | 8 service agreements / SaaS licenses: cost, seats, utilisation, renewal + notice dates, auto-renew, owner |
 | `calendar/business-events.json` | 90-day horizon of governance, planning, financial, delivery, people, and vendor events, including the release freeze (one multi-day event, `freeze: true`, 2026-09-14 → 2026-09-27) |

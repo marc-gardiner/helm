@@ -93,8 +93,9 @@ otherwise a weak write-up ranks below no write-up at all.
 
 | Check | Rule |
 |---|---|
-| Pickup breach | first response − created > `pickup_sla_hours[priority]` |
-| Update gap | longest gap between first response, each update, and resolved (or today for an open one) > `update_interval_hours[priority]` |
+| Pickup breach | first response − created > `pickup_sla_hours[priority]` (no first response: resolved, or today for an open one) |
+| Update gap | longest gap between first response, each update, and resolved (or today for an open one) > `update_interval_hours[priority]`; an update posted after resolution doesn't count |
+| Created after the as-of time | an escalation created after today 00:00Z is listed but not measured (no pickup, gap or breach); the script's note names it |
 | No channel | priority is in `channel_required` and the escalation has no channel |
 | Trigger miss | pickup later than the severity trigger's `within_minutes` |
 | Action status | ticket done → **done**; not done and not updated for 30+ days → **stale**; other not-done → **open**; no ticket → **never tracked** |
@@ -152,7 +153,8 @@ was never tracked, and INC-252 was found from store reviews).
 Unrouted alerts and noisy alerts by id, with fires and actions. For each alert, the
 owner the ownership claims give for its service: **agreed**, **conflict** (sources
 disagree: name them and who to ask), **no owner**. If a world-model snapshot
-(`world-model*.json`) is in `<output_dir>`, use its `owner_team` for the service;
+(`world-model-<date>.json`, the newest one in `<output_dir>` itself that
+`check-snapshot.py` passes, as the script picks it) is there, use its `owner_team` for the service;
 otherwise write "no snapshot" — never build ownership from memory. Propose a route
 for each unrouted alert as a draft only. A source that is `none` for an alerting
 system (only one alert source may be connected) is listed as "no data for <key>".

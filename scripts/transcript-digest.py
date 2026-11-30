@@ -14,8 +14,11 @@ Reads, through the config (--config, else HELM_CONFIG, local, example):
                         `NNN [hh:mm:ss] <person id>: <text>`
   commitments.todo      open items with a `due` date, to find dates that disagree
 
---transcript picks a file by its name or the start of it (a date works); the
-default is the latest by `date`.
+--transcript picks a file by its name or stem (an exact match wins), else by the
+start of its name (a date works); the default is the latest by `date`. A file
+that isn't UTF-8, or that numbers two lines the same (a restarted recording), is
+named, not read. A header fact citing a line the transcript doesn't have is named
+on stderr and left out of the facts and deadlines.
 
 Rules:
   - Decision: a line whose text contains "Decision:".
@@ -27,6 +30,9 @@ Rules:
     most significant words with the deadline's text (at least 2), when that
     item's `due` is a different date. The digest
     proposes the edit; it never makes it.
+
+With commitments.todo `none` or not JSON, the disagreements figure is left out
+(its --fact exits 1), never 0.
 
 Fact ids: digest.<stem>.lines, digest.<stem>.facts (header facts),
 digest.<stem>.decisions, digest.<stem>.actions, digest.<stem>.disagreements
@@ -61,14 +67,27 @@ due needed need needs wants want now next last get make one two can will would s
 there here what when who how which also just only still more most less very by-then pre-read""".split())
 
 
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these, so the key counts as "no data", never as empty (HB-203;
+    the same test as fact_tool.is_placeholder)."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
+
+
 def words(text):
     return {w for w in WORD.findall(text.lower()) if w not in STOP and len(w) > 2 and not re.fullmatch(ISO, w)}
 
 
 def parse(path):
-    text = Path(path).read_text(encoding="utf-8-sig")
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as e:  # HB-202: a message, not a traceback
+        raise ls.SourceError(f"{Path(path).name} is not UTF-8 text ({e.reason})") from None
     lines = text.splitlines()
-    header, facts, body = {}, [], {}
+    header, facts, body, repeated = {}, [], {}, []
     if lines and lines[0].strip() == "---":
         end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
         for raw in lines[1:end]:
@@ -82,8 +101,15 @@ def parse(path):
     for raw in lines:
         m = LINE.match(raw.strip())
         if m:
+            if int(m.group(1)) in body:  # HB-229: every citation points at a number, so it must be unique
+                repeated.append(m.group(1))
+                continue
             body[int(m.group(1))] = {"line": int(m.group(1)), "time": m.group(2), "speaker": m.group(3).strip(),
                                     "text": m.group(4).strip()}
+    if repeated:
+        why = [f"line {', '.join(dict.fromkeys(repeated))} appears twice (a restarted recording?): number the lines once"]
+        why += [f"fact cites line {f['ref']:03d}, which the transcript doesn't have" for f in facts if f["ref"] not in body]
+        raise ls.SourceError(f"{Path(path).name}: " + "; ".join(why))
     if "attendee_ids" in header:
         header["attendee_ids"] = [a.strip() for a in header["attendee_ids"].split(",") if a.strip()]
     return header, facts, body
@@ -101,19 +127,37 @@ def transcripts(config):
 
 def pick(paths, name):
     if name:
-        hits = [p for p in paths if p.name == name or p.stem == name or p.name.startswith(name)]
+        # An exact name or stem wins; the prefix rule is only for a partial name such as a date (HB-201).
+        hits = [p for p in paths if p.name == name or p.stem == name] or             [p for p in paths if p.name.startswith(name)]
         if len(hits) != 1:
             raise ls.SourceError(f"--transcript {name!r} matches {len(hits)} transcripts")
         return hits[0]
-    dated = sorted(paths, key=lambda p: (parse(p)[0].get("date", ""), p.name))
+    dated = sorted(((h.get("date", ""), p.name, p) for p, h in readable(paths)), key=lambda x: x[:2])
     if not dated:
         raise ls.SourceError("meetings.transcripts has no files")
-    return dated[-1]
+    return dated[-1][2]
+
+
+def readable(paths):
+    """(path, header) for each transcript that can be read; an unreadable one is named on stderr and
+    skipped, so one bad file doesn't stop the others (HB-202)."""
+    for p in paths:
+        try:
+            yield p, parse(p)[0]
+        except ls.SourceError as e:
+            print(f"transcript-digest: skipped {e}", file=sys.stderr)
 
 
 def digest(path, config=None):
     header, facts, body = parse(path)
     stem = Path(path).stem
+    # A header fact rests on the line it cites: one citing a line the transcript doesn't have is
+    # named and left out of the facts and the deadlines (HB-229; "No line, no fact").
+    uncited = [f for f in facts if f["ref"] not in body]
+    for f in uncited:
+        print(f"transcript-digest: {Path(path).name}: fact cites line {f['ref']:03d}, which the transcript "
+              f"doesn't have: left out ({f['text']})", file=sys.stderr)
+    facts = [f for f in facts if f["ref"] in body]
     decisions = [{"line": n, "speaker": b["speaker"], "text": b["text"]} for n, b in sorted(body.items())
                  if "decision:" in b["text"].lower()]
     actions = []
@@ -134,7 +178,7 @@ def digest(path, config=None):
     todo = ls.load("commitments.todo", config)
     no_data = []
     disagreements = []
-    if todo.get("none"):
+    if todo.get("none") or is_placeholder(todo):
         no_data.append("commitments.todo")
     else:
         open_due = [t for t in todo.get("items") or [] if t.get("section") != "Done" and t.get("due")]
@@ -154,7 +198,10 @@ def digest(path, config=None):
     facts_out = {f"digest.{stem}.lines": len(body), f"digest.{stem}.facts": len(facts),
                  f"digest.{stem}.decisions": len(decisions), f"digest.{stem}.actions": len(actions),
                  f"digest.{stem}.disagreements": len({(d['todo_id'], d['transcript_date']) for d in disagreements})}
+    if no_data:  # no TODO list to compare with: the figure is unknown, not 0 (HB-203)
+        del facts_out[f"digest.{stem}.disagreements"]
     return {"transcript": Path(path).name, "stem": stem, "header": header, "header_facts": facts,
+            "uncited_facts": uncited,
             "lines": [body[n] for n in sorted(body)], "decisions": decisions, "actions": actions,
             "deadlines": deadlines, "disagreements": disagreements, "no_data": no_data, "facts": facts_out}
 
@@ -181,7 +228,7 @@ def show(res):
         print(f"  line {d['ref']} says {d['transcript_date']}; {d['todo_id']} ({d['todo_source']}) is due "
               f"{d['todo_due']}: {d['todo_title']}  [shared: {', '.join(d['shared_words'])}]")
     if not res["disagreements"]:
-        print("  none")
+        print("  can't check: no data for commitments.todo" if res["no_data"] else "  none")
     print()
     for k, v in res["facts"].items():
         print(f"  {k} = {v}")
@@ -205,8 +252,7 @@ def main(argv=None):
             print("no data for meetings.transcripts")
             return 0
         if args.list:
-            for p in sorted(paths):
-                h = parse(p)[0]
+            for p, h in readable(sorted(paths)):
                 print(f"{p.name:<40} {h.get('date', ''):<11} {h.get('title', '')}")
             return 0
         res = digest(pick(paths, args.transcript), args.config)

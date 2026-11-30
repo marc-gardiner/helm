@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from helm_test_support import FIXTURES, REPO, load_script, run_script, write_config
+from helm_test_support import FIXTURES, REPO, clean_config, load_script, run_script, write_config
 
 REPORT = REPO / "tests" / "baseline" / "incident-review-escalations.md"
 README = (REPO / "mock-data" / "README.md").read_text(encoding="utf-8")
@@ -129,7 +129,7 @@ class TestNoDataAndSnapshot(unittest.TestCase):
             self.assertIn("no data for alerts.rules", err)
 
     def test_routing_reads_a_snapshot_when_one_is_in_output_dir(self):
-        code, out, _ = run_script("escalation-stats")
+        code, out, _ = run_script("escalation-stats", "--config", clean_config())  # HB-209: not the real output_dir
         self.assertIn("snapshot: no snapshot", out)
         with tempfile.TemporaryDirectory() as t:
             shutil.copy(FIXTURES / "snapshot" / "world-model.json", Path(t) / "world-model-2026-09-01.json")

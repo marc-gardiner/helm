@@ -364,7 +364,7 @@ Fields skills rely on:
 - `escalations[].root_cause`, `product` (optional); `linked[]`: `work.tickets` keys and incident ids
 - `escalations[].channel` (optional): the incident chat channel; missing means none was opened
 - `escalations[].first_response`, `updates[]` (timestamps of status updates), `history[]` (`status`, `at`)
-- Derived by script: `pickup_hours` (first response minus created), `time_in_status` (hours per status; an open escalation counts up to `as_of`)
+- Derived by script: `pickup_hours` (first response minus created; with no first response, resolved — or `as_of` while open — minus created; none for an escalation created after `as_of`, which is listed but not measured), `longest_update_gap_hours` (only updates up to resolution, or `as_of` while open, count), `time_in_status` (hours per status; an open escalation counts up to `as_of`)
 - Private-only: `customer`, `customer_impact`
 - `as_of`
 
@@ -446,6 +446,7 @@ Fields skills rely on:
 - `depth_levels[]`: what primary, secondary and aware mean
 - `systems[].bus_factor`: raw count of people who can own it
 - `systems[].note`
+- `systems[].learner` (optional): a teaching pair the export already names; kept unless the learner is the teacher, another primary or high flight risk
 - `summary`: `critical_or_high_systems`, `bus_factor_1`, `effective_bus_factor_1`, `read`
 
 ### `leads.profiles`

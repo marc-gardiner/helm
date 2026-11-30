@@ -29,7 +29,10 @@ What it computes (rules as in mock-data/README.md "Planted for tests"):
   baseline         per team: PR lead time, deploys/week, change failure rate,
                    MTTR (latest sprint in metrics.dora), escalation time to
                    resolve (median hours), commit/done ratio and escalation
-                   share (latest sprint), stuck tickets. Merge-to-release and
+                   share (latest finished sprint: the last in `org` whose end
+                   is before today; a sprint under way is listed in the
+                   commit-vs-done table, marked, but never the baseline's),
+                   stuck tickets. Merge-to-release and
                    revert rate have no source key: listed as no data.
 
 Workload is team-level only: no figure is ever grouped by person, and no
@@ -39,7 +42,10 @@ The baseline: --write-baseline saves the metrics to
 <output_dir>/flow-baseline-<today>.json (the only file this script writes; it
 never writes a source). Every run compares against the latest earlier baseline
 in <output_dir> (a file dated before today), or the file given with --against,
-and reports each metric's change as `flow.change.<metric>` facts.
+and reports each metric's change as `flow.change.<metric>` facts. An earlier
+baseline that can't be read (not JSON, not UTF-8) is passed over with a note and
+the next older one is used; a --against file that is missing or unreadable is an
+error (exit 1).
 Standard library only.
 """
 
@@ -79,7 +85,21 @@ NO_SOURCE = {
 
 def today_of(cfg):
     t = cfg.get("today")
-    return dt.date.fromisoformat(t) if t else dt.date.today()
+    if isinstance(t, dt.datetime):  # a TOML datetime (unquoted) is a date too; keep the day
+        return t.date()
+    if isinstance(t, dt.date):  # an unquoted TOML date is already a date (HB-200)
+        return t
+    return dt.date.fromisoformat(str(t)) if t else dt.date.today()
+
+
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these, so the key counts as "no data", never as empty (HB-211;
+    the same test as escalation-stats and fact_tool.is_placeholder)."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
 
 
 def load_all(cfg, no_private=False):
@@ -94,8 +114,8 @@ def load_all(cfg, no_private=False):
         except ls.SourceError as e:
             out[key], _ = None, notes.append(f"no data for {key} ({e})")
             continue
-        if not isinstance(data, dict) or data.get("none"):
-            out[key] = None
+        if not isinstance(data, dict) or data.get("none") or is_placeholder(data):
+            out[key] = None  # a docs / non-JSON / mcp source is no data too, never an empty list (HB-211)
             notes.append(f"no data for {key}")
         else:
             out[key] = data
@@ -129,7 +149,9 @@ def team_of_people(org, engineers):
     return team
 
 
-def commit_done(tickets, sprints, esc_keys):
+def commit_done(tickets, sprints, esc_keys, today=None):
+    """Per team and sprint. `finished` is True when the sprint ended before `today`; a sprint
+    still under way is listed (marked) but never used as the baseline's latest sprint (HB-212)."""
     teams = sorted({t["team"] for t in tickets})
     rows = []
     for team in teams:
@@ -143,7 +165,8 @@ def commit_done(tickets, sprints, esc_keys):
             esc_pts = sum(t.get("story_points") or 0 for t in done if t["key"] in esc_keys)
             if committed == 0:
                 continue  # no ticket in the export was committed to this sprint
-            rows.append({"team": team, "sprint": s["id"], "committed": committed, "done": done_pts,
+            rows.append({"team": team, "sprint": s["id"], "end": s["end"],
+                         "finished": today is None or end < today, "committed": committed, "done": done_pts,
                          "commit_done_pct": pct(done_pts, committed), "escalation_points_done": esc_pts,
                          "escalation_share_pct": pct(esc_pts, done_pts) if done_pts else 0})
     return rows
@@ -195,8 +218,8 @@ def baseline_metrics(data, cd_rows, stuck, teams):
             m[f"{team}.escalation-resolve-hours"] = round(statistics.median(res), 2) if res else None
         else:
             m[f"{team}.escalation-resolve-hours"] = None
-        mine = [r for r in cd_rows if r["team"] == team]
-        latest = mine[-1] if mine else None
+        mine = [r for r in cd_rows if r["team"] == team and r.get("finished", True)]
+        latest = mine[-1] if mine else None  # the latest finished sprint: one under way has no result yet
         m[f"{team}.commit-done-pct"] = latest["commit_done_pct"] if latest else None
         m[f"{team}.escalation-share-pct"] = latest["escalation_share_pct"] if latest else None
         m[f"{team}.stuck-tickets"] = sum(1 for s in stuck if s["team"] == team)
@@ -213,16 +236,54 @@ def lower_is_better(metric):
 
 
 def find_earlier(cfg, today):
+    """Every baseline in <output_dir> dated before today, newest first."""
     out = cfg.get("output_dir")
     folder = ls.cc.resolve_path(out) if out else None
     if not folder or not folder.is_dir():
-        return None
-    best = None
+        return []
+    found = []
     for p in folder.glob("flow-baseline-*.json"):
         m = BASELINE.match(p.name)
-        if m and m.group(1) < today.isoformat() and (best is None or m.group(1) > best[0]):
-            best = (m.group(1), p)
-    return best[1] if best else None
+        if m and m.group(1) < today.isoformat():
+            found.append((m.group(1), p))
+    return [p for _, p in sorted(found, reverse=True)]
+
+
+def read_baseline(path):
+    """A baseline file's JSON object, or raise ValueError saying why it can't be used."""
+    try:
+        before = json.loads(path.read_text(encoding="utf-8-sig"))
+    except UnicodeDecodeError as e:
+        raise ValueError(f"not UTF-8 text ({e.reason})") from None
+    except json.JSONDecodeError as e:
+        raise ValueError(f"not valid JSON ({e})") from None
+    except OSError as e:
+        raise ValueError(f"can't be read ({e.strerror or e})") from None
+    if not isinstance(before, dict):
+        raise ValueError("not a baseline (no JSON object)")
+    return before
+
+
+def pick_earlier(cfg, today, against, notes):
+    """The baseline to compare with and its contents, or (None, None).
+
+    A file named with --against was asked for, so a missing or unreadable one is an error. An
+    earlier baseline found in <output_dir> that can't be read is passed over with a note, and the
+    next older one is tried (HB-230)."""
+    if against:
+        path = Path(against)
+        if not path.is_file():
+            raise ls.SourceError(f"--against {against}: no such file")
+        try:
+            return path, read_baseline(path)
+        except ValueError as e:
+            raise ls.SourceError(f"--against {against}: {e}") from None
+    for path in find_earlier(cfg, today):
+        try:
+            return path, read_baseline(path)
+        except ValueError as e:
+            notes.append(f"earlier baseline {ls.cc.shown(path)} not used: {e}")
+    return None, None
 
 
 def diff(now, before):
@@ -258,7 +319,7 @@ def compute(cfg, against=None, no_private=False):
     cd_rows, stuck = [], []
     if tickets is not None:
         esc_keys = escalation_tickets(data["incidents.escalations"], tickets)
-        cd_rows = commit_done(tickets, sprints, esc_keys)
+        cd_rows = commit_done(tickets, sprints, esc_keys, today)
         stuck = stuck_tickets(tickets)
         res.update({"commit_done": cd_rows, "stuck": stuck})
         for r in cd_rows:
@@ -286,9 +347,9 @@ def compute(cfg, against=None, no_private=False):
     for k, v in metrics.items():
         if v is not None:
             facts[f"flow.baseline.{k}"] = v
-    earlier = Path(against) if against else find_earlier(cfg, today)
-    if earlier and earlier.is_file():
-        before = json.loads(earlier.read_text(encoding="utf-8-sig"))
+    res["notes"] = []
+    earlier, before = pick_earlier(cfg, today, against, res["notes"])
+    if earlier is not None:
         res["compared_with"] = {"path": ls.cc.shown(earlier), "as_of": before.get("as_of")}
         res["changes"] = diff(metrics, before.get("metrics") or {})
         facts["flow.compared-with"] = before.get("as_of")
@@ -325,10 +386,11 @@ def table(headers, rows):
 def human(res):
     out = [f"flow-stats - as of {res['as_of']} (team-level only)"]
     out += [f"  {n}" for n in res["no_data"]]
+    out += [f"  Note: {n}" for n in res.get("notes") or []]
     if "commit_done" in res:
         out += ["", "Commit vs done (story points)", table(
             ["team", "sprint", "committed", "done", "done %", "escalation pts", "escalation share %"],
-            [[r["team"], r["sprint"], r["committed"], r["done"], r["commit_done_pct"], r["escalation_points_done"],
+            [[r["team"], r["sprint"] + ("" if r["finished"] else " (under way)"), r["committed"], r["done"], r["commit_done_pct"], r["escalation_points_done"],
               r["escalation_share_pct"]] for r in res["commit_done"]])]
         out += ["", f"Stuck tickets (in progress, > {STUCK_DAYS} days in the current status)", table(
             ["ticket", "team", "status", "days"], [[s["key"], s["team"], s["status"], s["days_in_status"]]

@@ -99,7 +99,9 @@ gives Marc the numbers and the decision to take into the room.
    including as booked) plus "custom" from any `--move`. A move is
    `person:<id>=<team>` (their leave and dedicated work move with them) or
    `duty:<id>=<team>` (a package id, a dedicated id, `oncall:<week_of>`, or
-   `escalations:<team>`).
+   `escalations:<team>`). A move or scenario id that names nothing in the data
+   stops the script with a message naming it: fix the id and re-run; never report
+   a move that wasn't made.
 1. **Compute** — run `python scripts/capacity-hours.py` with the same window and
    moves (`--json` for everything). **Every number in the report comes from this
    script**; do not add, scale or round any yourself. A key with no data is

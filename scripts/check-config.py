@@ -36,15 +36,19 @@ otherwise. Every message carries a code so tests can match it:
     E4  a docs/SOURCES.md key is missing from the config
     E5  a skill or template still names a mock-data path, or isn't UTF-8 text
     E6  output_dir is inside the repo but not git-ignored
-    E7  helm.config.local.toml is not git-ignored, or git tracks it anyway
+    E7  helm.config.local.toml is not git-ignored, or git tracks it anyway; or
+        the config in force sits inside the repo under another name (outside
+        tests/ and mock-data/, where configs are test fixtures), reads real data
+        (as E9 defines it), and is not git-ignored or is tracked
     E8  a docs/SOURCES.md key has no valid `Tier:` line (private / internal /
         shareable), or its `Drop fields:` line is missing or malformed, or the
         key has two sections (the loader and share-check then refuse it)
     E9  a config that reads real data has its output_dir inside the repo, even
         a git-ignored one. Real = the file is helm.config.local.toml, or any
         command or mcp source (other than `python scripts/...`, Helm's own
-        checks), or any file/glob/docs path outside the repo's mock-data/ and
-        tests/ folders
+        checks), or any file/glob/docs path or `context` file outside the
+        repo's mock-data/ and tests/ folders (links followed: a link inside
+        mock-data/ to a folder elsewhere is outside)
     W1  a command's `run`, or an mcp source's `server` or `notes`, contains a
         write word (create, update, delete, post, merge, rm, drop, insert, ...)
         or `--confirm`; a `run` also warns on `comment` and `set`, and on curl
@@ -460,13 +464,27 @@ def shown(path):
 
 
 def is_test_path(path, base=REPO):
-    """True if a source path (a pattern or not) is inside the repo's mock-data/ or tests/."""
-    p = os.path.normcase(os.path.abspath(resolve_path(path, base)))
-    for folder in ("mock-data", "tests"):
-        root = os.path.normcase(os.path.abspath(base / folder))
-        if p == root or p.startswith(root + os.sep):
-            return True
-    return False
+    """True if a source path (a pattern or not) is inside the repo's mock-data/ or tests/.
+
+    Links are followed first (HB-120): a symlink or junction under mock-data/ that
+    points at a folder outside it is not test data. For a pattern, the folder before
+    the first wildcard is followed, and so is every file the pattern matches now."""
+    target = resolve_path(path, base)
+    roots = [os.path.normcase(str(Path(base / folder).resolve())) for folder in ("mock-data", "tests")]
+
+    def inside(p):
+        q = os.path.normcase(str(Path(p).resolve()))
+        return any(q == root or q.startswith(root.rstrip(os.sep) + os.sep) for root in roots)
+
+    reached = [target] if target.exists() else []
+    if _has_pattern(path):
+        parts = target.parts
+        cut = next((i for i, part in enumerate(parts) if _has_pattern(part)), len(parts))
+        reached.append(Path(*parts[:cut]) if cut else target)
+        reached += [Path(m) for m in globlib.iglob(str(target), recursive=True)]
+    else:
+        reached.append(target)
+    return all(inside(p) for p in reached)
 
 
 def real_data_reasons(config, config_path):
@@ -486,6 +504,10 @@ def real_data_reasons(config, config_path):
         elif kind in ("file", "glob", "docs") and isinstance(src.get("path"), str) \
                 and not is_test_path(src["path"]):
             reasons.append(f"source '{key}' reads {src['path']}, outside mock-data/ and tests/")
+    context = config.get("context") if isinstance(config.get("context"), list) else []
+    for p in context:  # every skill reads these first (CLAUDE.md rule 2), so they are data too (HB-121)
+        if isinstance(p, str) and not is_test_path(p):
+            reasons.append(f"context file {p} is outside mock-data/ and tests/")
     return reasons
 
 
@@ -736,6 +758,23 @@ class Checker:
             # A .gitignore rule does not stop git committing a file it already tracks.
             self.error("E7", "helm.config.local.toml is tracked by git even though it is ignored "
                              "- run `git rm --cached helm.config.local.toml`")
+        # The config in force, under another name inside the repo, that reads real data (HB-122):
+        # real configs come only through a git-ignored file (plan principle 2). A config in
+        # tests/ or mock-data/ is a test fixture (the line E9 draws for data paths).
+        here = Path(self.config_path)
+        same = lambda p: os.path.normcase(str(Path(p).resolve()))  # noqa: E731
+        if not inside_repo(here) or same(here) == same(LOCAL_CONFIG) or is_test_path(here):
+            return
+        reasons = real_data_reasons(self.config, here)
+        if not reasons:
+            return
+        why = f"it reads real data ({reasons[0]}{', and more' if len(reasons) > 1 else ''})"
+        if git_ignored(here) is False:
+            self.error("E7", f"config {shown(here)} is inside the repo and not git-ignored, but {why} "
+                             "- `git add .` would commit it; move it outside the repo or use helm.config.local.toml")
+        elif git_tracked(here) is True:
+            self.error("E7", f"config {shown(here)} is tracked by git, but {why} "
+                             f"- run `git rm --cached {shown(here)}` and move it outside the repo")
 
     # W2 — private data should never live in the repo
     def check_private(self):

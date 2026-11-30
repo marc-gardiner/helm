@@ -44,8 +44,10 @@ Each is `helm.config.example.toml` with one change.
 | `outdir.toml` | `output_dir = "~/.helm-test-output/"` | passes; used by the output skill run |
 
 E7 (local config not git-ignored, or tracked by git anyway) is a property of the repo, not of a config,
-so no config file tests it; `tests/bughunt/test_hb_check_config_gates.py` (HB-001) does. E8 (a key in
-`docs/SOURCES.md` with no valid `Tier:` or `Drop fields:` line) is a property of that file, so
+so no config file tests it; `tests/bughunt/test_hb_check_config_gates.py` (HB-001) does. E7's other
+half (a real config saved in the repo under another name) skips configs in `tests/` and `mock-data/`, so
+the configs here may model real ones; `tests/bughunt/test_hb_a_config.py` (HB-122) tests it. E8 (a key in
+`docs/SOURCES.md` with no valid `Tier:` or `Drop fields:` line, or defined twice) is a property of that file, so
 `features/test_change_b.py` tests it with altered copies passed through `--sources`. The full list of
 codes is in `scripts/check-config.py`'s docstring.
 

@@ -79,7 +79,6 @@ class TestHB119(unittest.TestCase):
 
 
 class TestHB120(unittest.TestCase):
-    @bughunt
     def test_a_link_inside_mock_data_to_real_data_is_not_test_data(self):  # HB-120: is_test_path compares paths without following links
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -95,7 +94,6 @@ class TestHB120(unittest.TestCase):
 
 
 class TestHB121(unittest.TestCase):
-    @bughunt
     def test_a_context_file_outside_the_repo_makes_the_config_real(self):  # HB-121: real_data_reasons never looks at `context`
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -111,7 +109,6 @@ class TestHB121(unittest.TestCase):
 
 
 class TestHB122(unittest.TestCase):
-    @bughunt
     def test_a_real_config_inside_the_repo_that_git_does_not_ignore_fails(self):  # HB-122: E7 checks only helm.config.local.toml
         with tempfile.TemporaryDirectory() as d:
             text = config_text({"work.tickets": '{ kind = "command", run = "riva-jira tickets --json", '

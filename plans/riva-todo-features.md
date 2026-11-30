@@ -1,6 +1,6 @@
 # Plan: the Helm features Marc's Riva TODO list needs
 
-Status: draft for review · Written 2026-11-29 · Builds on: `plans/config-sources.md`
+Status: built on mock data 2026-11-29 (see `CHANGELOG.md` [Unreleased]; what's left is in `ROADMAP.md`) · Written 2026-11-29 · Builds on: `plans/config-sources.md`
 
 ## Intent
 

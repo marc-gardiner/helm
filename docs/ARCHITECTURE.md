@@ -5,7 +5,7 @@ dependencies. It is five things:
 
 ```
 CLAUDE.md          the persona — always loaded, sets who Helm is and the house style
-.claude/skills/    22 skills — each a workflow Claude runs on request
+.claude/skills/    30 skills — each a workflow Claude runs on request
 helm.config.example.toml   the config: every source key -> mock-data/ (the default)
 helm.config.local.toml     a user's real sources (git-ignored; optional)
 mock-data/         the fictional department — test data for the skills
@@ -13,6 +13,9 @@ templates/         report skeletons the skills fill in; _header.md opens every r
 scripts/           check-config.py (config + skills), check-fixtures.py (fixture totals),
                    load-source.py (read a key with renames and drops), the trust layer
                    (claims-check, drift-check, share-check, leak-check), check-snapshot.py
+                   and per-skill fact scripts (escalation-stats, flow-stats, capacity-hours,
+                   world-model, repo-standards, ...): each prints a table, --json, or one
+                   --fact value, so a report's Figures table can be re-checked
 tests/             baseline reports, test configs, the equivalence test, features/
 .untracked/        generated reports (git-ignored; the example config's output_dir)
 docs/              this file, FEATURES.md (the inventory), SOURCES.md (the source keys)

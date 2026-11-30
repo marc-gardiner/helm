@@ -24,6 +24,22 @@ still access: each needs the real system and real credentials. See
 - [ ] Service catalog / Backstage / IaC — `architecture.service-map` (service ownership and dependency edges) for `org-design`
 - [ ] Gmail — stakeholder-comms context for `exec-brief`
 
+## Riva TODO plan (`plans/riva-todo-features.md`) — what's left
+
+Built and tested on mock data (see `CHANGELOG.md`). Still open:
+
+- [ ] **F1 Riva source map** — write the local config from the Riva workspace (it holds the real paths); `check-config.py` must pass with every key resolved or `none`. Reports go to a folder outside this repo (E9 enforces it)
+- [ ] **Phase 0 pilots on real data** — `retro` timeline mode on a real rollout (E1) and `knowledge-map` on the bus-factor data (E7), run from the Riva workspace
+- [ ] **Reuse the Riva claims, leak and TODO checks** — point `checks.claims` / `checks.leak` at them as `command` sources (plan open question 2)
+- [ ] **A source key for pull-request activity** — `architecture-decision` reconcile reports PR links as "no data"; `flow-audit` has no merge-to-release time or revert rate
+- [ ] **Per-field tiers** — fields like an escalation's `customer` are private-only, but tiers are per key today; only whole-field drops exist
+- [ ] **Product's quality key results** (E14) — a source key once their real format is known
+- [ ] **`world-model` workstream diagram** — the optional visual map
+- [ ] **`exec-brief --audience manager` branded deck** — runs through the Riva brand skill in the Riva workspace
+- [ ] **Re-run the item script** against the real TODO and backlog and map any new items (plan definition of done)
+- [ ] **Plan open questions for Marc** — where real reports go, reuse vs port the Riva checks, team-level workload only (built that way), `project-charter` timing (a first version is built), Phase 1 scope
+- [ ] **Tier choices to confirm** — `career.engineers` is private, which makes the full `flow-audit` and `operating-rhythm` reports private (`flow-stats.py --no-private` gives an internal version); the freeze window is an argument to `release-readiness` because only `people.leave` (private) holds it
+
 ## Mock test data
 
 Open questions from the 2026-11 smoke test. `scripts/check-fixtures.py` passes; Kai's missing watch-list entry is its one remaining warning.
@@ -53,9 +69,9 @@ Each has a gated failing repro in `tests/bughunt/` (run with `HELM_BUGHUNT=1`) a
 ## Deeper capabilities
 
 - [ ] **Customer-impact loop** — pair `support-triage` with an outbound view: which shipped changes moved which support/CSAT signal. Closes the build → feel loop.
-- [ ] **Comms cascade** — how a message travels board → VP → Marc → leads → engineers without distortion; all-hands prep, the weekly note (downward companion to `exec-brief`'s upward view).
+- [ ] **Comms cascade, the rest** — `leads-note` covers the weekly note to the leads; still open: all-hands prep and the leads → engineers step.
 - [ ] **Manager README** — Marc's explicit operating principles as a one-time artifact leads calibrate against.
-- [ ] **Onboarding / ramp tracking** — 30/60/90 checkpoints, time-to-first-PR, against `hiring-kit`'s onboarding plans.
+- [ ] **Time-to-first-PR in `ramp-tracker`** — needs a source key for pull-request activity (see below).
 
 ## Platform
 

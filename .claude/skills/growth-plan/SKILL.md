@@ -1,6 +1,6 @@
 ---
 name: growth-plan
-argument-hint: "[lead-id | engineer-id | all-leads | all]"
+argument-hint: "[lead-id | engineer-id | all-leads | all] [--goal \"<goal>\" [--months 6-9]]"
 description: >
   Build a professional development plan for a team lead or an engineer: their assessment against the
   relevant competency ladder, the one or two dimensions that stand between them and their target
@@ -8,7 +8,10 @@ description: >
   readiness, and Marc's commitments. Nests the near-term coaching thread inside the longer arc.
   Reads the lead and engineer ladder, level-assessment, and profile sources directly. Activate
   on "growth plan", "/growth-plan", "development plan for <person>", "promotion case for <person>",
-  "is <person> ready for the next level", "IDP". Produces a report in the configured output_dir.
+  "is <person> ready for the next level", "IDP", "goal with milestones", "HR goal for <person>".
+  With --goal it also writes one development goal in the HR system's goal shape: dated milestones,
+  each mapped to a competency of the career framework. Produces a report in the configured
+  output_dir.
 ---
 
 # growth-plan
@@ -24,6 +27,14 @@ to target, lay out milestones and a stretch, state readiness, define Marc's part
 
 **Does not:** decide the promotion (that is calibration with the VP) or write the
 full performance review.
+
+## The ladder is the department's career framework
+
+`career.lead-ladder` and `career.engineer-ladder` are the career framework. In
+the example config they point at the mock ladders; a local config points them
+at the department's own career progression framework. Competency names are the
+`###` headings under the ladder's `## Dimensions` section, exactly as written
+there; a goal's milestones use those names and no others.
 
 ## Person type
 
@@ -41,6 +52,8 @@ full performance review.
 - [ ] A stretch assignment, paired with named dropped BAU.
 - [ ] The active coaching thread nested as the near-term step (lead: from the profile; engineer: from `growth_focus`).
 - [ ] Marc's commitments listed.
+- [ ] With `--goal`: a **Goal** section in the HR system's goal shape (`templates/growth-plan.md`): title, description, ladder, start and due dates (default 6–9 months out from today; `--months` sets it), measure of success, and a milestones table **Due | Milestone | Competency | Done signal** — at least two milestones, dated in order inside the goal, each mapped to one framework competency and with an observable done signal. `python scripts/goal-check.py <report>` passes.
+- [ ] Opens with the header from `templates/_header.md` (Tier is private: `career.lead-levels`, `career.engineers` and `leads.profiles` are private). Scores and other figures quoted from a source are in the Figures table (Check: `python scripts/load-source.py <key> --get <path>`); `claims-check.py` and `drift-check.py` pass.
 - [ ] Report written to `<output_dir>/growth-plan-<person>-<date>.md` using `templates/growth-plan.md` (one per person if a group).
 
 ## Data it reads
@@ -96,8 +109,20 @@ What Marc does: create the forum, hand over the system, sponsor the case at
 calibration, remove a blocker, model the behaviour. A plan that is all on the lead
 usually fails.
 
+### 6b — Goal (with `--goal`)
+Turn the gap and the stretch into one goal the person can enter in the HR
+system. Title it as an outcome ("Builds and runs Platform's 12-month technology
+roadmap"), not an activity. Start is today (the config's `today`); due is 6–9
+months out, or `--months`. Then 3–5 milestones: each a dated, owned piece of
+work, mapped to the single ladder competency it most moves (the exact heading
+name), with a done signal Marc can see without asking. Spread them so the gap
+dimensions from phase 2 each get at least one. Run
+`python scripts/goal-check.py <report>` on the written report and fix every
+problem it lists.
+
 ### 7 — Write the report
-Put the `Config:` line under the title, then fill `templates/growth-plan.md` and save to `<output_dir>/growth-plan-<person>-<date>.md`. End with the readiness call and
+Open with the header from `templates/_header.md` (Config, As of, Tier, Sources,
+Summary), then fill `templates/growth-plan.md` and save to `<output_dir>/growth-plan-<person>-<date>.md`. End with the readiness call and
 the single most important thing to happen this quarter.
 
 ## House rules
@@ -105,4 +130,5 @@ the single most important thing to happen this quarter.
 - Assess against the ladder, not against the other leads.
 - Every milestone has an observable done-signal. "Get better at X" is not a milestone.
 - A stretch without dropped BAU is just more work — always name what comes off.
+- A goal milestone maps to one framework competency, by its exact name. A milestone with no competency, or a made-up one, is rewritten.
 - If retention risk is medium or high (leads: `career.lead-levels`; engineers: `career.engineers` and `career.retention-signals`), say so and make the plan address it.

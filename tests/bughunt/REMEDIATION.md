@@ -273,6 +273,7 @@ Line numbers are for commit `dbfc105`.
 - **Kind:** functional (false pass — wrong number).
 - **Fix:** drop `tol=1` at `:235`; the default `tol=0` compares the rounded whole numbers exactly. Leave `tol` on the two "~" note checks (`:348`, the Jan-Apr "~5% under", and the "~7.5 hours/week" meeting load) — those are approximate by design. Why it works: `rnd` already absorbs the rounding; the extra point only let wrong values through.
 - **Needs a ruling:** no. **Needs an owner decision:** no (it is the checker's tolerance, not a skill's threshold).
+- **Status:** fixed. Dropped `tol=1` from the `annualised_rate_pct` check, so the rounded whole number must match exactly (`rnd` already absorbs rounding). The two "~" note checks keep their tolerance.
 - **Greps run:** `annualised`, `tol`, `tolerance`, `attrition` over the known sources and both logs. Hits: `CHANGELOG.md:105` (the 17% fix) and `fab7742`; nothing about the tolerance.
 
 ### HB-019 · check-fixtures can't read valid meeting cadences: a quarterly meeting is "not as expected", a 1:1 in hours crashes, a monthly 1:1 counts as weekly

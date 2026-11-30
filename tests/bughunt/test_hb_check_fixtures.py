@@ -56,7 +56,6 @@ class FixtureCopy:
 
 
 class TestHB018(unittest.TestCase):
-    @bughunt
     def test_annualised_attrition_one_point_off_fails(self):  # HB-018: tol=1 accepts an attrition rate 1 point off the rows
         # 3 leavers over 8 months, 27 people -> 16.7%, which rounds to 17.
         with FixtureCopy() as fx:

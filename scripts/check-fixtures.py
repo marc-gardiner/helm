@@ -232,7 +232,7 @@ def check_tenure_and_attrition(c):
     months_elapsed = as_of.month - 1 if as_of.day == 1 else as_of.month  # whole months Jan..as_of
     annualised = pct(a["departures"] * 12 / months_elapsed, org["totals"]["engineering_headcount"])
     c.check(f, f"attrition_ytd.annualised_rate_pct ({a['departures']} leavers over {months_elapsed} months)",
-            a["annualised_rate_pct"], rnd(annualised), tol=1)
+            a["annualised_rate_pct"], rnd(annualised))
 
     # watch list ratings must match the roster
     by_id = {r["id"]: r for r in eng}

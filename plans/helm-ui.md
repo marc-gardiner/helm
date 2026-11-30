@@ -431,7 +431,7 @@ like `tests/features/`.
 | Test | What it proves |
 |---|---|
 | Inventory | Every key from `load_source_keys()`, every skill from `skill_files()` and every `--json` script appears, with tiers equal to `load_source_meta()`; a temp `SOURCES.md` copy with an extra key (via the same `--sources`-style override) shows the key with no code change |
-| Reports | Every `tests/baseline/*.md` parses the same as `report_parts.parse_report` and renders; a header-less baseline (`finops-review.md`) shows "no header"; a `<script>` in a cell comes out escaped |
+| Reports | Every `tests/baseline/*.md` parses the same as `report_parts.parse_report` and renders; a header-less baseline (`flow-audit.md`) shows "no header"; a `<script>` in a cell comes out escaped |
 | Checks | For each baseline report, the UI's claims status matches `claims-check.py`'s exit code under the example config; drift matches `drift-check.py`; share result matches `share-check.py` for both audiences |
 | Figures | An allowed script runs; `--write-baseline`, `--save`, a `>` redirect, a path outside `scripts/` are refused |
 | Security | No cookie → 403; wrong `Host` → 403; POST with a foreign `Origin` → 403; `../` in a report id → 404; server binds 127.0.0.1 only; static files contain no `http(s)://` |

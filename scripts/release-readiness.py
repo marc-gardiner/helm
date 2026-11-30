@@ -349,7 +349,7 @@ def main(argv=None):
             return 1
         print(result["facts"][args.fact])
     elif args.json:
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        print(json.dumps(ls.read_log.stamp(result), indent=2, ensure_ascii=False, default=str))
     else:
         print(table(result))
     return 0

@@ -338,7 +338,7 @@ def main(argv=None):
             return 1
         print(shout_outs(res), end="")
     elif args.json:
-        print(json.dumps(res, indent=2, ensure_ascii=False))
+        print(json.dumps(ls.read_log.stamp(res), indent=2, ensure_ascii=False))
     else:
         show(res)
     return 0

@@ -267,7 +267,8 @@ def finish(args, facts, result, table):
         print(cell(facts[args.fact]))
         return 0
     if args.json:
-        print(json.dumps({**result, "facts": {k: num(v) for k, v in facts.items()}}, indent=2, ensure_ascii=False))
+        out = ls.read_log.stamp({**result, "facts": {k: num(v) for k, v in facts.items()}})
+        print(json.dumps(out, indent=2, ensure_ascii=False))
         return 0
     print(table())
     return 0

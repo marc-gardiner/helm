@@ -47,6 +47,9 @@ _spec = importlib.util.spec_from_file_location("check_config", REPO / "scripts" 
 cc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cc)
 
+sys.path.insert(0, str(REPO / "scripts"))
+import read_log  # noqa: E402  (one shared record of the keys this run read)
+
 
 class SourceError(Exception):
     """A source can't be loaded: unreadable, not JSON where JSON is needed, or refused."""
@@ -205,6 +208,7 @@ def load(key, config=None, sources_doc=None):
             out["note"] = f"{key} is not set in the config"
         return out
     names = drop_list(key, sources_doc)
+    read_log.note(key)  # anything but `none`: a figure script's --json names it (read_log.stamp)
     if kind in ("file", "glob", "docs"):
         files = cc.resolve_files(src)
         if not files:

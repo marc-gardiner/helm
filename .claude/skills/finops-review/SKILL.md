@@ -34,7 +34,7 @@ Marc a costed list and a recommendation per decision.
 - [ ] CI minutes line (from `python scripts/ci-usage.py`): minutes and cost by repo, workflow and runner OS for the period; waste minutes (superseded + duplicate runs) and their cost; each wasteful pattern (no cancel-in-progress, full-history checkout, Windows where Linux would do, duplicate checks) with the workflow, estimated minutes and dollars saved, and the basis of the estimate, or "not measurable" where the run data can't say. Investigate only.
 - [ ] Commitment decisions: each savings plan / RI that is expiring or missing, with coverage, the recommendation, the dollar effect, and the deadline.
 - [ ] A one-paragraph summary written for `exec-brief --audience board`.
-- [ ] Report opens with `templates/_header.md` and ends with a Figures table; every CI figure has a `python scripts/ci-usage.py --fact <id>` Check, and `claims-check.py` and `drift-check.py` pass.
+- [ ] Report opens with `templates/_header.md` and ends with a Figures table; every spend, waste and commitment figure has a `python scripts/finops-spend.py --fact <id>` Check, every CI figure a `python scripts/ci-usage.py --fact <id>` Check, and `claims-check.py` and `drift-check.py` pass.
 - [ ] Report written to `<output_dir>/finops-review-<date>.md` (`--focus ci`: `<output_dir>/finops-ci-<date>.md`, the CI section only).
 
 ## Data it reads
@@ -55,6 +55,15 @@ Parse `$ARGUMENTS`. Default: YTD plus the latest month. "As of" is the `as_of`
 in `finops.cloud-spend`. `--focus ci` runs only phases 3b and 6.
 
 ### 1 — Variance
+Run `python scripts/finops-spend.py` (`--json` for everything). Take every spend
+number in phases 1 to 4 from it: monthly actual vs budget and variance ($ and %),
+YTD and the months before the ones on file, month-on-month, by squad and by service
+against the first month on file, the run-rate and the fiscal-year projection (with
+and without a commitment lapse), unit economics, waste and its recoverable part, the
+ranked optimization list, the commitment savings, the gap left over budget after
+each step, and the total cost of engineering. The script's docstring states each
+rule; a key with no data comes back as "no data for <key>" (say so, never 0).
+
 Actual vs budget for the latest month and YTD. Break the latest month down by
 squad and by service, against the first month on file (when no squad- or
 service-level budget exists, as in the mock data). Compute the month-over-month trend. Name the top 3 line
@@ -62,7 +71,9 @@ items driving the delta and, for each, whether it is a trend or a one-off (the
 source may flag some).
 
 ### 2 — Unit economics
-Cost per transaction and per active customer across the available months. State
+Cost per transaction and per active customer across the available months (the
+script computes the change from the raw cost and volume, not the source's rounded
+per-unit figures). State
 the read plainly: total spend is up X%, volume is up Y%, unit cost is
 down/flat/up Z%. This is the answer to "why is the cloud bill up" — get it into
 one or two sentences.
@@ -70,10 +81,13 @@ one or two sentences.
 ### 3 — Optimization list
 Merge `finops.waste` items and any commitment gap (a steady-state workload running
 100% on-demand). For each: $/month now, recoverable $/month, owner, effort, risk.
-Rank by recoverable ÷ effort. Sum the recoverable total and compare it to the
+Rank by recoverable ÷ effort (the script's ranked list; a commitment gap with no
+effort on file counts as low, assumed: say so). Sum the recoverable total and compare it to the
 current budget overage — can the department get back to budget by cleaning up
 waste alone? Then add only the commitment savings measured against today's bill
-(phase 4) and state the gap that is left.
+(phase 4) and state the gap that is left: the script gives the gap after the
+waste, after each commitment's saving against today's bill, and after each
+right-size of a vendor billed through the cloud bill.
 
 ### 3b — CI minutes
 Run `python scripts/ci-usage.py` (`--json` for everything). Take every number from
@@ -97,7 +111,8 @@ on-demand price) — only a saving against today's bill reduces the current
 overage. A plan that already covers part of the bill saves, against today's
 bill, only its extra coverage: use the source's `saving_vs_run_rate_monthly_usd`
 and the `discount_vs_on_demand_pct` it rests on when the source states them, and
-name the discount as an assumption.
+name the discount as an assumption. The script computes the lapse cost, the
+saving against today's bill and the saving against a lapse from those fields.
 
 ### 5 — Board paragraph
 One paragraph, plain language, for the board pack: the cost-vs-growth story plus
@@ -105,7 +120,9 @@ the single biggest lever. No service names.
 
 ### 6 — Write the report
 Open with `templates/_header.md` (Config, As of, Tier, Sources, Summary). End with
-the Figures table; CI rows use the fact ids the script defines (waste minutes,
+the Figures table: spend, waste and commitment rows use the fact ids
+`scripts/finops-spend.py` prints under "Facts (use with --fact)", each with a
+`python scripts/finops-spend.py --fact <id>` Check; CI rows use the fact ids `scripts/ci-usage.py` defines (waste minutes,
 minutes saved, per repo and OS; listed by `python scripts/ci-usage.py --fact list`)
 with `python scripts/ci-usage.py --fact <id>` Checks.
 Board numbers get the challenge step (CLAUDE.md rule 9). Save to
@@ -122,4 +139,5 @@ End with the most time-sensitive decision and its deadline.
   Datawatch is the `observability_passthrough` line) is already inside the cloud
   total: in any total that adds vendors to cloud spend, leave that vendor out of
   the vendor side, and say so. Its right-size saving comes off the cloud line.
+  `scripts/finops-spend.py` applies this rule; take its vendor and total figures.
 - CI waste is investigated, not fixed. The report names the workflow and the setting; the owning team changes it.

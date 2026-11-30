@@ -210,7 +210,7 @@ def main(argv=None):
     if no_ini:
         result["no_data"].append("initiatives")
     if args.json:
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        print(json.dumps(ls.read_log.stamp(result), indent=2, ensure_ascii=False))
     else:
         print(f"charter-check: {path}")
         print(f"  milestones: {result['milestones']}; breaks: {', '.join(result['breaks']) or 'none'}")

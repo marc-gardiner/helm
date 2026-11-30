@@ -61,7 +61,6 @@ def fact(script, cfg, fact_id, *extra):
 
 
 class TestHB308(unittest.TestCase):
-    @bughunt
     def test_repos_settings_none_is_not_every_repo_gone(self):  # HB-308: repos.settings none -> every claimed repo "stale"
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, sources={"repos.settings": NONE})
@@ -75,7 +74,6 @@ class TestHB308(unittest.TestCase):
 
 
 class TestHB309(unittest.TestCase):
-    @bughunt
     def test_roster_none_is_not_twenty_two_people_in_drift(self):  # HB-309: career.engineers none -> 23 "in drift"
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, sources={"career.engineers": NONE})
@@ -85,7 +83,6 @@ class TestHB309(unittest.TestCase):
         self.assertNotIn("devi-menon", listed, "an engineer was put in drift because the roster key is none")
         self.assertIn("no data for career.engineers", value)
 
-    @bughunt
     def test_claims_none_is_not_the_whole_roster_in_drift(self):  # HB-309: org.ownership-claims none -> 27 "in drift"
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, sources={"org.ownership-claims": NONE})
@@ -123,7 +120,6 @@ class TestHB310(unittest.TestCase):
 
 
 class TestHB311(unittest.TestCase):
-    @bughunt
     def test_every_person_claim_is_compared_with_the_roster(self):  # HB-311: only a person's first claim is checked
         with tempfile.TemporaryDirectory() as t:
             def add(d):  # devi-menon is ledger on the roster and in team-topology; CODEOWNERS now puts her in platform

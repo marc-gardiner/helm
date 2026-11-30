@@ -222,6 +222,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** in `build()`, note whether `repos.settings` has data. When it has none, set `stale_claims` to `None` (or keep it empty and record the key in a `no_data` extra), make `facts()` print `no data for repos.settings` for `world-model.stale-repo-claims`, and make `human()` print that line instead of the table. Each repo's `in_code_host` should then be `null`, not `false`. Why it works: "not in the list" only means "gone" when there is a list.
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `stale_claims`, `stale repo`, `code host doesn't list`, `in_code_host`, `repos.settings`; git log `world-model`, `stale`.
+- **Status:** fixed. `script_kit.load(key, cfg, missing)` records keys with no data; the snapshot carries them in the extra `no_data` field; with `repos.settings` missing, `in_code_host` is null, no stale claim is listed and the fact and table read `no data for repos.settings`.
 
 ### HB-309 · world-model: roster drift is computed against a `none` roster or `none` claims
 
@@ -233,6 +234,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** keep a flag for each of the two keys in `build()`. When either is missing, record it (e.g. `roster_drift = {"no_data": "<key>", ...empty lists}`), have `facts()` print `no data for <key>` for the drift facts, and `human()` print one line. `no_display_name` can stay (it already skips when `people.names` is empty). Why it works: drift is a comparison; with one side missing the answer is unknown, not "everyone".
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `roster drift`, `roster_drift`, `on_roster_not_in_claims`, `claimed_people`, `career.engineers`; git log `roster`, `world-model`.
+- **Status:** fixed. `roster_drift.no_data` names the missing side; the four drift facts read `no data for <key>`; `no_display_name` still runs.
 
 ### HB-310 · world-model: a workstream two sources disagree on is listed nowhere
 
@@ -255,6 +257,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** keep every claim per person (`claimed_people.setdefault(pid, []).append(c)`); `in_claims_not_on_roster` lists the person once (with all sources); `team_mismatch` gets a row for each claim whose team differs from the roster team.
 - **Ruling needed:** yes, ordinary — count `world-model.team-mismatch` as people or as rows. Pick people, so one person isn't counted twice in `roster-drift`; say so in the docstring. **Owner decision:** no.
 - **Greps:** `team_mismatch`, `team mismatch`, `claimed_people`, `person claim`, `setdefault`; git log `roster`, `mismatch`.
+- **Status:** fixed. Ruling taken as picked: `team-mismatch` (and its share of `roster-drift`) counts people; `team_mismatch` has one row per differing claim, so each source is shown.
 
 ### HB-312 · org-move: `--from` is ignored when counting the state before the move
 

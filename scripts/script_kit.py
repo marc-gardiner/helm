@@ -55,14 +55,22 @@ def output_dir(cfg):
     return ls.cc.resolve_path(out)
 
 
-def load(key, cfg):
+def load(key, cfg, missing=None):
     """A key's data through the loader. {} when the key is `none` or missing, or when the
     loader gave a placeholder (a `docs` source, non-JSON file or command, `mcp`) because the
-    script can't compute from it."""
+    script can't compute from it. Pass a list as `missing` and the key is appended to it in
+    that case, so the script can report "no data for <key>" instead of computing from {}."""
     data = ls.load(key, cfg)
     if _ft.no_data(data):
+        if missing is not None:
+            missing.append(key)
         return {}
     return data
+
+
+def no_data_text(keys):
+    """'no data for <key>' (several keys joined with '; ')."""
+    return "; ".join(_ft.no_data_text(k) for k in keys)
 
 
 def is_none(key, cfg):

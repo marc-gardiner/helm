@@ -70,7 +70,8 @@ fails, stop and report the errors — other skills must not read a bad snapshot.
 ### 2 — Read the results
 Run `python scripts/world-model.py` (tables) or `--json`. Take every count and list
 from it, never from your own reading of the claims: conflicts, unowned units, roster
-drift, stale repo claims, answers. For each conflict, add one line of context on why
+drift, stale repo claims, answers. A count that reads "no data for <key>" goes in the
+report as that (a missing roster or code-host list is not drift or a gone repo). For each conflict, add one line of context on why
 it matters (e.g., in the mock data, the payments-api conflict sits on the checkout
 critical path); keep the script's "ask".
 

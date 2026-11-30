@@ -26,6 +26,7 @@ so an agenda built from them is private (Tier: private).
 Fact ids: agenda.<person>.open-topics, agenda.<person>.follow-ups,
 agenda.<person>.todo-items, agenda.<person>.topics (the sum), and
 agenda.meeting.<slug>.items (slug = lower-case meeting name, non-letters as -).
+A --meeting name with no letter or digit in it is refused (exit 2): it would match every item.
 
 Read-only. Standard library only.
 """
@@ -178,6 +179,8 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="print every result as JSON")
     ap.add_argument("--fact", metavar="ID", help="print one fact's value")
     args = ap.parse_args(argv)
+    if args.meeting is not None and not re.search(r"\w", args.meeting):
+        ap.error("--meeting needs a meeting name (got a blank one)")  # HB-228: a blank name matches everything
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")

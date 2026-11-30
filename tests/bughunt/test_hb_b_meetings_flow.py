@@ -82,7 +82,6 @@ class TestHB227(unittest.TestCase):
 
 
 class TestHB228(unittest.TestCase):
-    @bughunt
     def test_empty_meeting_name_is_refused(self):  # HB-228: --meeting "" matches 17 TODO items, fact id agenda.meeting..items
         for name in ("", "   "):
             with self.subTest(name=repr(name)), tempfile.TemporaryDirectory() as t:

@@ -57,7 +57,6 @@ def run(script, *args):
 
 
 class TestHB221(unittest.TestCase):
-    @bughunt
     def test_duty_move_that_names_nothing_is_refused(self):  # HB-221: --move duty:PKG-99=mobile is silently ignored
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t)
@@ -67,7 +66,6 @@ class TestHB221(unittest.TestCase):
             self.assertNotEqual(code, 0, out[-400:])
             self.assertIn("PKG-99", err)
 
-    @bughunt
     def test_scenario_id_that_names_nothing_is_refused(self):  # HB-221: --scenario borow-mobile prints no scenario, exit 0
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t)

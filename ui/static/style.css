@@ -56,6 +56,13 @@ main { padding: 16px 20px 60px; max-width: 1400px; margin: 0 auto; }
 /* a wide table scrolls in its own box (app.js wraps every table) instead of widening the page */
 .table-scroll { max-width: 100%; overflow-x: auto; margin: 8px 0; }
 .table-scroll > table { margin: 0; }
+/* nothing a screen draws may be wider than the window: long words wrap, wide controls shrink */
+.chip { max-width: 100%; overflow-wrap: anywhere; }
+.badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+input, select, textarea { max-width: 100%; }
+label { overflow-wrap: anywhere; }
+.toolbar > *, .header-strip > *, .chips > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.header-box { grid-template-columns: minmax(0, 1fr); }
 
 .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
   background: var(--grey-soft); color: var(--grey); white-space: nowrap; }

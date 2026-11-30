@@ -217,7 +217,8 @@ class Journeys(unittest.TestCase):
         screens = [("#/home", "What needs attention"), ("#/reports", "OKR review and retro prep"),
                    ("#/skills", "flow-audit"), ("#/sources", "finops.cloud-spend"), ("#/figures", "finops-spend"),
                    ("#/runs", "Default model opus"), ("#/figures/flow-stats", "Facts"),
-                   ("#/report/flow-audit.md", "Figures"), ("#/sources/okrs", "okrs"),
+                   ("#/report/flow-audit.md", "Figures"), ("#/report/leads-note.md", "Share"),
+                   ("#/run/new/ops-calendar", "Check and show approval"), ("#/sources/okrs", "okrs"),
                    ("#/fact/okr.krs", "Fact history")]
         wide = []
         try:

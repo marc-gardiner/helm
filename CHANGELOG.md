@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Before the UI, 2026-11-30
+
+Two script changes the local UI needs (`plans/helm-ui.md` tasks 0.1 and 0.2). Every figure script now says how widely its output can be shared, and cloud spend has a figure script, so the finops sample's numbers can be re-checked like every other report's.
+
+#### Added
+
+- **Every figure script's `--json` states `tier` and `sources_read`.** The loader records each key a run actually reads (`scripts/read_log.py`), and the tier is the strictest tier of those keys, so the same script gives `private` when it read a private key and `internal` when it didn't (`ops-dates.py --max-tier internal`). A key set to `none` is not counted as read; a key with no known tier counts as private. A feature test runs every script that offers `--json` and fails one that lacks either field, so a new script is covered with no change to the test.
+- **FinOps spend figures come from a script.** `scripts/finops-spend.py` works out actual vs budget and variance (by month, year to date, squad and service), the run-rate and full-year forecast, unit costs, waste and the ranked fix list, Savings Plan and RI savings against today's bill, and what's left over budget after each step. It has `--json` and `--fact`, and a source with no data reads "no data for <key>", never 0.
+- **finops-review cites its numbers.** The skill takes every spend figure from `finops-spend.py`. Its sample report now has the standard header, a Summary, and a 70-row Figures table that passes claims-check and drift-check. Datawatch is still counted once and the Savings Plan saving is still ~$6.3k/month against August.
+
+#### Fixed
+
+- **DesignHub counted at engineering's share.** The finops-review sample counted Design's half of DesignHub too. Vendors are now $267k a year, not $276k (total ~$940,250 a month), matching `vendor-portfolio.py`.
+- **`release-readiness.py --json` no longer crashes** on a date in its result.
+
 ### Roadmap build, 2026-11-30
 
 Every item on the build list decided on 2026-11-30 is done except the UI, which now has a spec. The mock department's numbers add up: debt paydown is counted once, the Savings Plan saving is measured against today's bill, and Datawatch is counted once. Helm can also read pull requests and flaky tests, line releases up against customer pain, and gather review evidence with no rating. The employer's name is gone from the repo.

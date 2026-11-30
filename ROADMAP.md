@@ -3,17 +3,17 @@
 Forward-looking only. Completed work is in `CHANGELOG.md`.
 
 30 skills read named sources through a config; the example config points them all
-at the mock data. The build list Marc decided on 2026-11-30 is done except the UI,
-which has a spec. What's left: the UI, two gaps the spec found, items waiting for
-real data, and the product decision.
+at the mock data. The build list Marc decided on 2026-11-30 is done. Next: two script
+changes the UI needs, then the UI itself (its spec's questions are all answered).
+After that: items waiting for real data, and the product decision.
 
 ## To build next
 
-- [ ] **Local Helm UI** — build it from `plans/helm-ui.md`, after Marc answers the spec's open questions (Mermaid rendering, when re-checks run, a budget cap per run, the model, run sessions, where UI settings live, MCP sources in Phase 2). The UI runs only on Marc's machine and is never hosted, because much of the data is private.
-  - **Phase 1, read-only:** browse the reports in `output_dir`, their figures and the sources and tiers behind them, plus live figures from the scripts' `--json`. It adds no new numbers.
-  - **Phase 2, run skills:** run a skill through background Claude Code (`claude -p`) and show the report it writes. The spec lists the headless flags still to verify first.
-- [ ] **Tier and sources in every figure script's `--json`** — only `ops-dates`, `security-findings` and `leads-note-inputs` state a tier today, so the UI has to treat every other script's output as private (a gap the UI spec found).
-- [ ] **A spend script** — no script computes cloud spend, so finops figures come only from reports. The UI's spend panel needs one (a gap the UI spec found).
+1. [ ] **Tier and sources in every figure script's `--json`** — only `ops-dates`, `security-findings` and `leads-note-inputs` state a tier today. Add `tier` and `sources_read` everywhere, with a test that fails any script missing them (UI spec task 0.1).
+2. [ ] **A finops spend script** — monthly actual vs budget, variance, by squad and service, run-rate, waste and commitments, with fact ids. `finops-review` uses it, and its sample gets a Figures table (UI spec task 0.2).
+3. [ ] **Local Helm UI** — build it from `plans/helm-ui.md`; every open question is decided. It runs only on Marc's machine and is never hosted.
+   - **Phase 1, read-only:** reports, figures, sources and tiers, live figures, rendered Mermaid diagrams. Re-checks run on their own for test data, and only on click for real data.
+   - **Phase 2, run skills:** background Claude Code on Opus, with a $3 cap per run and kept sessions. Skills that read MCP sources are refused in v1.
 
 ## Waiting for real data
 

@@ -1,0 +1,110 @@
+"""Shared command line for Helm's figure scripts (imported, not run).
+
+A figure script computes a report's numbers from source keys and prints them three
+ways, so a report's Figures table can cite it in the `Check` column:
+
+    python scripts/<name>.py [--config PATH]            human table, then the facts
+    python scripts/<name>.py --json                     every result as JSON
+    python scripts/<name>.py --fact <fact-id>           one value, nothing else
+
+Keys are read through scripts/load-source.py (its renames and drops apply). The
+config is --config, else HELM_CONFIG, else helm.config.local.toml, else the example.
+A key set to `none` (or missing) is not an error: the script reports "no data for
+<key>" for the facts that depend on it. Read-only. Standard library only.
+"""
+
+import argparse
+import datetime as dt
+import importlib.util
+import json
+from decimal import Decimal
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location("load_source", REPO / "scripts" / "load-source.py")
+ls = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ls)
+
+SourceError = ls.SourceError
+
+
+def no_data(data):
+    """True when a loaded key is `none` (or missing from the config)."""
+    return isinstance(data, dict) and data.get("none") is True
+
+
+def no_data_text(key):
+    return f"no data for {key}"
+
+
+def load(key, cfg):
+    """The data for `key` as load-source.py gives it."""
+    return ls.load(key, cfg)
+
+
+def today(cfg):
+    """The config's `today`, or the real date."""
+    t = cfg.get("today")
+    if t:
+        return t if isinstance(t, dt.date) else dt.date.fromisoformat(str(t))
+    return dt.date.today()
+
+
+def as_date(text):
+    return dt.date.fromisoformat(str(text)[:10])
+
+
+def keys_list(items):
+    """A list of ids as one Figures-table cell ("none" when empty)."""
+    items = list(items)
+    return ", ".join(items) if items else "none"
+
+
+def pct(part, whole):
+    """A whole-number percentage, halves rounded up (62.5 -> 63), or None when the whole is 0."""
+    if not whole:
+        return None
+    return int(Decimal(100 * part) / Decimal(whole) + Decimal("0.5")) if part >= 0 else -pct(-part, whole)
+
+
+def run(description, compute, render, argv=None, add_args=None):
+    """Parse the common flags, run `compute(cfg, args)` -> {"facts": {...}, ...}, print.
+
+    `render(result)` prints the human table. Exit 0 on success, 1 when a source
+    can't be read or --fact names an unknown fact.
+    """
+    ap = argparse.ArgumentParser(description=description)
+    ap.add_argument("--config", help="config file (default: HELM_CONFIG, then local, then example)")
+    ap.add_argument("--json", action="store_true", help="print every result as JSON")
+    ap.add_argument("--fact", metavar="ID", help="print one fact's value only")
+    if add_args:
+        add_args(ap)
+    args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    prog = Path(sys.argv[0]).stem
+    try:
+        cfg = ls.load_config(args.config)
+        result = compute(cfg, args)
+    except (SourceError, ValueError, KeyError, TypeError) as e:
+        print(f"{prog}: {e}", file=sys.stderr)
+        return 1
+    facts = result["facts"]
+    if args.fact:
+        if args.fact not in facts:
+            print(f"{prog}: unknown fact '{args.fact}'. Known: {', '.join(facts)}", file=sys.stderr)
+            return 1
+        print(ls.bare(facts[args.fact]))
+        return 0
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+        return 0
+    render(result)
+    print()
+    print("Facts (use with --fact):")
+    width = max((len(k) for k in facts), default=0)
+    for k, v in facts.items():
+        print(f"  {k:<{width}}  {ls.bare(v)}")
+    return 0

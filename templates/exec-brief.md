@@ -55,3 +55,41 @@ and the unit-economics trend that explains it. Pre-empt "why is the bill up".}
 
 ### 4. Delivery (compressed)
 {Two lines. Headline initiative status and one predictability metric. No detail.}
+
+---
+
+## Manager mode
+
+Thirty days, for Marc's own manager. Open with the full `templates/_header.md` block
+(Config, As of, Tier, Sources, Summary). Sources are non-private only, so Tier is
+internal and the brief passes `python scripts/share-check.py <report> --share manager`.
+Teams and roles only — no names. Every number is in the Figures table with its Check.
+
+### Top themes
+- {Theme — the cause in one line, the figure that shows it. Ask, or "no action needed".}
+
+### Quick wins
+- {Small, visible, doable this month — what it fixes, who does it. Ask, or "no action needed".}
+
+### Risks
+
+| Risk | Why it matters to you | What is being done | Ask |
+|---|---|---|---|
+| {risk} | {business effect} | {in flight} | {decision / air cover / no action needed} |
+
+### Capacity
+{Escalation share of the last sprint's done work, department and per team: how much
+planned work the escalations displaced. One or two lines.}
+
+### Stressors
+- {Where load lands on people, at team level only: stuck work, uncovered on-call weeks, thin pools.}
+
+### Decks
+A branded deck is made from this Markdown in the Riva workspace with its brand skill;
+Helm does not make it.
+
+## Figures
+
+| Fact id | Figure | Value | Source | Check |
+|---|---|---|---|---|
+| mgr.escalations | escalations opened in the window | {n} | `incidents.escalations` | `python scripts/manager-insights.py --fact mgr.escalations` |

@@ -60,6 +60,9 @@ ALLOWED_WIDENING = {
         "mock-data/org.json",
         "mock-data/career/engineers.json",
     },
+    # plans/riva-todo-features.md E13: manager mode's 30-day insights read the support
+    # backlog (an old key exec-brief never read before) for themes and quick wins.
+    "exec-brief": {"mock-data/support/tickets.json"},
 }
 
 # The same deliberate change seen at the key level. A file-set comparison can't

@@ -27,6 +27,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from . import core
 from .core import SCRIPTS, HttpError, load_script, route  # core puts scripts/ on sys.path
 
 import report_parts as rp  # noqa: E402  (scripts/report_parts.py)
@@ -128,6 +129,25 @@ def flag_refusal(arg):
     return None
 
 
+def outside_file(ctx, arg):
+    """Why an argument naming a file outside the repo and output_dir is refused (a script such as
+    goal-check prints from the file it reads, so the browser must not be able to point it anywhere)."""
+    value = str(arg).split("=", 1)[1] if str(arg).startswith("--") and "=" in str(arg) else str(arg)
+    if not value or value.startswith("-"):
+        return None
+    try:
+        p = Path(value) if Path(value).is_absolute() else core.REPO / value
+        if not p.exists():
+            return None
+        p = p.resolve()
+    except (OSError, ValueError):
+        return None
+    for root in (core.REPO.resolve(), ctx.output_dir):
+        if p == root or root in p.parents:
+            return None
+    return f"refused: '{value}' is outside the repo and output_dir"
+
+
 def refusal(ctx, script, args, extra=()):
     """Why `python scripts/<script>.py <args>` must not run, or None. The same test claims-check.py
     applies to a Check (check_command: a script in scripts/, no write flag or redirect), plus: a known
@@ -144,6 +164,9 @@ def refusal(ctx, script, args, extra=()):
         return f"'{script}' is not a figure script in scripts/ (one whose --help offers --json)"
     for a in [*args, *extra]:
         why = flag_refusal(a)
+        if why:
+            return why
+        why = outside_file(ctx, a)
         if why:
             return why
     command = " ".join([f"python scripts/{script}.py", *args, *extra])

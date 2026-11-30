@@ -1,6 +1,7 @@
 """UI task 1.5: the Figure explorer and fact history (plans/helm-ui.md, "Figure explorer", "Fact history")."""
 
 import json
+import tempfile
 import subprocess
 import sys
 import unittest
@@ -127,6 +128,7 @@ class Explorer(unittest.TestCase):
             "args not a list": ("flow-stats", "--no-private"),
             "args not strings": ("flow-stats", [1]),
             "empty name": ("", []),
+            "a file outside the repo": ("goal-check", [str(Path(tempfile.gettempdir()).resolve())]),
         }
         with Counting(self.ctx) as count:
             for label, (script, args) in cases.items():

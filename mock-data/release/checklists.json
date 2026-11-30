@@ -604,6 +604,25 @@
         }
       ],
       "source": "confluence:PLT-REL-0910"
+    },
+    {
+      "version": "checkout-2026.09.22",
+      "teams": [
+        "ledger",
+        "mobile",
+        "growth",
+        "platform"
+      ],
+      "date": "2026-09-22",
+      "checklist_team": "ledger",
+      "steps_done": [
+        {
+          "stage": "scope",
+          "item": "Release scope agreed and linked to tickets",
+          "evidence": "jira:version/checkout-2026.09.22"
+        }
+      ],
+      "source": "confluence:LED-REL-0922"
     }
   ]
 }

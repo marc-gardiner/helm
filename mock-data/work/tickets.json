@@ -396,7 +396,9 @@
       "components": [
         "web-checkout"
       ],
-      "fix_versions": [],
+      "fix_versions": [
+        "checkout-2026.09.22"
+      ],
       "sprints": [
         "2026-S17",
         "2026-S18"
@@ -491,7 +493,9 @@
       "components": [
         "web-checkout"
       ],
-      "fix_versions": [],
+      "fix_versions": [
+        "checkout-2026.09.22"
+      ],
       "sprints": [
         "2026-S18"
       ],
@@ -789,7 +793,9 @@
       "components": [
         "auth-service"
       ],
-      "fix_versions": [],
+      "fix_versions": [
+        "auth-v2-cutover"
+      ],
       "sprints": [
         "2026-S16",
         "2026-S17",
@@ -997,7 +1003,9 @@
       "components": [
         "auth-service"
       ],
-      "fix_versions": [],
+      "fix_versions": [
+        "auth-v2-cutover"
+      ],
       "sprints": [
         "2026-S17",
         "2026-S18"
@@ -1091,7 +1099,9 @@
       "components": [
         "auth-service"
       ],
-      "fix_versions": [],
+      "fix_versions": [
+        "auth-v2-cutover"
+      ],
       "sprints": [
         "2026-S18"
       ],
@@ -2099,7 +2109,9 @@
       "components": [
         "mobile-app"
       ],
-      "fix_versions": [],
+      "fix_versions": [
+        "checkout-2026.09.22"
+      ],
       "sprints": [
         "2026-S18"
       ],
@@ -2158,7 +2170,9 @@
       "components": [
         "mobile-app"
       ],
-      "fix_versions": [],
+      "fix_versions": [
+        "checkout-2026.09.22"
+      ],
       "sprints": [
         "2026-S18"
       ],

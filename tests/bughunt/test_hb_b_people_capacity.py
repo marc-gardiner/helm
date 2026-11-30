@@ -132,7 +132,6 @@ class TestHB223(unittest.TestCase):
 
 
 class TestHB224(unittest.TestCase):
-    @bughunt
     def test_lead_not_on_the_roster_is_unknown_not_no(self):  # HB-224: an unknown lead id gets "most senior: no", so no cover is required
         with tempfile.TemporaryDirectory() as t:
             debt = fixture("quality/tech-debt.json")

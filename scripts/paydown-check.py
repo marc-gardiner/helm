@@ -13,7 +13,8 @@ lead_id, reviewer_id?, cover_id?, source). For each package:
                             When the claims disagree or name no owner, the debt item's squad
                             is used and the report says so
   most senior               is the lead at the highest engineer level (`career.engineers`,
-                            E2-E5) on the owning team? Leads (TL levels) are not compared
+                            E2-E5) on the owning team? Leads (TL levels) are not compared.
+                            "unknown" (and a flag) when the lead is on no roster
   cover needed              yes when the lead is the most senior: escalations go to them,
                             so someone must take those while they lead the package
 
@@ -67,6 +68,8 @@ def run(cfg, squad=None):
             senior = "gap"
         elif not seniors:
             senior = "unknown"
+        elif lead not in people:
+            senior = "unknown"  # HB-224: their level isn't known, so "no" would be a guess
         else:
             senior = "yes" if lead in seniors else "no"
         need_cover = senior == "yes"
@@ -77,6 +80,8 @@ def run(cfg, squad=None):
             flags.append("no reviewer")
         if cover_cell == "gap" and need_cover:
             flags.append("most senior leads it and nobody covers their escalations")
+        if lead and seniors and lead not in people:
+            flags.append(f"lead {lead} is not on the roster (career.engineers or org): seniority unknown")
         if lead and people.get(lead, {}).get("team") not in (None, team):
             flags.append(f"lead is on {people[lead]['team']}, not the owning team")
         rows.append({"id": pkg.get("id"), "item": pkg.get("item"), "title": pkg.get("title") or item.get("title"),

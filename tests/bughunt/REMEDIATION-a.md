@@ -327,6 +327,7 @@ and fixture counts that pass a planted fault (HB-123, HB-124).
 - **Fix:** in `load_source_meta`, when a heading names a key already in `meta`, add an error to that key ("defined twice in docs/SOURCES.md") and set its `tier` and `drop_fields` to `None` (unknown), ignoring the second section's lines. E8 then reports it; `drop_list` refuses (`drop_fields is None`, HB-109); share-check says "has no tier". Why it works: a key with two definitions is one nobody can trust, so every reader fails closed.
 - **Needs a ruling:** no. **Owner decision:** no.
 - **Greps run:** `duplicate key`, `duplicate heading`, `twice`, `load_source_meta`, `KEY_HEADING`, `E8` over the known sources; `git log ... --grep` for `SOURCES.md`, `E8`, `duplicate`. Hits: HB-109 (a broken Drop line, not a repeated heading); lane C's HB-319 / HB-327 ("twice" in CI runs and tickets — other files). Not known.
+- **Status:** fixed. A second `` ### `key` `` heading sets the key's tier and drops to unknown and adds an E8 error naming the key; the second section's lines are not read. The loader then refuses the key (HB-109's path) and share-check says it has no tier, so neither copy wins.
 
 ### HB-119 · A `fields` map that gives one source field two Helm names delivers only the last one
 

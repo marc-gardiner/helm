@@ -38,7 +38,8 @@ otherwise. Every message carries a code so tests can match it:
     E6  output_dir is inside the repo but not git-ignored
     E7  helm.config.local.toml is not git-ignored, or git tracks it anyway
     E8  a docs/SOURCES.md key has no valid `Tier:` line (private / internal /
-        shareable), or its `Drop fields:` line is missing or malformed
+        shareable), or its `Drop fields:` line is missing or malformed, or the
+        key has two sections (the loader and share-check then refuse it)
     E9  a config that reads real data has its output_dir inside the repo, even
         a git-ignored one. Real = the file is helm.config.local.toml, or any
         command or mcp source (other than `python scripts/...`, Helm's own
@@ -256,13 +257,21 @@ def load_source_meta(path=None):
 
     `tier` is one of TIERS, or None when the section has no valid `Tier:` line.
     `drop_fields` is a list of field names ([] for `none`), or None when the
-    `Drop fields:` line is missing or malformed. `errors` says what is wrong.
+    `Drop fields:` line is missing or malformed. A key with two sections has both
+    None, whatever either says (HB-118). `errors` says what is wrong.
     """
     meta, key, seen = {}, None, {}
     for line in Path(path or SOURCES_DOC).read_text(encoding="utf-8").splitlines():
         m = KEY_HEADING.match(line)
         if m:
             key = m.group(1)
+            if key in meta:  # a second section for the same key: trust neither copy (HB-118)
+                meta[key].update(tier=None, drop_fields=None)
+                meta[key]["errors"].append("defined twice in docs/SOURCES.md, so neither copy's "
+                                           "Tier or Drop fields line can be trusted; keep one section")
+                seen[key] |= {"tier", "drop"}
+                key = None  # the second section's lines are not read
+                continue
             meta[key] = {"tier": None, "drop_fields": None, "errors": []}
             seen[key] = set()
             continue

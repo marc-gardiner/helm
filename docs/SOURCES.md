@@ -17,7 +17,7 @@ Every kind is read-only. No config entry can make a skill change anything in a r
 
 ## Tiers, dropped fields and renames
 
-Every key section below has two lines under its `Mock:` line. `scripts/check-config.py` fails (E8) when either is missing or malformed.
+Every key section below has two lines under its `Mock:` line. `scripts/check-config.py` fails (E8) when either is missing or malformed, or when a key has two sections (the loader and share-check then refuse the key rather than pick a copy).
 
 - `Tier:` is exactly one of `private` (read for local reasoning only; never in a shared report), `internal` (may go to the leads or Marc's manager after the share check), or `shareable` (anyone in the org). A report's tier is the strictest tier of the keys it read (private > internal > shareable), printed in its header. `scripts/share-check.py` refuses a `--share` version whose tier, or any source's tier, is private.
 - `Drop fields:` is `none`, or a comma-separated list of backticked field names (`` `performance`, `salary` ``). `scripts/load-source.py` removes these fields, at any depth, before a skill sees the data. For a non-JSON `file`, `glob`, `docs` or `mcp` source the loader lists them so the skill knows not to read them. A `command` source with dropped fields must print JSON or JSON Lines (one record per line); other output is refused, as is command output that isn't UTF-8. A key whose `Drop fields:` line is missing or can't be read is refused by the loader, not read as `none` (check-config reports it as E8).

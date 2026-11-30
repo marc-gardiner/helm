@@ -43,7 +43,6 @@ def make_link(link, target):
 
 
 class TestHB118(unittest.TestCase):
-    @bughunt
     def test_a_key_defined_twice_in_sources_md_is_an_error_not_the_last_copy(self):  # HB-118: load_source_meta lets a later section overwrite
         section = re.search(r"### `career\.engineers`\n.*?(?=\n### )", SOURCES, re.S).group(0)
         # a copy-paste of the section whose Tier and Drop fields were edited for a new key, heading not renamed

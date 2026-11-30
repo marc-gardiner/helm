@@ -69,6 +69,15 @@ class Guard(unittest.TestCase):
             status, _, _ = self.c.request("GET", path, auth=False)
             self.assertEqual(status, 200, path)
 
+    def test_a_refused_post_answers_403_not_a_reset(self):
+        # refused before its body is read: the server must read and drop the body, or Windows can
+        # reset the connection and the client never sees the 403. The reset was intermittent (about
+        # 1 run in 5 of test_security), so this is a stress guard, not a reliable reproduction.
+        big = {"script": "flow-stats", "args": ["x" * 60000]}
+        for _ in range(25):
+            status, _, _ = self.c.request("POST", "/api/figures/run", body=big, headers={"Sec-Fetch-Site": "cross-site"})
+            self.assertEqual(status, 403)
+
     def test_cross_site_fetch_refused(self):
         # what a browser sends for a request a page on another origin (another local port too) starts
         for site in ("cross-site", "same-site", "CROSS-SITE", "bogus"):

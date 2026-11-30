@@ -86,8 +86,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     # -- the guard --
 
+    def drain_body(self):
+        """Read and drop a request body we refused before reading. Closing a socket with unread
+        data makes Windows send a reset, which can reach the client before our answer does."""
+        self.close_connection = True
+        raw = (self.headers.get("Content-Length") or "0").strip() if self.headers else "0"
+        if raw.isdigit() and 0 < int(raw) <= MAX_BODY:
+            try:
+                self.rfile.read(int(raw))
+            except OSError:
+                pass
+
     def dispatch(self, method):
         guard, ctx = self.server.guard, self.server.ctx
+        self._body_read = False
         try:
             if not guard.host_ok(self.headers):
                 raise HttpError(403, "wrong Host")
@@ -123,6 +135,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if n > MAX_BODY:
                     raise HttpError(413, "body too large")
                 body = self.rfile.read(n) if n else b""
+                self._body_read = True
             fn, params = core.find_route(method, path)
             result = fn(ctx, Request(method, path, query, params, body, self.headers))
             if isinstance(result, Stream):
@@ -131,8 +144,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 result = core.json_response(result)
             return self.send(result)
         except HttpError as e:
-            if e.status in (400, 413):
-                self.close_connection = True  # the body may be unread
+            if method != "GET" and not self._body_read:
+                self.drain_body()  # refused before the body was read
             return self.send_json_error(e.status, e.message)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return None

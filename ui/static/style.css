@@ -85,3 +85,31 @@ details > summary { cursor: pointer; color: var(--muted); }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .chip { font-family: var(--mono); font-size: 12px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; }
+
+/* lane B: reports browser and report view */
+.small { font-size: 12px; }
+.filter { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); }
+.status-failing { background: var(--private-soft); color: var(--bad); }
+.badge.other-config-badge, .badge.no-header { background: var(--grey-soft); color: var(--grey); }
+table.reports td { vertical-align: middle; }
+details.other-files { margin-top: 18px; }
+.header-box { margin: 0 0 14px; display: grid; gap: 6px; }
+.header-strip { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+a.chip { color: var(--text); }
+a.chip:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+.report-body h1 { font-size: 20px; }
+.report-body hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+.report-body td code, .report-body li code, .report-body p code { background: var(--grey-soft); padding: 0 3px; border-radius: 3px; }
+.report-body .link-refused { text-decoration: underline dotted; color: var(--muted); }
+.report-body pre.mermaid { white-space: pre; }
+.mermaid-failed pre { text-align: left; }
+section.checks { margin-top: 18px; }
+table.figures td { font-size: 13px; }
+table.figures code.small { word-break: break-all; }
+ul.problems, ul.reasons { margin: 6px 0; padding-left: 20px; color: var(--bad); }
+.drift-line { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 12px 0; }
+.drift-line ul { margin: 6px 0 0; padding-left: 18px; }
+section.share { margin-top: 18px; }
+.share-row { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.share-row pre { margin: 6px 0 0; }
+textarea.copy-fallback { display: block; width: 100%; margin-top: 6px; font-family: var(--mono); font-size: 12px; }

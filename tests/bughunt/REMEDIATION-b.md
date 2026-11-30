@@ -146,6 +146,18 @@ the other sources suggests it lists any of these.
 - **Needs a ruling:** no. **Needs an owner decision:** no.
 - **Greps run:** `world-model-`, `snapshot`, `output_dir`, `environment`. Hits: CHANGELOG feature lines (check-snapshot, world-model), lane A's and lane C's backlog area lines naming the snapshot (about check-snapshot and world-model, not these tests), HB-015's "uses the active config" (run-tests' skills-bad case, a different test). Not a duplicate.
 
+### HB-210 · `team_data.load` reads an `mcp` source or a command's non-JSON output as data, so bus-factor says 0
+
+Found by the batch-1 fixer from lane C's lead ("Leads from other lanes"), filed with its own repro because it is the same fix as HB-203.
+
+- **Anchor:** `scripts/team_data.py:43-50` (`load` returns `None` only for `none` and for a `docs` listing).
+- **Failure scenario:** `knowledge.ownership = { kind = "mcp", server = "x", notes = "y" }` (a valid config). `load-source.py` returns `{"mcp": "x", "notes": ..., "fields": ..., "drop_fields": ..., "note": "read operations only"}`, and a `command` whose output isn't JSON returns `{"stdout": ...}`. `team_data.load` hands either back as data, so `bus-factor.py` finds no `systems` and prints `knowledge.hard-bf1 = 0`, exit 0, with no "no data" note — a false "no system at risk". The same key as `docs` already gives "no data for knowledge.ownership" and `--fact` exit 1. capacity-hours, paydown-check and goal-check read through the same helper. Expected: the same as `docs`. Test: `TestHB210` in `tests/bughunt/test_hb_b_team_data.py`.
+- **Rule broken:** `CLAUDE.md` Data rule 4 (a gap is reported and skipped, never filled); `scripts/team_data.py`'s own docstring ("None when it is `none`, missing, or not JSON").
+- **Kind:** functional (false all-clear).
+- **Fix:** `team_data.is_placeholder(data)` — the same test as lane C's `fact_tool.is_placeholder` (has `drop_fields` and a list of `files`, a `stdout` or an `mcp`) — and `load` returns `None` for it.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `team_data`, `placeholder`, `"mcp"`, `stdout` over the known sources; `git log fix/bug-loop-a fix/bug-loop-b fix/bug-loop-c -i --grep=team_data --grep=placeholder`. Only lane C's lead and HB-004 (an `mcp` source's write words, unrelated). Not a duplicate.
+
 ---
 
 ### Batch 1 — areas swept, nothing found
@@ -155,3 +167,19 @@ the other sources suggests it lists any of these.
 - **`transcript-digest.py` rules.** Decisions, actions, owners and `by` dates on both fixture transcripts match the README plants; the disagreement dedupe (body line and header fact on the same line) counts T-004 once; `--line` and every sample fact id work; the script writes nothing.
 - **`escalation-stats.py` numbers.** Pickup, update gap, channel and trigger results match the README plants (ESC-107, ESC-105, ESC-110; review actions 4/3/3/3; AL-07, AL-06); the `customer` field never reaches the output; an unreadable source becomes "no data" instead of a crash.
 - **Tiers and contracts.** All three area-1 skills declare every key their scripts read; their templates and sample reports use only fact ids the scripts print.
+
+---
+
+### Batch 1 — fix log
+
+Duplicate check re-run for each bug before fixing (the greps above, plus all three lanes' ledgers and `git log fix/bug-loop-a fix/bug-loop-b fix/bug-loop-c -i --grep`); none had become a duplicate.
+
+- **HB-200 — fixed `ba85be7`.** `today_of` (escalation-stats, flow-stats) and agenda-items' inline parse take a `date` as it is, a `datetime`'s day, and parse only strings — the same rule as lane C's `script_kit.today` (HB-305).
+- **HB-202 — fixed `ba85be7`.** `parse` turns `UnicodeDecodeError` into `SourceError("<file> is not UTF-8 text (...)")`. `--list` and the default pick go through `readable()`, which names a bad file on stderr (`skipped ...`) and carries on with the others; asking for that file by name exits 1 with the message.
+- **HB-206 — fixed `ba85be7`.** `utc()` gives a timestamp with no offset `tzinfo=UTC` (the README measures to `...Z`).
+- **HB-201 — fixed `faea79d`.** `pick` tries an exact name or stem first; the prefix rule is the fallback.
+- **HB-204 — fixed `faea79d`.** The person counts and the meeting count use sourced topics only; `unsourced` still lists the rest.
+- **HB-207 — fixed `d2e49c3`.** `as_id` returns `"unmatched (not in people.names)"` for a name it doesn't know; an unmatched slot is never checked against leave, and a note gives the number of unmatched slots.
+- **HB-208 — fixed `d2e49c3`.** With `people.names` `none`, `oncall.leave-clashes`, `oncall.leave-clash-weeks` and `oncall.short-pool-weeks` are left out (`--fact` exits 1 naming `people.names`), and the on-call table's clash column says "can't check" instead of "none".
+- **HB-203 — ruling (ordinary).** One test of the loader's stand-ins, `is_placeholder(data)`, copied from lane C's `fact_tool.is_placeholder` (has `drop_fields` and either a list of `files`, a `stdout` or an `mcp`), so both lanes agree on what "not JSON" is. A placeholder is treated exactly like `none`: the key is listed as "no data for <key>" (the CLAUDE.md wording, the same as lane C) and every figure that needs it is left out, so `--fact` exits 1. Per figure, not per script: `leads-note-inputs` keeps the figures whose keys it could read (`leads.decisions-since` needs `decisions`; the `leads.asks` figures need all five ask keys, since a count missing one of them would be a partial count shown as the total). The same applies to `none`, which also printed these zeros. Covered: agenda-items (both 1:1s and TODO; `--list` now says "no data for people.one-on-ones"; "no 1:1 file" only when the 1:1s were read), transcript-digest (`commitments.todo`; `meetings.transcripts` is a listing by design and is untouched), `ops-dates.load` (shared with leads-note-inputs), and escalation-stats' `load_all` (same class in an area-1 script: a `docs` `incidents.escalations` gave `escalations.count = 0`; added to the HB-203 test).
+- **HB-210 — filed by the fixer** (lane C's lead; section above). Same fix in `team_data.load`.

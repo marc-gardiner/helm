@@ -23,7 +23,8 @@ scripts/load-source.py:
                          as the name; with it `none`, the leave-clash and short-pool
                          figures are left out)
 
-A key that is `none` or missing is reported as "no data for <key>" and the
+A key that is `none` or missing, or one the script can't read as JSON (a `docs`
+source, a Markdown file, an `mcp` source), is reported as "no data for <key>" and the
 figures that need it are left out (their --fact exits 1). Person ids only,
 never display names. Never reads the private-only `customer` / `customer_impact`
 fields. A timestamp with no UTC offset is read as UTC; a `today` may be a
@@ -95,6 +96,16 @@ def today_of(cfg):
     return dt.date.fromisoformat(str(t)) if t else dt.date.today()
 
 
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these, so the key counts as "no data", never as empty (HB-203;
+    the same test as fact_tool.is_placeholder)."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
+
+
 def load_all(cfg):
     """{key: data or None}; None means no data (none, missing, or unreadable)."""
     out, notes = {}, []
@@ -105,8 +116,8 @@ def load_all(cfg):
             out[key] = None
             notes.append(f"no data for {key} ({e})")
             continue
-        if not isinstance(data, dict) or data.get("none"):
-            out[key] = None
+        if not isinstance(data, dict) or data.get("none") or is_placeholder(data):
+            out[key] = None  # a docs / non-JSON / mcp source is no data too, never an empty list (HB-203)
             notes.append(f"no data for {key}")
         else:
             out[key] = data

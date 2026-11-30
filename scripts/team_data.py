@@ -41,13 +41,23 @@ def today(cfg):
 
 
 def load(key, cfg):
-    """The key's data through the loader, or None when it is `none`, missing, or not JSON."""
+    """The key's data through the loader, or None when it is `none`, missing, or not JSON (a docs
+    source, a non-JSON file or command, an mcp source)."""
     data = ls.load(key, cfg)
     if not isinstance(data, dict) or data.get("none"):
         return None
-    if "drop_fields" in data and "files" in data and isinstance(data["files"], list):
-        return None  # not JSON: the script can't compute from it
+    if is_placeholder(data):
+        return None  # not JSON (a docs source, non-JSON command output, mcp): no data, not empty (HB-210)
     return data
+
+
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source (the
+    same test as fact_tool.is_placeholder)."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
 
 
 def output_dir(cfg):

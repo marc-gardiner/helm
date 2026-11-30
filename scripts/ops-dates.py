@@ -58,6 +58,16 @@ PRIVATE_KEYS = ("commitments.todo", "people.dates", "people.leave")
 TIER_ORDER = ("shareable", "internal", "private")
 
 
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these, so the key counts as "no data", never as empty (HB-203;
+    the same test as fact_tool.is_placeholder)."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
+
+
 def day(s):
     try:
         return dt.date.fromisoformat(str(s)[:10])
@@ -72,7 +82,7 @@ def today_of(config):
 
 def load(key, config, read, missing):
     data = ls.load(key, config)
-    if data.get("none"):
+    if data.get("none") or is_placeholder(data):  # not JSON is no data too, never empty (HB-203)
         missing.append(key)
         return None
     read.append(key)

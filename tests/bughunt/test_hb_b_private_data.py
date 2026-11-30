@@ -100,7 +100,6 @@ class TestHB202(unittest.TestCase):
 
 
 class TestHB203(unittest.TestCase):
-    @bughunt
     def test_non_json_source_is_not_read_as_empty(self):  # HB-203: a docs (non-JSON) source gives 0 topics / 0 decisions / 0 disagreements
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {
@@ -124,6 +123,12 @@ class TestHB203(unittest.TestCase):
                 self.assertNotEqual((code, out.strip()), (0, "0"), f"{script} {args}: a false zero")
             code, out, err = run("agenda-items", "--config", cfg, "--person", "vp-morgan")
             self.assertNotIn("no 1:1 file for vp-morgan", out)
+            # escalation-stats (found by the fixer, same class): incidents.escalations as docs gave
+            # escalations.count = 0 (there are 13).
+            cfg = config(t, {"incidents.escalations":
+                             '{ kind = "docs", path = "mock-data/incidents/escalations.json", notes = "export" }'})
+            code, out, err = run("escalation-stats", "--config", cfg, "--fact", "escalations.count")
+            self.assertNotEqual((code, out.strip()), (0, "0"), "escalation-stats: a false zero")
 
 
 class TestHB204(unittest.TestCase):

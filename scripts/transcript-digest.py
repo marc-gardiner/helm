@@ -29,6 +29,9 @@ Rules:
     item's `due` is a different date. The digest
     proposes the edit; it never makes it.
 
+With commitments.todo `none` or not JSON, the disagreements figure is left out
+(its --fact exits 1), never 0.
+
 Fact ids: digest.<stem>.lines, digest.<stem>.facts (header facts),
 digest.<stem>.decisions, digest.<stem>.actions, digest.<stem>.disagreements
 (<stem> = the file name without .md).
@@ -60,6 +63,16 @@ STOP = set("""a an and or the to of in on for with by is are be was were not no 
 me my you your he she they them his her at as from then than so do does did if any all about before after until
 due needed need needs wants want now next last get make one two can will would should into out up
 there here what when who how which also just only still more most less very by-then pre-read""".split())
+
+
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these, so the key counts as "no data", never as empty (HB-203;
+    the same test as fact_tool.is_placeholder)."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
 
 
 def words(text):
@@ -149,7 +162,7 @@ def digest(path, config=None):
     todo = ls.load("commitments.todo", config)
     no_data = []
     disagreements = []
-    if todo.get("none"):
+    if todo.get("none") or is_placeholder(todo):
         no_data.append("commitments.todo")
     else:
         open_due = [t for t in todo.get("items") or [] if t.get("section") != "Done" and t.get("due")]
@@ -169,6 +182,8 @@ def digest(path, config=None):
     facts_out = {f"digest.{stem}.lines": len(body), f"digest.{stem}.facts": len(facts),
                  f"digest.{stem}.decisions": len(decisions), f"digest.{stem}.actions": len(actions),
                  f"digest.{stem}.disagreements": len({(d['todo_id'], d['transcript_date']) for d in disagreements})}
+    if no_data:  # no TODO list to compare with: the figure is unknown, not 0 (HB-203)
+        del facts_out[f"digest.{stem}.disagreements"]
     return {"transcript": Path(path).name, "stem": stem, "header": header, "header_facts": facts,
             "lines": [body[n] for n in sorted(body)], "decisions": decisions, "actions": actions,
             "deadlines": deadlines, "disagreements": disagreements, "no_data": no_data, "facts": facts_out}
@@ -196,7 +211,7 @@ def show(res):
         print(f"  line {d['ref']} says {d['transcript_date']}; {d['todo_id']} ({d['todo_source']}) is due "
               f"{d['todo_due']}: {d['todo_title']}  [shared: {', '.join(d['shared_words'])}]")
     if not res["disagreements"]:
-        print("  none")
+        print("  can't check: no data for commitments.todo" if res["no_data"] else "  none")
     print()
     for k, v in res["facts"].items():
         print(f"  {k} = {v}")

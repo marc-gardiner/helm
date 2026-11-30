@@ -17,7 +17,10 @@ What it prints (JSON on stdout):
     glob (all JSON)  {"files": {path: data}}
     file/glob/docs   {"files": [paths], "fields": {...}, "drop_fields": [...], "note": ...}
       not JSON         the skill reads the files itself and must not read the dropped fields
-    command          the command's JSON output, renamed and dropped (or {"stdout": text, ...})
+    command          the command's JSON output, renamed and dropped; JSON Lines output
+                     becomes a list of its records. Other text is {"stdout": text, ...} only
+                     when the key drops nothing; with dropped fields it is refused (exit 1).
+                     Output that isn't UTF-8 is refused (exit 1), never patched.
                      Refused (exit 1) if `run` has a write word, as check-config W1 sees it
     mcp              {"mcp": server, "notes": ..., "fields": {...}, "drop_fields": [...]}
     none / missing   {"none": true} and exit 0
@@ -144,10 +147,17 @@ def run_command(run, extra=(), env=None, timeout=120):
         raise SourceError(f"refused: command contains a write word '{w}' - sources must be read-only: {run}")
     argv, shell = command_argv(run, extra)
     try:
-        return subprocess.run(argv, shell=shell, cwd=REPO, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", env=env, timeout=timeout)
+        r = subprocess.run(argv, shell=shell, cwd=REPO, capture_output=True, env=env, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise SourceError(f"command failed to run: {run}: {e}") from e
+    # stdout is the data: read it exactly or not at all, never with bytes swapped
+    # for U+FFFD (HB-110). stderr is only ever shown in a message.
+    try:
+        out = r.stdout.decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise SourceError(f"the command's output is not UTF-8 ({e.reason} at byte {e.start}); "
+                          f"make it print UTF-8: {run}") from e
+    return subprocess.CompletedProcess(r.args, r.returncode, out, r.stderr.decode("utf-8", errors="replace"))
 
 
 # -- loading ---------------------------------------------------------------
@@ -157,6 +167,17 @@ def _read_json(path):
         return json.loads(Path(path).read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         raise SourceError(f"{cc.shown(path)} is not readable JSON: {e}") from e
+
+
+def _json_lines(text):
+    """The records of JSON Lines text (one JSON value per non-blank line), or None if it isn't that."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    try:
+        return [json.loads(line) for line in lines]
+    except json.JSONDecodeError:
+        return None
 
 
 def load(key, config=None, sources_doc=None):
@@ -191,10 +212,17 @@ def load(key, config=None, sources_doc=None):
         if r.returncode != 0:
             raise SourceError(f"source '{key}': command exited {r.returncode}: {r.stderr.strip()[:300]}")
         try:
-            return clean(json.loads(r.stdout.lstrip("﻿")), fields, names)
+            return clean(json.loads(r.stdout), fields, names)
         except json.JSONDecodeError:
-            return {"stdout": r.stdout, "fields": fields, "drop_fields": names,
-                    "note": "not JSON: never read or repeat the fields in `drop_fields`"}
+            pass
+        records = _json_lines(r.stdout)
+        if records is not None:
+            return clean(records, fields, names)
+        if names:  # the drop can't be applied to text, so the text never leaves (HB-108)
+            raise SourceError(f"source '{key}': the command's output is not JSON or JSON Lines, so its "
+                              f"dropped fields ({', '.join(names)}) can't be removed")
+        return {"stdout": r.stdout, "fields": fields, "drop_fields": names,
+                "note": "not JSON: never read or repeat the fields in `drop_fields`"}
     if kind == "mcp":
         return {"mcp": src.get("server"), "notes": src.get("notes", ""), "fields": fields,
                 "drop_fields": names, "note": "read operations only"}

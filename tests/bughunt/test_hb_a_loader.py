@@ -83,7 +83,6 @@ CP1252_NAMES = ("python -c \"import sys, json; sys.stdout.buffer.write(json.dump
 
 
 class TestHB108(unittest.TestCase):
-    @bughunt
     def test_non_json_command_output_never_carries_a_dropped_field(self):  # HB-108: raw stdout passes `performance` through
         for label, run in (("JSON Lines", JSON_LINES), ("a log line, then JSON", LOG_THEN_JSON)):
             with self.subTest(label), tempfile.TemporaryDirectory() as d:
@@ -115,7 +114,6 @@ class TestHB109(unittest.TestCase):
 
 
 class TestHB110(unittest.TestCase):
-    @bughunt
     def test_command_output_that_is_not_utf8_is_not_silently_mangled(self):  # HB-110: errors="replace" turns é into U+FFFD
         with tempfile.TemporaryDirectory() as d:
             cfg = write_config(d, {"people.names": command_entry(CP1252_NAMES)})

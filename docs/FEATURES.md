@@ -73,7 +73,7 @@ example config points at, see `../mock-data/README.md`.
 | **Skills** | One card per skill by pillar: modes, keys, the strictest tier it may read, scripts, latest reports | SKILL.md front matter and "Data it reads", this file's pillar tables |
 | **Sources** | Every key: kind, path, tier, dropped fields, renames, files, skills that read it, last read, check-config findings | `docs/SOURCES.md`, the config, `check-config.py --json` |
 | **Figures** | Any script that offers `--json`, run with an argument list; its facts, tier and sources read | the script's `--json` |
-| **Fact history** | One fact id across every report, with drift's CONTRADICTION / CHANGED | Figures tables |
+| **Fact history** | One fact id across every report, with drift's CONTRADICTION / CHANGED, plus its last value from each figure script that gives it (from the Figure explorer's cache; nothing runs) | Figures tables, the explorer's cache |
 | **Run a skill** | An approval card (tier, model, budget), live progress, the reports written and their claims/drift/share results; a failed run offers `claude --resume <id>` | `claude -p`, the three checks |
 | **Runs** | Every UI-started run: skill, args, status, cost, reports and checks | `<output_dir>/.helm-ui/runs/` |
 

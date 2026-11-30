@@ -16,9 +16,10 @@ scripts/           check-config.py (config + skills), check-fixtures.py (fixture
                    and per-skill fact scripts (escalation-stats, flow-stats, capacity-hours,
                    world-model, repo-standards, ...): each prints a table, --json, or one
                    --fact value, so a report's Figures table can be re-checked
-tests/             baseline reports, test configs, the equivalence test, features/, ui/
-ui/                the local UI (python ui/server.py): a read-only page over the reports,
-                   figures, sources and skills
+tests/             baseline reports, test configs, the equivalence test, bughunt/, features/,
+                   ui/ (the UI's API tests), e2e/ (browser journeys)
+ui/                the local UI (python ui/server.py): a page over the reports, figures,
+                   sources and skills, which can also run a skill through Claude Code
 .untracked/        generated reports (git-ignored; the example config's output_dir)
 docs/              this file, FEATURES.md (the inventory), SOURCES.md (the source keys),
                    manager-readme-example.md (a fictional filled-in manager README)
@@ -147,8 +148,9 @@ agendas, ADRs, plans, rubrics. Pure audit skills define their format inline.
 3. Add a template to `templates/` only if the output is a reusable artifact.
 4. Update: `docs/FEATURES.md` (the inventory row), `CLAUDE.md` (the pillar list),
    `mock-data/README.md` (the fixture + through-line note), `CHANGELOG.md`.
-5. Run `python tests/run-tests.py` (check-config, check-fixtures, the test configs,
-   the equivalence test, and `tests/features/`). `python scripts/check-fixtures.py` on its own: It validates the JSON and re-derives
+5. Run `python tests/run-tests.py` (24 steps: check-config, check-fixtures, the test
+   configs, the bad-skills check, the equivalence test, `tests/bughunt/`, `tests/features/`,
+   `tests/ui/` and `tests/e2e/`). `python scripts/check-fixtures.py` on its own: It validates the JSON and re-derives
    every summary total from its detail rows (counts, sums, mirrored edges, dates
    computed from other dates), and exits non-zero on a mismatch. If the new
    fixture states a total, add a check for it there. Then do one end-to-end run

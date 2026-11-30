@@ -4,9 +4,9 @@
     python ui/server.py [--config PATH] [--port N] [--no-browser] [--smoke]
 
 Binds 127.0.0.1 only (never another address; there is no option for it), opens the
-browser at a one-time token URL, and serves the screens in ui/static/ with the JSON API
+browser at a URL carrying a token made at start-up (valid until the server stops), and serves the screens in ui/static/ with the JSON API
 in ui/helm_ui/. The config is picked as CLAUDE.md's resolution rule says (--config, else
-HELM_CONFIG, else helm.config.local.toml, else the example) and is fixed until restart.
+HELM_CONFIG, else helm.config.local.toml, else the example). The file is fixed until restart; its contents are re-read when it changes.
 
 The UI computes no numbers: every figure comes from a script's --json/--fact or a
 report's Figures table. It writes only under <output_dir>/.helm-ui/ and makes no

@@ -704,9 +704,11 @@ Fields skills rely on:
 - `candidates[].priority`: must-do / should-do / nice-to-have
 - `candidates[].size_sprints`
 - `candidates[].squads[]`: who would do the work
+- `candidates[].squad_split` (optional): sprints per squad, summing to `size_sprints`; set on each multi-squad candidate. Without it, a skill splits evenly and says so
+- `candidates[].debt_paydown` (optional): true when the candidate is tech-debt paydown, funded from the debt reservation rather than counted as feature demand
 - `candidates[].depends_on[]`
 - `candidates[].business_value`
-- `demand_summary`: sprints per priority, `total_sprints`, `binding_constraint`
+- `demand_summary`: sprints per priority, `total_sprints`, `debt_paydown_sprints`, `feature_demand_sprints`, `binding_constraint`, `note`
 
 ### `principles`
 

@@ -39,8 +39,8 @@ gives Marc the numbers and the decision to take into the room.
 
 - [ ] Capacity table per squad: gross → each draw (on-call, BAU, meetings, leave, ramp) → net feature sprints, plus actual vs target debt allocation.
 - [ ] Debt-adjusted feature capacity stated (net minus the debt reservation, `debt_allocation_target_pct`).
-- [ ] Demand table: every roadmap candidate with priority, size, squads, dependencies, value.
-- [ ] Reconciliation: demand vs capacity, the ratio, what fits at each priority tier, the binding-constraint squad.
+- [ ] Demand table: every roadmap candidate with priority, size, squads and the split across them (`squad_split`, or "even split, assumed"), debt paydown or feature, dependencies, value.
+- [ ] Reconciliation: feature demand vs debt-adjusted capacity and debt paydown vs the debt reservation, department and per squad (paydown counted once); what fits at each priority tier; the binding-constraint squad.
 - [ ] Options table: cut / defer-debt / hire / resequence, each with effect and cost.
 - [ ] Recommendation: the committed set, what's cut or deferred, the headcount ask, the one decision for Product/VP.
 - [ ] Report → `<output_dir>/capacity-plan-<date>.md` using `templates/capacity-plan.md`.
@@ -74,15 +74,20 @@ gives Marc the numbers and the decision to take into the room.
 1. **Capacity** — per squad, walk gross → draws → net. Note where a draw is
    self-inflicted (e.g., in the mock data, Growth BAU from flaky tests) because that changes the option set.
 2. **Demand** — total the candidates by priority tier. Flag dependency chains that
-   force sequencing (e.g., in the mock data, pricing-revamp needs Unified Checkout GA). Candidates list
-   their squads but not a per-squad size: split each multi-squad candidate evenly,
-   say that it is an assumption, and ask the sponsors for the real split before
-   naming a binding constraint. Mark candidates that are tech-debt paydown
-   (linked from `quality.tech-debt`; in the mock data: ledger-reliability,
-   ci-overhaul, warehouse-migration) and say whether they are counted in demand or funded from
-   the debt reservation — not both.
-3. **Reconcile** — demand vs debt-adjusted capacity. State the ratio. Walk the
-   priority tiers: must-do fits? must + should? Name the squad that runs out first.
+   force sequencing (e.g., in the mock data, pricing-revamp needs Unified Checkout GA). Put each
+   candidate's size on its squads: use its `squad_split` when present. A
+   multi-squad candidate without one is split evenly: say that it is an
+   assumption and ask the sponsor for the real split before resting a binding
+   constraint on it. Mark candidates that are tech-debt paydown (`debt_paydown`,
+   or linked from `quality.tech-debt`; in the mock data: ledger-reliability,
+   ci-overhaul, warehouse-migration) and fund them from the debt reservation, not
+   from feature capacity — never both.
+3. **Reconcile** — feature demand (total minus debt paydown) vs debt-adjusted
+   capacity, and debt paydown vs the debt reservation, each stated separately;
+   department and per squad. Walk the priority tiers: must-do fits? must +
+   should? Name the squad that runs out first: the one whose demand (its feature
+   share plus its paydown) is furthest over its net sprints. A department total
+   that fits can still hide a squad that doesn't — say which.
 4. **Options** — for each lever, the sprints it frees or adds and what it costs.
    The "hire" option must use realistic ramp and start dates from the pipeline.
 5. **Recommend** — the specific committed plan, the cuts, the headcount ask, and

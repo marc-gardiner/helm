@@ -360,13 +360,112 @@ def check_capacity_and_demand(c):
     m = re.search(r"(\d+)\)", tot["note"])
     if m:
         c.check(f"{f} totals.note", "quoted demand", int(m.group(1)), total)
-    ratio = rnd(total / debt_adj, 1)
-    for where, text in ((f"{f2} demand_summary.note", ds["note"]),
-                        ("hiring/pipeline.json fy27_headcount_ask.rationale",
-                         c.json("hiring/pipeline.json")["fy27_headcount_ask"]["rationale"])):
-        m = re.search(r"(\d+(?:\.\d+)?)x", text)
+    check_demand_split(c, cap, rc, total_net, debt_adj)
+
+
+RATIO = re.compile(r"\d(?:\.\d+)?x\b")
+
+
+def check_demand_split(c, cap, rc, total_net, debt_adj):
+    """Debt paydown is counted once, against the debt reservation, never as feature demand.
+    Each multi-squad candidate splits its size by squad; the binding constraint is the squad
+    whose demand (feature share + debt paydown) is furthest over its net sprints."""
+    f2 = "planning/roadmap-candidates.json"
+    ds = rc["demand_summary"]
+    cands = rc["candidates"]
+    target = cap["debt_allocation_target_pct"] / 100
+    # Paydown candidates are the ones the tech-debt register links to.
+    linked = set()
+    for item in c.json("quality/tech-debt.json")["items"]:
+        for ref in item.get("linked", []):
+            if ref.startswith("initiative-candidate:"):
+                linked.add(ref.split(":", 1)[1])
+    marked = {x["id"] for x in cands if x.get("debt_paydown")}
+    c.check(f"{f2} vs quality/tech-debt.json", "debt_paydown candidates = candidates the debt register links",
+            sorted(marked), sorted(linked))
+    paydown = sum(x["size_sprints"] for x in cands if x.get("debt_paydown"))
+    total = sum(x["size_sprints"] for x in cands)
+    feature = total - paydown
+    reserve = total_net - rnd(debt_adj)
+    c.check(f2, "demand_summary.debt_paydown_sprints", ds.get("debt_paydown_sprints"), paydown)
+    c.check(f2, "demand_summary.feature_demand_sprints = total - debt paydown", ds.get("feature_demand_sprints"), feature)
+    note = ds["note"]
+    c.check(f2, "demand_summary.note has no demand / capacity ratio (paydown is not feature demand)",
+            RATIO.search(note) is None, True)
+    m = re.search(r"Feature demand is (\d+) .*?against (\d+) debt-adjusted", note)
+    c.check(f2, "demand_summary.note states feature demand vs debt-adjusted capacity", bool(m), True)
+    if m:
+        c.check(f2, "note: feature demand", int(m.group(1)), feature)
+        c.check(f2, "note: debt-adjusted capacity", int(m.group(2)), rnd(debt_adj))
+    m = re.search(r"reservation is (\d+) \((\d+) net - (\d+)\), so the paydown is over it by (\d+)", note)
+    c.check(f2, "demand_summary.note states the debt reservation and the overrun", bool(m), True)
+    if m:
+        c.check(f2, "note: debt reservation", int(m.group(1)), reserve)
+        c.check(f2, "note: net capacity", int(m.group(2)), total_net)
+        c.check(f2, "note: debt-adjusted capacity (reservation line)", int(m.group(3)), rnd(debt_adj))
+        c.check(f2, "note: paydown over the reservation by", int(m.group(4)), paydown - reserve)
+
+    # Per-squad demand from squad_split (a single-squad candidate is all that squad's).
+    squads = cap["squads"]
+    feat = {s: 0 for s in squads}
+    debt = {s: 0 for s in squads}
+    must = {s: 0 for s in squads}
+    for x in cands:
+        split = x.get("squad_split")
+        if len(x["squads"]) > 1:
+            c.check(f2, f"{x['id']} has a squad_split (it spans {len(x['squads'])} squads)", split is not None, True)
+        if split is None:
+            split = {x["squads"][0]: x["size_sprints"]} if len(x["squads"]) == 1 else {}
+        else:
+            c.check(f2, f"{x['id']} squad_split sums to size_sprints", sum(split.values()), x["size_sprints"])
+            c.check(f2, f"{x['id']} squad_split names its squads", sorted(split), sorted(x["squads"]))
+        for s, n in split.items():
+            (debt if x.get("debt_paydown") else feat)[s] += n
+            if x["priority"] == "must-do":
+                must[s] += n
+    over = {s: feat[s] + debt[s] - squads[s]["net_feature_sprints"] for s in squads}
+    binding = max(over, key=over.get)
+    b = ds["binding_constraint"]
+    c.check(f2, "binding_constraint names the squad furthest over its net sprints", b.split()[0].lower(), binding)
+    net = squads[binding]["net_feature_sprints"]
+    feat_cap = rnd(net * (1 - target))
+    for rx, want, what in (
+        (r"^\w+ — (\d+) net feature sprints", net, "net feature sprints"),
+        (r"\((\d+) for features once its \d+-sprint debt share", feat_cap, "feature sprints after the debt share"),
+        (r"\(\d+ for features once its (\d+)-sprint debt share", net - feat_cap, "debt share"),
+        (r"(\d+) sprints of demand", feat[binding] + debt[binding], "demand (feature share + debt paydown)"),
+        (r"must-do share alone \((\d+)\)", must[binding], "must-do share"),
+        (r"over its (\d+) feature sprints", feat_cap, "feature sprints (must-do comparison)"),
+    ):
+        m = re.search(rx, b)
+        c.check(f2, f"binding_constraint states {what}", bool(m), True)
         if m:
-            c.check(where, "demand / debt-adjusted capacity ratio", float(m.group(1)), ratio)
+            c.check(f2, f"binding_constraint: {binding} {what}", int(m.group(1)), want)
+    for s in squads:
+        if s != binding:
+            fits = feat[s] <= squads[s]["net_feature_sprints"] * (1 - target)
+            c.check(f2, f"{s} feature share ({feat[s]}) fits its debt-adjusted capacity", fits, True)
+
+    # The headcount ask rests on the binding squad, not on the department total.
+    ask = c.json("hiring/pipeline.json")["fy27_headcount_ask"]["rationale"]
+    fh = "hiring/pipeline.json fy27_headcount_ask.rationale"
+    c.check(fh, "no demand / capacity ratio", RATIO.search(ask) is None, True)
+    m = re.search(r"feature demand \((\d+)\) fits debt-adjusted capacity \((\d+)\)", ask)
+    c.check(fh, "states that department feature demand fits", bool(m), True)
+    if m:
+        c.check(fh, "feature demand", int(m.group(1)), feature)
+        c.check(fh, "debt-adjusted capacity", int(m.group(2)), rnd(debt_adj))
+    m = re.search(r"(\w+)'s share is (\d+) sprints against (\d+) net, (\d+) over: (\d+) engineers at "
+                  r"\w+'s (\d+) net sprints per engineer", ask)
+    c.check(fh, "states the binding squad's gap in sprints and engineers", bool(m), True)
+    if m:
+        per_eng = rnd(net / squads[binding]["engineers"])
+        c.check(fh, "squad", m.group(1).lower(), binding)
+        c.check(fh, f"{binding} demand", int(m.group(2)), feat[binding] + debt[binding])
+        c.check(fh, f"{binding} net", int(m.group(3)), net)
+        c.check(fh, f"{binding} over by", int(m.group(4)), over[binding])
+        c.check(fh, f"{binding} net sprints per engineer", int(m.group(6)), per_eng)
+        c.check(fh, f"{binding} engineers to close the gap", int(m.group(5)), -(-over[binding] // per_eng))
 
 
 def check_tech_debt(c):

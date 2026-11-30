@@ -145,6 +145,6 @@
   "totals": {
     "net_feature_sprints_available": 84,
     "if_debt_target_honoured": "84 - (20% reserved) = ~67 sprints for new features",
-    "note": "Compare against planning/roadmap-candidates.json demand (81). Demand roughly equals gross net capacity and exceeds debt-adjusted capacity. Platform (15 net) is the binding constraint."
+    "note": "Compare against planning/roadmap-candidates.json demand (81): 62 sprints of feature demand against the ~67 debt-adjusted, and 19 sprints of debt paydown against the ~17 reserved. Platform (15 net) is the binding constraint."
   }
 }

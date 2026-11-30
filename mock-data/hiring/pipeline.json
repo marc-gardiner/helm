@@ -50,7 +50,7 @@
   },
   "fy27_headcount_ask": {
     "requested": 6,
-    "rationale": "3 to clear the current open reqs (REQ-201, REQ-202, REQ-203), 3 for FY27 roadmap demand (see planning/roadmap-candidates.json — demand is ~1.2x debt-adjusted capacity).",
+    "rationale": "3 to clear the current open reqs (REQ-201, REQ-202, REQ-203), 3 for FY27 roadmap demand, all on Platform (see planning/roadmap-candidates.json). The case rests on Platform, not on the department total: with debt paydown counted once, feature demand (62) fits debt-adjusted capacity (67). Platform's share is 21 sprints against 15 net, 6 over: 2 engineers at Platform's 3 net sprints per engineer once ramped. The third covers ramp, since a hire made in FY27 Q1 adds little that quarter.",
     "status": "to be submitted with the FY27 budget on 2026-09-30"
   }
 }

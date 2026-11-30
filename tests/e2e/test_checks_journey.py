@@ -82,6 +82,8 @@ class TestData(unittest.TestCase):
             text = (s.out / "okr-review-retro.md").read_text(encoding="utf-8")
             wrong = text.replace("| okr.krs | key results this quarter | 8 |", "| okr.krs | key results this quarter | 9 |")
             self.assertNotEqual(wrong, text)
+            # an earlier As of: drift calls the difference CHANGED (not failing), so only its claims can list it
+            wrong = wrong.replace("As of: 2026-09-01", "As of: 2026-08-01", 1)
             (s.out / "okr-review-planted.md").write_text(wrong, encoding="utf-8")
             b = s.b
             b.hash("#/home")

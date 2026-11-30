@@ -1,5 +1,5 @@
 // One run: #/run/new/<skill> is the run form and approval card; #/run/<id> is its progress and result.
-import { api, clear, el, errorBox, href, post, statusBadge, tierBadge, when } from "../lib.js";
+import { api, clear, el, errorBox, href, openStream, post, statusBadge, tierBadge, when } from "../lib.js";
 
 export const nav = null;
 
@@ -105,7 +105,7 @@ async function progress(main, id) {
   show(data.record);
   data.events.forEach(line);
   if (!data.live) return;
-  const es = new EventSource(`/api/runs/${encodeURIComponent(id)}/events?from=${data.events.length}`);
+  const es = openStream(`/api/runs/${encodeURIComponent(id)}/events?from=${data.events.length}`);
   es.addEventListener("line", e => line(JSON.parse(e.data)));
   es.addEventListener("done", e => { es.close(); show(JSON.parse(e.data)); });
   es.onerror = () => es.close();

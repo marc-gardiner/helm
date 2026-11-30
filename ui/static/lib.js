@@ -2,21 +2,108 @@
 // Build DOM with el(); never put text from the API into innerHTML. The one exception is
 // report HTML the server renders (it escapes everything but <br/>), set via setTrustedHtml().
 
-export async function api(path) {
-  const r = await fetch(path, { credentials: "same-origin" });
+// The session token. The server prints a link ending /?token=<t>; on that first load
+// the page keeps the token in localStorage (scoped to this origin, so to this port: no other
+// local server can read it, unlike a cookie), takes it out of the address bar, and sends it as
+// the X-Helm-Token header on every /api request. No cookie is used.
+const TOKEN_KEY = "helm-ui-token";
+let sessionToken = null;
+
+function readToken() {
+  const url = new URL(location.href);
+  const fromUrl = url.searchParams.get("token");
+  if (fromUrl) {
+    sessionToken = fromUrl;
+    try { localStorage.setItem(TOKEN_KEY, fromUrl); } catch (e) { /* storage blocked: kept for this page only */ }
+    url.searchParams.delete("token");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    return;
+  }
+  try { sessionToken = localStorage.getItem(TOKEN_KEY); } catch (e) { sessionToken = null; }
+}
+readToken();
+
+function authHeaders(extra) {
+  return Object.assign({}, extra || {}, sessionToken ? { "X-Helm-Token": sessionToken } : {});
+}
+
+async function answer(r) {
   const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  if (!r.ok) {
+    const err = new Error(data.error || `HTTP ${r.status}`);
+    err.status = r.status;
+    throw err;
+  }
   return data;
 }
 
+export async function api(path) {
+  return answer(await fetch(path, { credentials: "omit", headers: authHeaders() }));
+}
+
 export async function post(path, body) {
-  const r = await fetch(path, {
-    method: "POST", credentials: "same-origin",
-    headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
-  });
-  const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
-  return data;
+  return answer(await fetch(path, {
+    method: "POST", credentials: "omit",
+    headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(body || {}),
+  }));
+}
+
+// Server-sent events over fetch, so the token header goes with them (EventSource can't send
+// headers). Returns { addEventListener(name, fn), close(), onerror }; each listener gets
+// { type, data } like a MessageEvent. onerror is called once if the stream fails or ends
+// before close(). No reconnect: the caller decides.
+export function openStream(url) {
+  const listeners = {};
+  const ctrl = new AbortController();
+  const stream = {
+    onerror: null,
+    closed: false,
+    addEventListener(name, fn) { (listeners[name] = listeners[name] || []).push(fn); },
+    close() { stream.closed = true; ctrl.abort(); },
+  };
+  const deliver = frame => {
+    let type = "message";
+    const data = [];
+    for (const line of frame.split("\n")) {
+      if (!line || line.startsWith(":")) continue;
+      const c = line.indexOf(":");
+      const field = c < 0 ? line : line.slice(0, c);
+      let value = c < 0 ? "" : line.slice(c + 1);
+      if (value.startsWith(" ")) value = value.slice(1);
+      if (field === "event") type = value;
+      else if (field === "data") data.push(value);
+    }
+    if (!data.length) return;
+    for (const fn of listeners[type] || []) {
+      if (stream.closed) return;
+      fn({ type, data: data.join("\n") });
+    }
+  };
+  (async () => {
+    try {
+      const r = await fetch(url, { credentials: "omit", cache: "no-store", signal: ctrl.signal,
+        headers: authHeaders({ Accept: "text/event-stream" }) });
+      if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+      const reader = r.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf = (buf + decoder.decode(value, { stream: true })).replace(/\r\n/g, "\n");
+        let i;
+        while (!stream.closed && (i = buf.indexOf("\n\n")) >= 0) {
+          deliver(buf.slice(0, i));
+          buf = buf.slice(i + 2);
+        }
+        if (stream.closed) return;
+      }
+      if (!stream.closed) throw new Error("the event stream ended");
+    } catch (e) {
+      if (!stream.closed && typeof stream.onerror === "function") stream.onerror(e);
+    }
+  })();
+  return stream;
 }
 
 // el("div.card#id", {title: "x", onclick: fn}, child, "text", [more children])

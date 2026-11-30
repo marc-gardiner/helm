@@ -83,7 +83,65 @@ def parse_help(text):
         f["added_by_ui"] = any(x in UI_FLAGS for x in f["flags"])
     usage_text = re.sub(r"\s+", " ", " ".join(usage)).removeprefix("usage: ")
     description = re.sub(r"\s+", " ", " ".join(desc)).strip()
-    return {"usage": usage_text, "description": description, "flags": flags}
+    required = required_args(usage_text)
+    return {"usage": usage_text, "description": description, "flags": flags, "required": required,
+            "needs": needs_text(required)}
+
+
+def required_args(usage):
+    """What argparse's usage line says must be given: [[alternative, ...], ...], one list per
+    requirement. `(--person P | --meeting M | --list)` is one requirement with three alternatives;
+    a bare positional (`report`) or a flag outside brackets is one with one. [...] is optional."""
+    text = usage.split(" ", 1)[1] if " " in usage else ""  # drop the program name
+    out, depth, i, tokens = [], 0, 0, []
+    while i < len(text):
+        ch = text[i]
+        if ch in "[(" and depth == 0:
+            close = "]" if ch == "[" else ")"
+            j, d = i, 0
+            while j < len(text):
+                if text[j] in "[(":
+                    d += 1
+                elif text[j] in "])":
+                    d -= 1
+                    if d == 0:
+                        break
+                j += 1
+            if ch == "(" and text[j:j + 1] == close:
+                alts = [a.strip().split(" ")[0] for a in text[i + 1:j].split("|") if a.strip()]
+                if alts:
+                    out.append(alts)
+            i = j + 1
+            continue
+        if ch.isspace():
+            i += 1
+            continue
+        j = i
+        while j < len(text) and not text[j].isspace() and text[j] not in "[(":
+            j += 1
+        tokens.append(text[i:j])
+        i = j
+    k = 0
+    while k < len(tokens):
+        t = tokens[k]
+        if t.startswith("-"):
+            out.append([t])
+            if k + 1 < len(tokens) and not tokens[k + 1].startswith("-"):
+                k += 1  # its metavar
+        elif t not in ("...",):
+            out.append([t])
+        k += 1
+    return out
+
+
+def needs_text(required):
+    """"one of --person, --meeting or --list" for required_args()' output, or None."""
+    parts = []
+    for alts in required or []:
+        names = [a if a.startswith("-") else f"the {a} argument" for a in alts]
+        parts.append(names[0] if len(names) == 1 else
+                     "one of " + ", ".join(names[:-1]) + " or " + names[-1])
+    return " and ".join(parts) or None
 
 
 def _script_help(ctx, path):
@@ -129,12 +187,27 @@ def flag_refusal(arg):
     return None
 
 
+def ui_flag_refusal(arg):
+    """Why an argument typed in the explorer is refused because the UI adds that flag itself:
+    --fact/--facts (and argparse's shortenings of them) would change the output's shape to one
+    bare value, which the explorer would show as "No facts". None when allowed."""
+    name = str(arg).split("=", 1)[0].lower()
+    if len(name) >= 4 and name.startswith("--fa") and ("--fact".startswith(name) or "--facts".startswith(name)):
+        return ("--fact is refused here: the explorer shows every fact. Use the fact filter under the "
+                "result, or a fact's link for its history")
+    return None
+
+
 def outside_file(ctx, arg):
     """Why an argument naming a file outside the repo and output_dir is refused (a script such as
     goal-check prints from the file it reads, so the browser must not be able to point it anywhere)."""
     value = str(arg).split("=", 1)[1] if str(arg).startswith("--") and "=" in str(arg) else str(arg)
     if not value or value.startswith("-"):
         return None
+    if value[:2] in ("\\\\", "//", "\\/", "/\\"):
+        # a UNC path (\\host\share, \\?\, \\.\): refused by its text, before touching the
+        # filesystem, so the server itself never opens a connection to that host
+        return f"refused: '{value}' is a network or device path"
     try:
         p = Path(value) if Path(value).is_absolute() else core.REPO / value
         if not p.exists():
@@ -162,6 +235,10 @@ def refusal(ctx, script, args, extra=()):
         return "an argument holds a control character"
     if script not in script_names(ctx):
         return f"'{script}' is not a figure script in scripts/ (one whose --help offers --json)"
+    for a in args:
+        why = ui_flag_refusal(a)
+        if why:
+            return why
     for a in [*args, *extra]:
         why = flag_refusal(a)
         if why:
@@ -188,9 +265,35 @@ def _cache_rel(ctx, kind, script, args):
 def _result(script, args, command, **kw):
     out = {"script": script, "args": args, "command": command, "json": None, "facts": {}, "tier": None,
            "tier_note": None, "sources_read": [], "ran_at": None, "cached": False, "stale": False,
-           "not_run": False, "refused": False, "error": None, "exit_code": None}
+           "not_run": False, "refused": False, "error": None, "exit_code": None, "needs_args": None}
     out.update(kw)
     return out
+
+
+def needs_message(what):
+    return f"Needs {what}. Type it above and press Run."
+
+
+def needs_from_failure(help_, code, message):
+    """What a script run with no arguments said it needs, from its error text, or None: argparse's
+    `error: ...` line (exit 2), or a last line naming one of the script's own flags (a script that
+    checks its arguments itself, such as code-pain-match's "give --map ...")."""
+    lines = [ln.strip() for ln in (message or "").splitlines() if ln.strip()]
+    if not lines or not code:
+        return None
+    last = lines[-1]
+    if code == 2 and "error: " in last:
+        return last.split("error: ", 1)[1]
+    own = {x for f in (help_ or {}).get("flags", []) if not f["added_by_ui"] and not f["refused"] for x in f["flags"]}
+    if any(re.search(rf"(?<![\w-]){re.escape(x)}(?![\w-])", last) for x in own):
+        return re.sub(r"^[\w.-]+(?:\.py)?: ", "", last)
+    return None
+
+
+def script_help(ctx, script):
+    """The parsed --help of one figure script (cached), or None."""
+    path = SCRIPTS / f"{script}.py"
+    return _script_help(ctx, path) if NAME.fullmatch(script or "") and path.is_file() else None
 
 
 def tier_fields(data):
@@ -236,6 +339,10 @@ def run(ctx, script, args=(), refresh=False, allow_run=True, ttl=TTL, timeout=12
     why = refusal(ctx, script, args)
     if why:
         return _result(script, args, command, refused=True, error=why)
+    help_ = script_help(ctx, script)
+    if not args and help_ and help_.get("needs"):
+        # its usage line names a required argument: running it bare only prints argparse's error
+        return _result(script, args, command, not_run=True, needs_args=needs_message(help_["needs"]))
     rel = _cache_rel(ctx, "json", script, args)
     hit = ctx.read_state(rel)
     fresh = bool(hit) and time.time() - hit.get("ran_ts", 0) < ttl
@@ -254,8 +361,12 @@ def run(ctx, script, args=(), refresh=False, allow_run=True, ttl=TTL, timeout=12
     tier, note = tier_fields(data)
     facts = data.get("facts") if isinstance(data, dict) and isinstance(data.get("facts"), dict) else {}
     sources = data.get("sources_read") if isinstance(data, dict) and isinstance(data.get("sources_read"), list) else []
+    needs = None
+    if not args and error and code:
+        said = needs_from_failure(help_, code, error.split(": ", 1)[1] if ": " in error else error)
+        needs = needs_message(f"arguments: {said.rstrip('.')}") if said else None
     out = _result(script, args, command, json=data, facts=facts, tier=tier, tier_note=note,
-                  sources_read=sources, ran_at=now_iso(), error=error, exit_code=code)
+                  sources_read=sources, ran_at=now_iso(), error=error, exit_code=code, needs_args=needs)
     ctx.write_state(rel, {**out, "ran_ts": started})
     return out
 
@@ -300,9 +411,13 @@ def reports(ctx):
     if not ctx.output_dir.is_dir():
         return out
     state = ctx.state_dir.resolve()
+    root = ctx.output_dir.resolve()
     for p in sorted(ctx.output_dir.rglob("*.md")):
-        if not p.is_file() or state in p.resolve().parents:
+        if not p.is_file():
             continue
+        real = p.resolve()
+        if state in real.parents or root not in real.parents:
+            continue  # .helm-ui/, or reached through a link or junction to a folder outside output_dir
         st = p.stat()
         sig = (st.st_mtime_ns, st.st_size)
         hit = _parsed.get(p)

@@ -1,6 +1,7 @@
 """UI task 1.5: the Figure explorer and fact history (plans/helm-ui.md, "Figure explorer", "Fact history")."""
 
 import json
+import os
 import tempfile
 import subprocess
 import sys
@@ -150,6 +151,71 @@ class Explorer(unittest.TestCase):
             with self.subTest(bad):
                 self.assertTrue(figures.fact(self.ctx, "flow-stats", [], bad)["refused"])
 
+    def test_fact_flag_in_the_args_box_refused(self):
+        # usability.md U8: `--fact okr.krs` in the args box ran and said "No facts in the output."
+        with Counting(self.ctx) as count:
+            for args in (["--fact", "okr.krs"], ["--fact=okr.krs"], ["--facts"], ["--fac", "okr.krs"]):
+                with self.subTest(args):
+                    status, _, body = self.c.request("POST", "/api/figures/run",
+                                                     body={"script": "okr-scorecard", "args": args})
+                    self.assertEqual(status, 200)
+                    r = json.loads(body)
+                    self.assertTrue(r["refused"], r)
+                    self.assertIn("fact filter", r["error"])
+                    status, g = self.c.get_json(run_query("okr-scorecard", args))
+                    self.assertTrue(g["refused"], g)
+            self.assertEqual(count.calls, [], "a --fact run was started")
+        # the UI's own --fact (fact(), as Home's pins and Checks use it) still works
+        one = figures.fact(self.ctx, "okr-scorecard", [], "okr.krs")
+        self.assertFalse(one["refused"], one)
+        self.assertIsNone(one["error"])
+
+    NEEDS = {"agenda-items": "one of --person, --meeting or --list",
+             "goal-check": "the report argument", "principles-gate": "the draft argument"}
+    SAYS_WHAT_IT_NEEDS = {"charter-check": "give a charter", "evidence-pack": "give a person id",
+                          "code-pain-match": "give --map"}
+
+    def test_scripts_needing_an_argument_do_not_run_bare(self):
+        # usability.md U26: these ran with no arguments on opening and showed argparse's raw error
+        status, data = self.c.get_json("/api/figures")
+        needs = {s["name"]: s["needs"] for s in data["scripts"] if s["needs"]}
+        self.assertEqual(needs, self.NEEDS)  # read from each script's usage line
+        with Counting(self.ctx) as count:
+            for script, what in self.NEEDS.items():
+                with self.subTest(script):
+                    status, r = self.c.get_json(run_query(script, []))
+                    self.assertEqual(status, 200)
+                    self.assertTrue(r["not_run"])
+                    self.assertEqual(r["needs_args"], f"Needs {what}. Type it above and press Run.")
+                    status, _, body = self.c.request("POST", "/api/figures/run", body={"script": script, "args": []})
+                    self.assertEqual(json.loads(body)["needs_args"], r["needs_args"])
+            self.assertEqual(count.calls, [], "a script that needs an argument ran bare")
+        # scripts whose usage line can't say it: their own error, without argparse's usage dump
+        for script, said in self.SAYS_WHAT_IT_NEEDS.items():
+            with self.subTest(script):
+                status, r = self.c.get_json(run_query(script, []))
+                self.assertIn(said, r["needs_args"] or "", r)
+                self.assertNotIn("usage:", r["needs_args"])
+                self.assertTrue(r["needs_args"].endswith("Type it above and press Run."))
+        # given an argument, it runs (and a script that needs nothing has no needs_args)
+        with Counting(self.ctx) as count:
+            r = figures.run(self.ctx, "agenda-items", ["--list"], refresh=True)
+            self.assertEqual(len(count.calls), 1)
+        self.assertIsNone(r["needs_args"])
+        self.assertIsNone(figures.run(self.ctx, "okr-scorecard", [])["needs_args"])
+
+    def test_unc_paths_refused_by_their_text(self):
+        # security.md #5: outside_file called Path.exists() on \\host\share, so the server opened SMB
+        from unittest import mock
+        values = ["\\\\10.254.77.1\\s\\x.md", "//10.254.77.1/s/x.md", "\\\\?\\C:\\x.md", "\\\\.\\pipe\\x",
+                  "--report=\\\\10.254.77.1\\s\\x.md", "\\/10.254.77.1/s/x.md"]
+        with mock.patch.object(Path, "exists", side_effect=AssertionError("touched the filesystem")):
+            for v in values:
+                with self.subTest(v):
+                    self.assertTrue(figures.outside_file(self.ctx, v))
+        for v in values[:2]:
+            self.assertTrue(figures.run(self.ctx, "goal-check", [v])["refused"])
+
     def test_cache_and_refresh(self):
         args = ["--no-private"]
         with Counting(self.ctx) as count:
@@ -289,6 +355,29 @@ class History(unittest.TestCase):
             (r.ctx.state_dir / "x.md").write_text(report("X", "2026-09-01", "99"), encoding="utf-8")
             status, again = r.client.get_json("/api/facts/demo.count")
             self.assertNotIn(".helm-ui/x.md", {h["report"] for h in again["history"]})
+
+    def test_a_link_out_of_output_dir_is_not_read(self):
+        # security.md #8: a junction in output_dir to an outside folder was read, and its fact gave a 500
+        with Running(reports=[]) as r:
+            outside = r.tmp / "outside"
+            outside.mkdir()
+            (outside / "secret2.md").write_text(report("Secret", "2026-09-01", "42", fact="demo.secret"),
+                                                encoding="utf-8")
+            (r.out / "inside.md").write_text(report("Inside", "2026-09-01", "1", fact="demo.inside"), encoding="utf-8")
+            link = r.out / "j"
+            if os.name == "nt":
+                subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(outside)], capture_output=True)
+            else:
+                os.symlink(outside, link, target_is_directory=True)
+            if not (link / "secret2.md").is_file():
+                self.skipTest("could not make a junction or symlink here")
+            status, data = r.client.get_json("/api/facts/demo.secret")
+            self.assertEqual(status, 200, data)
+            self.assertEqual(data["history"], [])
+            self.assertEqual(data["citing"], [])
+            status, data = r.client.get_json("/api/facts/demo.inside")
+            self.assertEqual([h["report"] for h in data["history"]], ["inside.md"])
+            link.rmdir() if os.name == "nt" else link.unlink()  # remove the link, not the folder it points at
 
     def test_unknown_fact_is_empty_not_an_error(self):
         with Running() as r:

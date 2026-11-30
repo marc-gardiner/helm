@@ -78,6 +78,9 @@ ALLOWED_WIDENING = {
     # E21: the paydown check compares a package lead's level with the owning team's
     # engineers, and leaves the squad leads in org out of that comparison.
     "tech-debt": {"career.engineers", "org"},
+    # Roadmap item 7: vendor-renewals portfolio states cost per engineer, from the
+    # engineering headcount in org (internal, not the private career.engineers).
+    "vendor-renewals": {"org"},
 }
 
 

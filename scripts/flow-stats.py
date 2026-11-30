@@ -29,7 +29,10 @@ What it computes (rules as in mock-data/README.md "Planted for tests"):
   baseline         per team: PR lead time, deploys/week, change failure rate,
                    MTTR (latest sprint in metrics.dora), escalation time to
                    resolve (median hours), commit/done ratio and escalation
-                   share (latest sprint), stuck tickets. Merge-to-release and
+                   share (latest finished sprint: the last in `org` whose end
+                   is before today; a sprint under way is listed in the
+                   commit-vs-done table, marked, but never the baseline's),
+                   stuck tickets. Merge-to-release and
                    revert rate have no source key: listed as no data.
 
 Workload is team-level only: no figure is ever grouped by person, and no
@@ -143,7 +146,9 @@ def team_of_people(org, engineers):
     return team
 
 
-def commit_done(tickets, sprints, esc_keys):
+def commit_done(tickets, sprints, esc_keys, today=None):
+    """Per team and sprint. `finished` is True when the sprint ended before `today`; a sprint
+    still under way is listed (marked) but never used as the baseline's latest sprint (HB-212)."""
     teams = sorted({t["team"] for t in tickets})
     rows = []
     for team in teams:
@@ -157,7 +162,8 @@ def commit_done(tickets, sprints, esc_keys):
             esc_pts = sum(t.get("story_points") or 0 for t in done if t["key"] in esc_keys)
             if committed == 0:
                 continue  # no ticket in the export was committed to this sprint
-            rows.append({"team": team, "sprint": s["id"], "committed": committed, "done": done_pts,
+            rows.append({"team": team, "sprint": s["id"], "end": s["end"],
+                         "finished": today is None or end < today, "committed": committed, "done": done_pts,
                          "commit_done_pct": pct(done_pts, committed), "escalation_points_done": esc_pts,
                          "escalation_share_pct": pct(esc_pts, done_pts) if done_pts else 0})
     return rows
@@ -209,8 +215,8 @@ def baseline_metrics(data, cd_rows, stuck, teams):
             m[f"{team}.escalation-resolve-hours"] = round(statistics.median(res), 2) if res else None
         else:
             m[f"{team}.escalation-resolve-hours"] = None
-        mine = [r for r in cd_rows if r["team"] == team]
-        latest = mine[-1] if mine else None
+        mine = [r for r in cd_rows if r["team"] == team and r.get("finished", True)]
+        latest = mine[-1] if mine else None  # the latest finished sprint: one under way has no result yet
         m[f"{team}.commit-done-pct"] = latest["commit_done_pct"] if latest else None
         m[f"{team}.escalation-share-pct"] = latest["escalation_share_pct"] if latest else None
         m[f"{team}.stuck-tickets"] = sum(1 for s in stuck if s["team"] == team)
@@ -272,7 +278,7 @@ def compute(cfg, against=None, no_private=False):
     cd_rows, stuck = [], []
     if tickets is not None:
         esc_keys = escalation_tickets(data["incidents.escalations"], tickets)
-        cd_rows = commit_done(tickets, sprints, esc_keys)
+        cd_rows = commit_done(tickets, sprints, esc_keys, today)
         stuck = stuck_tickets(tickets)
         res.update({"commit_done": cd_rows, "stuck": stuck})
         for r in cd_rows:
@@ -342,7 +348,7 @@ def human(res):
     if "commit_done" in res:
         out += ["", "Commit vs done (story points)", table(
             ["team", "sprint", "committed", "done", "done %", "escalation pts", "escalation share %"],
-            [[r["team"], r["sprint"], r["committed"], r["done"], r["commit_done_pct"], r["escalation_points_done"],
+            [[r["team"], r["sprint"] + ("" if r["finished"] else " (under way)"), r["committed"], r["done"], r["commit_done_pct"], r["escalation_points_done"],
               r["escalation_share_pct"]] for r in res["commit_done"]])]
         out += ["", f"Stuck tickets (in progress, > {STUCK_DAYS} days in the current status)", table(
             ["ticket", "team", "status", "days"], [[s["key"], s["team"], s["status"], s["days_in_status"]]

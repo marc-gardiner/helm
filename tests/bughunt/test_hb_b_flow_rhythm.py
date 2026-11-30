@@ -80,7 +80,6 @@ class TestHB211(unittest.TestCase):
 
 
 class TestHB212(unittest.TestCase):
-    @bughunt
     def test_baseline_uses_the_latest_finished_sprint(self):  # HB-212: the baseline takes a sprint that started yesterday (0% done) as "latest"
         with tempfile.TemporaryDirectory() as t:
             org = fixture("mock-data/org.json")

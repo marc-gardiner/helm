@@ -72,7 +72,8 @@ Merge `finops.waste` items and any commitment gap (a steady-state workload runni
 100% on-demand). For each: $/month now, recoverable $/month, owner, effort, risk.
 Rank by recoverable ÷ effort. Sum the recoverable total and compare it to the
 current budget overage — can the department get back to budget by cleaning up
-waste alone?
+waste alone? Then add only the commitment savings measured against today's bill
+(phase 4) and state the gap that is left.
 
 ### 3b — CI minutes
 Run `python scripts/ci-usage.py` (`--json` for everything). Take every number from
@@ -93,7 +94,10 @@ the recommendation on file, the annual dollar effect, the decision deadline, and
 which OKR it affects. Flag any that coincide with the budget-submission date.
 State what each saving is measured against (today's bill, or paying full
 on-demand price) — only a saving against today's bill reduces the current
-overage.
+overage. A plan that already covers part of the bill saves, against today's
+bill, only its extra coverage: use the source's `saving_vs_run_rate_monthly_usd`
+and the `discount_vs_on_demand_pct` it rests on when the source states them, and
+name the discount as an assumption.
 
 ### 5 — Board paragraph
 One paragraph, plain language, for the board pack: the cost-vs-growth story plus
@@ -113,4 +117,9 @@ End with the most time-sensitive decision and its deadline.
 - Always normalise against volume before calling spend a problem. A bigger bill on much bigger volume can be a win.
 - Every optimization item needs a named owner and a dollar figure, or it is not on the list.
 - "Do nothing and it auto-renews / reverts to on-demand" is a decision with a cost. Price it.
+- Count each dollar once. A vendor billed through the cloud bill (`billed_via` in
+  `vendors.vendors`, `passthrough_lines` in `finops.cloud-spend`; in the mock data,
+  Datawatch is the `observability_passthrough` line) is already inside the cloud
+  total: in any total that adds vendors to cloud spend, leave that vendor out of
+  the vendor side, and say so. Its right-size saving comes off the cloud line.
 - CI waste is investigated, not fixed. The report names the workflow and the setting; the owning team changes it.

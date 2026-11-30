@@ -146,6 +146,35 @@ def check_org(c):
     monthly = sum(s["monthly_people_cost_usd"] for s in squads)
     c.check(f, "totals.monthly_people_cost_usd", t["monthly_people_cost_usd"], monthly)
     c.check(f, "totals.annualised_people_cost_usd", t["annualised_people_cost_usd"], monthly * 12)
+    check_misplaced_platform(c)
+
+
+NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+
+
+def check_misplaced_platform(c):
+    """How many platform-shaped capabilities sit in stream teams, and how many of those are
+    on the Unified Checkout critical path, as the org notes and the service map state it
+    (the same rule as scripts/org-move.py: a platform-capability owned by a non-platform squad)."""
+    org = c.json("org.json")
+    sm = c.json("architecture/service-map.json")
+    types = {s["id"]: s.get("type") for s in org["squads"]}
+    misplaced = [s for s in sm["services"] if s["shape"] == "platform-capability"
+                 and s.get("owning_squad") in types and types[s["owning_squad"]] != "platform"]
+    on_path = [s for s in misplaced if "unified-checkout" in s.get("on_critical_path", [])]
+    words = "|".join(NUMBER_WORDS)
+    for where, texts in (("org.json notes", org["notes"]), ("architecture/service-map.json observations", sm["observations"])):
+        for text in texts:
+            m = re.search(rf"\b({words}) platform-shaped capabilities", text, re.I)
+            if not m:
+                continue
+            c.check(where, "platform-shaped capabilities in stream teams", NUMBER_WORDS[m.group(1).lower()], len(misplaced))
+            for s in misplaced:
+                c.check(where, f"names {s['id']}", s["id"] in text, True)
+            m2 = re.search(rf"\b({words}) of them\b[^.]*critical path", text, re.I)
+            c.check(where, "states how many are on the Unified Checkout critical path", bool(m2), True)
+            if m2:
+                c.check(where, "of those, on the Unified Checkout critical path", NUMBER_WORDS[m2.group(1).lower()], len(on_path))
 
 
 def check_dependency_edges(c):
@@ -258,6 +287,42 @@ def check_leads(c):
     files = lead_ids(c)
     c.check("career/lead-levels.json vs leads/", "lead ids", sorted(levels), files)
     c.check("org.json vs leads/", "squad leads", sorted(s["lead"] for s in org["squads"]), files)
+    check_lead_readiness(c)
+
+
+def readiness_by_rule(scores, short_score, current_solid):
+    """The lead ladder's readiness rule (career/lead-ladder.md): ready now when all five
+    are solid (3); not yet when more than two dimensions are short or the current level
+    is not yet consistently solid; otherwise 1-2 quarters."""
+    if all(v == 3 for v in scores.values()):
+        return "ready now"
+    short = sum(1 for v in scores.values() if v <= short_score)
+    if short > 2 or not current_solid:
+        return "not yet"
+    return "1-2 quarters"
+
+
+def check_lead_readiness(c):
+    """Each promotion_readiness label follows the ladder rule, or is a marked override
+    that names the label the rule gives and a reason."""
+    data = c.json("career/lead-levels.json")
+    f = "career/lead-levels.json"
+    short_score = data.get("short_when_score")
+    c.check(f, "short_when_score is stated (a dimension is short when it scores this)", short_score, 1)
+    for lid, lv in data["leads"].items():
+        c.check(f, f"{lid} scores every dimension", sorted(lv["scores"]), sorted(data["dimensions"]))
+        solid = lv.get("current_level_solid")
+        c.check(f, f"{lid} current_level_solid is true or false", isinstance(solid, bool), True)
+        rule = readiness_by_rule(lv["scores"], short_score or 1, solid is not False)
+        label = lv["promotion_readiness"].replace("–", "-")
+        ov = lv.get("readiness_override")
+        if ov:
+            c.check(f, f"{lid} readiness_override.rule_gives = the rule's label", ov.get("rule_gives"), rule)
+            c.check(f, f"{lid} readiness_override has a reason", bool(str(ov.get("reason", "")).strip()), True)
+            c.check(f, f"{lid} readiness_override differs from the rule (else it is not an override)",
+                    label != rule, True)
+        else:
+            c.check(f, f"{lid} promotion_readiness follows the ladder rule", label, rule)
 
 
 def check_capacity_and_demand(c):
@@ -295,13 +360,112 @@ def check_capacity_and_demand(c):
     m = re.search(r"(\d+)\)", tot["note"])
     if m:
         c.check(f"{f} totals.note", "quoted demand", int(m.group(1)), total)
-    ratio = rnd(total / debt_adj, 1)
-    for where, text in ((f"{f2} demand_summary.note", ds["note"]),
-                        ("hiring/pipeline.json fy27_headcount_ask.rationale",
-                         c.json("hiring/pipeline.json")["fy27_headcount_ask"]["rationale"])):
-        m = re.search(r"(\d+(?:\.\d+)?)x", text)
+    check_demand_split(c, cap, rc, total_net, debt_adj)
+
+
+RATIO = re.compile(r"\d(?:\.\d+)?x\b")
+
+
+def check_demand_split(c, cap, rc, total_net, debt_adj):
+    """Debt paydown is counted once, against the debt reservation, never as feature demand.
+    Each multi-squad candidate splits its size by squad; the binding constraint is the squad
+    whose demand (feature share + debt paydown) is furthest over its net sprints."""
+    f2 = "planning/roadmap-candidates.json"
+    ds = rc["demand_summary"]
+    cands = rc["candidates"]
+    target = cap["debt_allocation_target_pct"] / 100
+    # Paydown candidates are the ones the tech-debt register links to.
+    linked = set()
+    for item in c.json("quality/tech-debt.json")["items"]:
+        for ref in item.get("linked", []):
+            if ref.startswith("initiative-candidate:"):
+                linked.add(ref.split(":", 1)[1])
+    marked = {x["id"] for x in cands if x.get("debt_paydown")}
+    c.check(f"{f2} vs quality/tech-debt.json", "debt_paydown candidates = candidates the debt register links",
+            sorted(marked), sorted(linked))
+    paydown = sum(x["size_sprints"] for x in cands if x.get("debt_paydown"))
+    total = sum(x["size_sprints"] for x in cands)
+    feature = total - paydown
+    reserve = total_net - rnd(debt_adj)
+    c.check(f2, "demand_summary.debt_paydown_sprints", ds.get("debt_paydown_sprints"), paydown)
+    c.check(f2, "demand_summary.feature_demand_sprints = total - debt paydown", ds.get("feature_demand_sprints"), feature)
+    note = ds["note"]
+    c.check(f2, "demand_summary.note has no demand / capacity ratio (paydown is not feature demand)",
+            RATIO.search(note) is None, True)
+    m = re.search(r"Feature demand is (\d+) .*?against (\d+) debt-adjusted", note)
+    c.check(f2, "demand_summary.note states feature demand vs debt-adjusted capacity", bool(m), True)
+    if m:
+        c.check(f2, "note: feature demand", int(m.group(1)), feature)
+        c.check(f2, "note: debt-adjusted capacity", int(m.group(2)), rnd(debt_adj))
+    m = re.search(r"reservation is (\d+) \((\d+) net - (\d+)\), so the paydown is over it by (\d+)", note)
+    c.check(f2, "demand_summary.note states the debt reservation and the overrun", bool(m), True)
+    if m:
+        c.check(f2, "note: debt reservation", int(m.group(1)), reserve)
+        c.check(f2, "note: net capacity", int(m.group(2)), total_net)
+        c.check(f2, "note: debt-adjusted capacity (reservation line)", int(m.group(3)), rnd(debt_adj))
+        c.check(f2, "note: paydown over the reservation by", int(m.group(4)), paydown - reserve)
+
+    # Per-squad demand from squad_split (a single-squad candidate is all that squad's).
+    squads = cap["squads"]
+    feat = {s: 0 for s in squads}
+    debt = {s: 0 for s in squads}
+    must = {s: 0 for s in squads}
+    for x in cands:
+        split = x.get("squad_split")
+        if len(x["squads"]) > 1:
+            c.check(f2, f"{x['id']} has a squad_split (it spans {len(x['squads'])} squads)", split is not None, True)
+        if split is None:
+            split = {x["squads"][0]: x["size_sprints"]} if len(x["squads"]) == 1 else {}
+        else:
+            c.check(f2, f"{x['id']} squad_split sums to size_sprints", sum(split.values()), x["size_sprints"])
+            c.check(f2, f"{x['id']} squad_split names its squads", sorted(split), sorted(x["squads"]))
+        for s, n in split.items():
+            (debt if x.get("debt_paydown") else feat)[s] += n
+            if x["priority"] == "must-do":
+                must[s] += n
+    over = {s: feat[s] + debt[s] - squads[s]["net_feature_sprints"] for s in squads}
+    binding = max(over, key=over.get)
+    b = ds["binding_constraint"]
+    c.check(f2, "binding_constraint names the squad furthest over its net sprints", b.split()[0].lower(), binding)
+    net = squads[binding]["net_feature_sprints"]
+    feat_cap = rnd(net * (1 - target))
+    for rx, want, what in (
+        (r"^\w+ — (\d+) net feature sprints", net, "net feature sprints"),
+        (r"\((\d+) for features once its \d+-sprint debt share", feat_cap, "feature sprints after the debt share"),
+        (r"\(\d+ for features once its (\d+)-sprint debt share", net - feat_cap, "debt share"),
+        (r"(\d+) sprints of demand", feat[binding] + debt[binding], "demand (feature share + debt paydown)"),
+        (r"must-do share alone \((\d+)\)", must[binding], "must-do share"),
+        (r"over its (\d+) feature sprints", feat_cap, "feature sprints (must-do comparison)"),
+    ):
+        m = re.search(rx, b)
+        c.check(f2, f"binding_constraint states {what}", bool(m), True)
         if m:
-            c.check(where, "demand / debt-adjusted capacity ratio", float(m.group(1)), ratio)
+            c.check(f2, f"binding_constraint: {binding} {what}", int(m.group(1)), want)
+    for s in squads:
+        if s != binding:
+            fits = feat[s] <= squads[s]["net_feature_sprints"] * (1 - target)
+            c.check(f2, f"{s} feature share ({feat[s]}) fits its debt-adjusted capacity", fits, True)
+
+    # The headcount ask rests on the binding squad, not on the department total.
+    ask = c.json("hiring/pipeline.json")["fy27_headcount_ask"]["rationale"]
+    fh = "hiring/pipeline.json fy27_headcount_ask.rationale"
+    c.check(fh, "no demand / capacity ratio", RATIO.search(ask) is None, True)
+    m = re.search(r"feature demand \((\d+)\) fits debt-adjusted capacity \((\d+)\)", ask)
+    c.check(fh, "states that department feature demand fits", bool(m), True)
+    if m:
+        c.check(fh, "feature demand", int(m.group(1)), feature)
+        c.check(fh, "debt-adjusted capacity", int(m.group(2)), rnd(debt_adj))
+    m = re.search(r"(\w+)'s share is (\d+) sprints against (\d+) net, (\d+) over: (\d+) engineers at "
+                  r"\w+'s (\d+) net sprints per engineer", ask)
+    c.check(fh, "states the binding squad's gap in sprints and engineers", bool(m), True)
+    if m:
+        per_eng = rnd(net / squads[binding]["engineers"])
+        c.check(fh, "squad", m.group(1).lower(), binding)
+        c.check(fh, f"{binding} demand", int(m.group(2)), feat[binding] + debt[binding])
+        c.check(fh, f"{binding} net", int(m.group(3)), net)
+        c.check(fh, f"{binding} over by", int(m.group(4)), over[binding])
+        c.check(fh, f"{binding} net sprints per engineer", int(m.group(6)), per_eng)
+        c.check(fh, f"{binding} engineers to close the gap", int(m.group(5)), -(-over[binding] // per_eng))
 
 
 def check_tech_debt(c):
@@ -381,6 +545,67 @@ def check_waste(c):
         c.check(f, "note: latest month % over budget before cleanup", int(m.group(1)), latest["variance_pct"])
         after = pct(latest["actual_usd"] - rec - latest["budget_usd"], latest["budget_usd"])
         c.check(f, "note: % over budget after recovering the waste", int(m.group(2)), rnd(after))
+
+    # What waste plus the commitments leave against the budget, on August's run-rate:
+    # the Savings Plan counts only its extra coverage, the search RI its whole saving.
+    sp = check_savings_plan(c)
+    commits = {x["id"]: x for x in c.json("finops/commitments.json")["commitments"]}
+    ri = commits.get("search-cluster-ondemand")
+    m_ri = re.search(r"~\$(\d+)k/year", ri["recommendation"]) if ri else None
+    if sp is None or not m_ri:
+        return
+    ri_monthly = int(m_ri.group(1)) * 1000 / 12
+    gap = latest["actual_usd"] - rec - sp - ri_monthly - latest["budget_usd"]
+    m = re.search(r"Savings Plan re-up saves only its extra coverage \(~\$(\d+\.\d)k/month", w["note"])
+    if m:
+        c.check(f, "note: Savings Plan saving against August's run-rate ($k/month)", float(m.group(1)), rnd(sp / 1000, 1))
+    m = re.search(r"leaves ~\$(\d+\.\d)k/month \(~(\d+)%\) over budget", w["note"])
+    if m:
+        c.check(f, "note: gap left after waste + Savings Plan + search RI ($k/month)", float(m.group(1)), rnd(gap / 1000, 1))
+        c.check(f, "note: gap left after waste + Savings Plan + search RI (% of budget)", int(m.group(2)),
+                rnd(pct(gap, latest["budget_usd"])))
+    dw = next((x for x in c.json("vendors/vendors.json")["vendors"] if x.get("billed_via")), None)
+    m = re.search(r"right-size \(~\$(\d+\.\d)k/month.*?would leave ~\$(\d+\.\d)k/month \(~(\d+)%\) over", w["note"])
+    if m and dw and dw.get("right_size"):
+        dw_monthly = dw["right_size"]["annual_saving_usd"] / 12
+        c.check(f, "note: Datawatch right-size ($k/month)", float(m.group(1)), rnd(dw_monthly / 1000, 1))
+        c.check(f, "note: gap left after the Datawatch right-size too ($k/month)", float(m.group(2)),
+                rnd((gap - dw_monthly) / 1000, 1))
+        c.check(f, "note: gap left after the Datawatch right-size too (% of budget)", int(m.group(3)),
+                rnd(pct(gap - dw_monthly, latest["budget_usd"])))
+
+
+def check_savings_plan(c):
+    """compute-sp-1yr: coverage, the lapse cost, and the saving against August's run-rate
+    and against on-demand, all from the stated discount. Returns the run-rate saving
+    ($/month), or None when the plan carries no discount."""
+    f = "finops/commitments.json"
+    sp = next((x for x in c.json(f)["commitments"] if x["id"] == "compute-sp-1yr"), None)
+    if not sp or "discount_vs_on_demand_pct" not in sp:
+        return None
+    d = sp["discount_vs_on_demand_pct"] / 100
+    eligible, committed = sp["eligible_compute_monthly_usd"], sp["committed_monthly_usd"]
+    c.check(f, "compute-sp-1yr coverage_pct = committed / eligible", sp["coverage_pct"], rnd(pct(committed, eligible)))
+    lapse = committed * d / (1 - d)
+    run_rate = (sp["target_coverage_pct"] - sp["coverage_pct"]) / 100 * eligible * d
+    c.check(f, "compute-sp-1yr lapse_cost_monthly_usd = committed x d / (1 - d)", sp["lapse_cost_monthly_usd"], lapse, tol=1)
+    c.check(f, "compute-sp-1yr saving_vs_run_rate_monthly_usd = extra coverage x eligible x d",
+            sp["saving_vs_run_rate_monthly_usd"], run_rate, tol=1)
+    c.check(f, "compute-sp-1yr saving_vs_on_demand_monthly_usd = lapse cost + run-rate saving",
+            sp["saving_vs_on_demand_monthly_usd"], lapse + run_rate, tol=1)
+    m = re.search(r"~\$(\d+)k/year against August's run-rate", sp["recommendation"])
+    c.check(f, "compute-sp-1yr recommendation states the run-rate saving", bool(m), True)
+    if m:
+        c.check(f, "compute-sp-1yr recommendation: ~$Nk/year against August's run-rate", int(m.group(1)),
+                rnd(run_rate * 12 / 1000))
+    m = re.search(r"~\$(\d+)k/year against letting the plan lapse", sp["recommendation"])
+    if m:
+        c.check(f, "compute-sp-1yr recommendation: ~$Nk/year against a lapse", int(m.group(1)),
+                rnd((lapse + run_rate) * 12 / 1000))
+    m = re.search(r"\+\$(\d+)k/month", sp["risk_if_no_action"])
+    if m:
+        c.check(f, "compute-sp-1yr risk_if_no_action: +$Nk/month", int(m.group(1)), rnd(lapse / 1000))
+    return run_rate
 
 
 def check_okrs(c):
@@ -489,6 +714,7 @@ def check_vendors(c):
                 c.check(f"{f} vs vendors/usage-history.json", f"{x['id']} licensed seats",
                         x["seats_licensed"], h["licensed_seats"])
     by_id = {x["id"]: x for x in v}
+    check_vendor_pricing(c, v, hist)
     cal = c.json("calendar/business-events.json")["events"]
     for e in cal:
         if e["id"].endswith("-notice"):
@@ -496,6 +722,45 @@ def check_vendors(c):
             if vid in by_id:
                 c.check(f"calendar/business-events.json vs {f}", f"{e['id']} date",
                         e["date"], by_id[vid]["notice_deadline"])
+
+
+def check_vendor_pricing(c, vendors, hist):
+    """Structured pricing: the contract cost is the platform fee plus seats x seat price; a
+    right-size states its cost and saving, and every "~$Nk" saving in the notes rounds to it.
+    A vendor billed through the cloud bill names the line, the line names it back, and
+    the latest month x 12 is the contract cost (it is the same money: count it once)."""
+    f = "vendors/vendors.json"
+    cs = c.json("finops/cloud-spend.json")
+    lines = cs.get("passthrough_lines", {})
+    for x in vendors:
+        p = x.get("pricing")
+        if p:
+            c.check(f, f"{x['id']} annual_cost_usd = platform fee + seats x seat price", x["annual_cost_usd"],
+                    p["platform_fee_usd"] + p["per_seat_usd"] * x["seats_licensed"])
+            rs = x.get("right_size")
+            if rs:
+                after = p["platform_fee_usd"] + p["per_seat_usd"] * rs["to_seats"]
+                c.check(f, f"{x['id']} right_size.annual_cost_usd at {rs['to_seats']} seats", rs["annual_cost_usd"], after)
+                c.check(f, f"{x['id']} right_size.annual_saving_usd", rs["annual_saving_usd"], x["annual_cost_usd"] - after)
+                texts = [(f, x.get("notes", ""))]
+                h = hist.get(x["id"], {})
+                texts.append(("vendors/usage-history.json", h.get("recommendation", "")))
+                for where, text in texts:
+                    for m in re.finditer(r"~\$(\d+)k", text):
+                        c.check(where, f"{x['id']} '~${m.group(1)}k' saving matches the pricing",
+                                int(m.group(1)), rnd(rs["annual_saving_usd"] / 1000))
+        via = x.get("billed_via")
+        if via:
+            line = via["line"]
+            latest = cs["months"][-1]
+            c.check(f"{f} vs finops/cloud-spend.json", f"{x['id']} billed via cloud line '{line}' names it back",
+                    lines.get(line, {}).get("vendor_id"), x["id"])
+            c.check(f"{f} vs finops/cloud-spend.json", f"{x['id']} {latest['month']} {line} x 12 = annual cost",
+                    latest["by_service"].get(line, 0) * 12, x["annual_cost_usd"])
+    ids = {x["id"] for x in vendors}
+    for line, rec in lines.items():
+        c.check("finops/cloud-spend.json", f"passthrough line '{line}' names a vendor in vendors.json",
+                rec.get("vendor_id") in ids, True)
 
 
 def check_oncall(c):

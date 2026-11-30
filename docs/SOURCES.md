@@ -158,7 +158,10 @@ Fields skills rely on:
 - `dimensions[]`: the five dimension names, in order
 - `leads.<lead-id>.current_level`, `target_level`, `last_promotion`
 - `leads.<lead-id>.scores`: a 1-3 score per dimension
-- `leads.<lead-id>.promotion_readiness`: ready now / 1-2 quarters / not yet
+- `short_when_score`: the score at which a dimension counts as short (1)
+- `leads.<lead-id>.current_level_solid`: false when the lead is not yet consistently solid at the current level
+- `leads.<lead-id>.promotion_readiness`: ready now / 1-2 quarters / not yet, by the ladder's rule (dimensions short, current level solid)
+- `leads.<lead-id>.readiness_override` (optional): `rule_gives` and `reason`, when the label deliberately departs from the rule
 - `leads.<lead-id>.gap_to_target`: what is blocking the next level
 - `leads.<lead-id>.retention_risk`: low / medium / high, with a reason
 - `leads.<lead-id>.notes`
@@ -289,6 +292,7 @@ Fields skills rely on:
 - `months[].by_squad`, `by_service`: spend split, each summing to the month total
 - `ytd`: `period`, `actual_usd`, `budget_usd`, `variance_pct`, `note`
 - `drivers[]`: written-down causes of the movement
+- `passthrough_lines.<service>` (optional): `vendor_id`, `note` — a `by_service` line that is a vendor contract billed through the cloud bill (the same money as that vendor's `annual_cost_usd`; count it once)
 - `as_of`
 
 ### `finops.commitments`
@@ -305,6 +309,8 @@ Fields skills rely on:
 - `expires`, `decision_due`: the dates that drive the decision
 - `recommendation`, `risk_if_no_action`
 - `blocks_okr`: the key result this affects (optional)
+- `discount_vs_on_demand_pct`, `discount_basis` (optional): the discount the savings are computed from, and where it comes from
+- `target_coverage_pct`, `lapse_cost_monthly_usd`, `saving_vs_run_rate_monthly_usd`, `saving_vs_on_demand_monthly_usd`, `saving_basis` (optional): what the recommendation saves, each against a named baseline. A saving against today's run-rate counts only coverage the bill doesn't already have
 
 ### `finops.unit-economics`
 
@@ -698,9 +704,11 @@ Fields skills rely on:
 - `candidates[].priority`: must-do / should-do / nice-to-have
 - `candidates[].size_sprints`
 - `candidates[].squads[]`: who would do the work
+- `candidates[].squad_split` (optional): sprints per squad, summing to `size_sprints`; set on each multi-squad candidate. Without it, a skill splits evenly and says so
+- `candidates[].debt_paydown` (optional): true when the candidate is tech-debt paydown, funded from the debt reservation rather than counted as feature demand
 - `candidates[].depends_on[]`
 - `candidates[].business_value`
-- `demand_summary`: sprints per priority, `total_sprints`, `binding_constraint`
+- `demand_summary`: sprints per priority, `total_sprints`, `debt_paydown_sprints`, `feature_demand_sprints`, `binding_constraint`, `note`
 
 ### `principles`
 
@@ -971,6 +979,10 @@ The vendor agreements and SaaS licenses, with renewal and notice dates.
 Fields skills rely on:
 - `vendors[]`: `id`, `name`, `category`, `type`, `owner`
 - `annual_cost_usd`
+- `pricing` (optional): `platform_fee_usd`, `per_seat_usd` — `annual_cost_usd` = fee + seats x seat price
+- `right_size` (optional): `to_seats`, `annual_cost_usd`, `annual_saving_usd`
+- `billed_via` (optional): `source`, `line` — the vendor is billed through another bill (a cloud marketplace line); that line is the same money, counted once
+- `engineering_share_pct` (optional, default 100): engineering's share of a cost split with another department
 - `seats_licensed`, `seats_active`, `utilization_pct`
 - `renewal_date`, `notice_period_days`, `notice_deadline`: the dates that drive the decision
 - `auto_renew`

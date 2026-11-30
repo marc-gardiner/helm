@@ -13,17 +13,21 @@ Debt-adjusted feature capacity (net − 20% reserved): **{n} sprints**.
 
 ## Demand (from roadmap candidates)
 
-| Initiative | Priority | Size (sprints) | Squads | Depends on | Business value |
-|---|---|---|---|---|---|
-| {name} | must / should / nice | {n} | {squads} | {deps} | {one line} |
+| Initiative | Priority | Size (sprints) | Split by squad | Kind | Depends on | Business value |
+|---|---|---|---|---|---|---|
+| {name} | must / should / nice | {n} | {squad n, squad n — or "even split, assumed"} | feature / debt paydown | {deps} | {one line} |
 
-Total demand: **{n} sprints** ({must} must-do + {should} should-do + {nice} nice-to-have).
+Total demand: **{n} sprints** ({must} must-do + {should} should-do + {nice} nice-to-have) = **{n} feature** + **{n} debt paydown** (funded from the debt reservation, counted once).
 
 ## Reconciliation
 
-**Demand {n} vs capacity {n} → over/under by {n} sprints ({ratio}x).**
+**Feature demand {n} vs debt-adjusted capacity {n} → over/under by {n}. Debt paydown {n} vs reservation {n} → over/under by {n}.**
 
-{What fits, what doesn't, at each priority tier. Which squad is the binding constraint.}
+| Squad | Net | Debt-adjusted (features) | Feature share | Debt share reserved | Paydown | Demand vs net |
+|---|---|---|---|---|---|---|
+| {squad} | {n} | {n} | {n} | {n} | {n} | {±n} |
+
+{What fits, what doesn't, at each priority tier. Which squad is the binding constraint, and whether a department total that fits hides it.}
 
 ## Options
 

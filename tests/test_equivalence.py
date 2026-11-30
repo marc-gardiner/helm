@@ -81,6 +81,9 @@ ALLOWED_WIDENING = {
     # ROADMAP item 6: growth-plan's evidence mode cites ADRs the person proposed and
     # retro actions they own (the plan keys it also reads are allowed without a line).
     "growth-plan": {"quality.adr-log", "retros"},
+    # Roadmap item 7: vendor-renewals portfolio states cost per engineer, from the
+    # engineering headcount in org (internal, not the private career.engineers).
+    "vendor-renewals": {"org"},
 }
 
 

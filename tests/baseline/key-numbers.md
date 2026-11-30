@@ -36,6 +36,8 @@ the baseline itself flagged; a re-run may differ on them without failing.
 - Waste: $32,000/mo gross across 5 items; $22,800/mo recoverable; waste alone leaves August at about $225,200 (+7.2%)
 - Top optimization: Growth non-prod running 24/7, $12k/mo recoverable, owner Dana Whitfield
 - Savings Plan coverage 52% vs 70% target; decision due 2026-09-30 (same day as FY27 budget submission)
+- Savings Plan saving against August's run-rate: only the extra coverage, about $6.3k/mo at the stated 27.5% discount; waste + that + the search RI ($2.5k/mo) leave August about $6.4k/mo (~3%) over budget, not back to it
+- Datawatch is the cloud bill's observability_passthrough line: counted once, not added to the vendor total
 - Most time-sensitive decision: Datawatch right-size (250 → 120 seats, about $60k/yr), notice deadline 2026-09-11
 - *Soft:* the flat-run-rate FY26 projection (the baseline's own derivation)
 
@@ -64,7 +66,7 @@ the baseline itself flagged; a re-run may differ on them without failing.
 - OKRs: 8 KRs; owners' statuses 1 on-track, 2 at-risk, 4 behind, 1 not-started; O3-KR1 is the only KR on track
 - Hold KRs breached: O2-KR1 (say/do 83 vs 85), O2-KR2 (CFR 18 vs 15), O2-KR3 (lead time 58 vs 48), O3-KR2 (spend +18% vs 5%)
 - Spend: August $248,000 vs $210,000 (+18.1%); YTD +1.9%
-- Waste recovery $22,800/mo of $32,000 takes August to about $225,200 (+7.2%) — not enough on its own
+- Waste recovery $22,800/mo of $32,000 takes August to about $225,200 (+7.2%) — not enough on its own; with the Savings Plan's extra coverage and the search RI, about $6,400/mo (~3%) is still over
 - Board risks: RISK-01 Unified Checkout launch 2026-09-22 (exposure 16); RISK-02 payment incident in launch week (exposure 15); SOC 2 Type II exception from INC-247 (about $800k ARR, plan due 2026-10-01)
 - Key dates: Datawatch notice 2026-09-11, go/no-go 2026-09-15, launch 2026-09-22, Savings Plan + FY27 budget 2026-09-30, board 2026-10-15
 - *Soft:* Helm's own re-read of KR status (1 on-track, 1 at-risk, 6 behind)

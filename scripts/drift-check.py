@@ -39,9 +39,12 @@ def compare(report, folder):
     for row in this["figures"]:
         facts.setdefault(row.get("fact_id", ""), row.get("value", ""))
     contradictions, changes = [], []
+    root = Path(folder).resolve()
     for other in sorted(Path(folder).rglob("*.md")):
         if other.resolve() == report or not other.is_file():
             continue
+        if root not in other.resolve().parents:
+            continue  # reached through a link or junction to a folder outside this one: not its reports
         try:
             earlier = rp.read_report(other)
         except rp.ReportError:

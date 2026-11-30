@@ -25,10 +25,15 @@ QUOTE = re.compile(r"^\s{0,3}>\s?(.*)$")
 SEP_CELL = re.compile(r"^\s*:?-+:?\s*$")
 CODE_SPAN = re.compile(r"(`+)(.+?)\1", re.DOTALL)
 LINK = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(\s*<?([^()\s<>]*(?:\([^()\s]*\)[^()\s<>]*)*)>?(?:\s+\"[^\"]*\")?\s*\)")
-BOLD = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")
-ITALIC_STAR = re.compile(r"(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])")
-ITALIC_UNDER = re.compile(r"(?<![\w])_(?=[^\s_])(.+?)(?<=[^\s_])_(?![\w])")
+# Emphasis can't run past its own delimiter: a span stops at the next ** / __ (bold) or * / _
+# (italics), so an opener that never closes fails at once instead of scanning to the end of the
+# paragraph. That keeps rendering linear: "*a " * 30000 took 25-40 s with a lazy (.+?).
+BOLD = re.compile(r"(\*\*|__)(?=\S)((?:(?!\1).)+?)(?<=\S)\1")
+ITALIC_STAR = re.compile(r"(?<![\w*])\*(?=[^\s*])([^*]+?)(?<=[^\s*])\*(?![\w*])")
+ITALIC_UNDER = re.compile(r"(?<![\w])_(?=[^\s_])([^_]+?)(?<=[^\s_])_(?![\w])")
 SCHEME = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
+OTHER_HOST = re.compile(r"^[\\/]{2}")  # //host, /\host, \/host, \\host: a browser reads \ as / there
+MAX_QUOTE_DEPTH = 32  # `>` nested deeper than this is shown as text, not as more boxes (no RecursionError)
 TOKEN = re.compile(r"\x00(\d+)\x00")
 
 
@@ -46,8 +51,8 @@ def safe_href(url):
     m = SCHEME.match(probe)
     if m:
         return url if m.group(1).lower() in ("http", "https") else None
-    if probe.startswith("//"):
-        return None  # protocol-relative: another host
+    if OTHER_HOST.match(probe):
+        return None  # protocol-relative, in any mix of / and \: another host
     return url
 
 
@@ -184,7 +189,7 @@ def render(text):
     return "\n".join(blocks(lines))
 
 
-def blocks(lines):
+def blocks(lines, depth=0):
     out, i, n = [], 0, len(lines)
     para = []
 
@@ -234,7 +239,11 @@ def blocks(lines):
             while i < n and lines[i].strip() and QUOTE.match(lines[i]):
                 quoted.append(QUOTE.match(lines[i]).group(1))
                 i += 1
-            out.append("<blockquote>" + "\n".join(blocks(quoted)) + "</blockquote>")
+            if depth + 1 >= MAX_QUOTE_DEPTH:  # too deep to nest again: the rest as one paragraph of text
+                inner = "<p>" + inline(" ".join(q.strip() for q in quoted)) + "</p>"
+            else:
+                inner = "\n".join(blocks(quoted, depth + 1))
+            out.append("<blockquote>" + inner + "</blockquote>")
             continue
         if is_table_line(line) and i + 1 < n and is_separator(lines[i + 1]):
             flush()

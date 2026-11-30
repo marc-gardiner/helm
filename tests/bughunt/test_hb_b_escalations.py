@@ -72,7 +72,6 @@ class TestHB205(unittest.TestCase):
 
 
 class TestHB206(unittest.TestCase):
-    @bughunt
     def test_timestamps_without_an_offset_are_read_not_a_traceback(self):  # HB-206: a naive ISO timestamp on an open escalation crashes
         with tempfile.TemporaryDirectory() as t:
             data = json.loads((REPO / "mock-data" / "incidents" / "escalations.json").read_text(encoding="utf-8-sig"))

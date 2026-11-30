@@ -112,7 +112,9 @@ def for_meeting(name, config):
         none.append("calendar.events")
     else:
         t = ls.load_config(config).get("today")
-        today = dt.date.fromisoformat(t) if t else dt.date.today()
+        if isinstance(t, dt.datetime):  # an unquoted TOML datetime: keep the day
+            t = t.date()
+        today = t if isinstance(t, dt.date) else dt.date.fromisoformat(str(t)) if t else dt.date.today()  # HB-200
         hits = sorted((e for e in cal.get("events") or [] if pat.search(e.get("title", ""))
                        and dt.date.fromisoformat(e["start"][:10]) >= today), key=lambda e: e["start"])
         if hits:

@@ -53,7 +53,6 @@ def run(script, *args):
 
 
 class TestHB200(unittest.TestCase):
-    @bughunt
     def test_toml_date_today_is_read_not_a_traceback(self):  # HB-200: an unquoted TOML date in `today` crashes three scripts
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, today="today = 2026-09-01")
@@ -87,7 +86,6 @@ class TestHB201(unittest.TestCase):
 
 
 class TestHB202(unittest.TestCase):
-    @bughunt
     def test_transcript_that_is_not_utf8_gives_a_message_not_a_traceback(self):  # HB-202: a cp1252 or UTF-16 transcript crashes the script
         with tempfile.TemporaryDirectory() as t:
             folder = Path(t) / "transcripts"

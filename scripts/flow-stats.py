@@ -79,7 +79,11 @@ NO_SOURCE = {
 
 def today_of(cfg):
     t = cfg.get("today")
-    return dt.date.fromisoformat(t) if t else dt.date.today()
+    if isinstance(t, dt.datetime):  # a TOML datetime (unquoted) is a date too; keep the day
+        return t.date()
+    if isinstance(t, dt.date):  # an unquoted TOML date is already a date (HB-200)
+        return t
+    return dt.date.fromisoformat(str(t)) if t else dt.date.today()
 
 
 def load_all(cfg, no_private=False):

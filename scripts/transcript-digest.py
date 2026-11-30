@@ -66,7 +66,10 @@ def words(text):
 
 
 def parse(path):
-    text = Path(path).read_text(encoding="utf-8-sig")
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as e:  # HB-202: a message, not a traceback
+        raise ls.SourceError(f"{Path(path).name} is not UTF-8 text ({e.reason})") from None
     lines = text.splitlines()
     header, facts, body = {}, [], {}
     if lines and lines[0].strip() == "---":
@@ -105,10 +108,20 @@ def pick(paths, name):
         if len(hits) != 1:
             raise ls.SourceError(f"--transcript {name!r} matches {len(hits)} transcripts")
         return hits[0]
-    dated = sorted(paths, key=lambda p: (parse(p)[0].get("date", ""), p.name))
+    dated = sorted(((h.get("date", ""), p.name, p) for p, h in readable(paths)), key=lambda x: x[:2])
     if not dated:
         raise ls.SourceError("meetings.transcripts has no files")
-    return dated[-1]
+    return dated[-1][2]
+
+
+def readable(paths):
+    """(path, header) for each transcript that can be read; an unreadable one is named on stderr and
+    skipped, so one bad file doesn't stop the others (HB-202)."""
+    for p in paths:
+        try:
+            yield p, parse(p)[0]
+        except ls.SourceError as e:
+            print(f"transcript-digest: skipped {e}", file=sys.stderr)
 
 
 def digest(path, config=None):
@@ -205,8 +218,7 @@ def main(argv=None):
             print("no data for meetings.transcripts")
             return 0
         if args.list:
-            for p in sorted(paths):
-                h = parse(p)[0]
+            for p, h in readable(sorted(paths)):
                 print(f"{p.name:<40} {h.get('date', ''):<11} {h.get('title', '')}")
             return 0
         res = digest(pick(paths, args.transcript), args.config)

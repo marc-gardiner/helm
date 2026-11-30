@@ -23,7 +23,8 @@ scripts/load-source.py:
 A key that is `none` or missing is reported as "no data for <key>" and the
 figures that need it are left out (their --fact exits 1). Person ids only,
 never display names. Never reads the private-only `customer` / `customer_impact`
-fields. Read-only. Standard library only.
+fields. A timestamp with no UTC offset is read as UTC; a `today` may be a
+quoted string or an unquoted TOML date. Read-only. Standard library only.
 
 Rules (the same ones mock-data/README.md "Planted for tests" states):
   pickup breach   first_response - created > pickup_sla_hours[priority]
@@ -64,7 +65,9 @@ KEYS = ("incidents.escalations", "policies.incident", "incidents.reviews", "work
 # -- helpers ---------------------------------------------------------------
 
 def utc(s):
-    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    """An ISO 8601 timestamp as an aware datetime; one with no offset is read as UTC (HB-206)."""
+    d = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
 
 
 def hours(a, b):
@@ -82,7 +85,11 @@ def median(xs):
 
 def today_of(cfg):
     t = cfg.get("today")
-    return dt.date.fromisoformat(t) if t else dt.date.today()
+    if isinstance(t, dt.datetime):  # a TOML datetime (unquoted) is a date too; keep the day
+        return t.date()
+    if isinstance(t, dt.date):  # an unquoted TOML date is already a date (HB-200)
+        return t
+    return dt.date.fromisoformat(str(t)) if t else dt.date.today()
 
 
 def load_all(cfg):

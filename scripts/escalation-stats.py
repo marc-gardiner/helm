@@ -19,6 +19,9 @@ scripts/load-source.py:
   incidents.oncall-rota  who is on call each week, and the pools
   people.leave           booked leave, against the rota
   people.names           to turn the rota's display names into person ids
+                         (a rota name it doesn't know is shown as "unmatched", never
+                         as the name; with it `none`, the leave-clash and short-pool
+                         figures are left out)
 
 A key that is `none` or missing is reported as "no data for <key>" and the
 figures that need it are left out (their --fact exits 1). Person ids only,
@@ -288,10 +291,15 @@ def name_to_id(names):
     return back
 
 
+UNMATCHED = "unmatched (not in people.names)"
+
+
 def as_id(who, back):
+    """The person id for a rota name. A name people.names doesn't know becomes UNMATCHED, never the
+    name itself: the rota holds display names, and they must not reach the output (HB-207)."""
     if not who:
         return None
-    return back.get(str(who).casefold(), str(who))
+    return back.get(str(who).casefold(), UNMATCHED)
 
 
 def cover_rows(rota, leave, names):
@@ -305,6 +313,8 @@ def cover_rows(rota, leave, names):
         end = start + dt.timedelta(days=6)
 
         def away(pid):
+            if pid == UNMATCHED:
+                return []
             return [l for p, s, e, l in leaves if p == pid and s <= end and e >= start]
 
         squad = w.get("squad")
@@ -415,12 +425,22 @@ def compute(cfg):
                          "freeze_window": data["people.leave"].get("freeze_window")}
         facts["oncall.weeks"] = len(weeks)
         facts["oncall.unassigned-weeks"] = ", ".join(w["week_of"] for w in weeks if w["unassigned"]) or "none"
-        facts["oncall.leave-clashes"] = len(clashes)
-        facts["oncall.leave-clash-weeks"] = ", ".join(
-            f"{c['week_of']} {c['squad']} {c['role']}" for c in clashes) or "none"
-        facts["oncall.short-pool-weeks"] = len(short)
+        unmatched = sum(1 for w in weeks for r in ("primary", "secondary") if w[r] == UNMATCHED)
         if data["people.names"] is None:
+            # Without names no rota name can be matched to a leave id, so a clash can't be seen and
+            # pool availability can't be counted: leave the figures out, not 0 (HB-208).
             res["oncall"]["note"] = "no data for people.names: rota names could not be matched to leave ids"
+            res["oncall"]["leave_checked"] = False
+            if not any(n.startswith("no data for people.names") for n in notes):
+                notes.append("no data for people.names")
+        else:
+            facts["oncall.leave-clashes"] = len(clashes)
+            facts["oncall.leave-clash-weeks"] = ", ".join(
+                f"{c['week_of']} {c['squad']} {c['role']}" for c in clashes) or "none"
+            facts["oncall.short-pool-weeks"] = len(short)
+            if unmatched:
+                res["oncall"]["note"] = (f"{unmatched} rota slot(s) name someone not in people.names: "
+                                         "shown as unmatched, and their leave can't be checked")
     return res
 
 
@@ -486,7 +506,8 @@ def human(res):
             ["week of", "squad", "primary", "secondary", "leave clash"],
             [[w["week_of"], w["squad"] or "UNASSIGNED", w["primary"] or "-", w["secondary"] or "-",
               ", ".join(f"{c['role']} {c['person_id']} ({c['leave']})" for c in oc["leave_clashes"]
-                        if c["week_of"] == w["week_of"]) or "none"] for w in oc["weeks"]])]
+                        if c["week_of"] == w["week_of"])
+              or ("none" if oc.get("leave_checked", True) else "can't check")] for w in oc["weeks"]])]
         out += ["", "Pools available per rota week (healthy >= 4)", table(
             ["week of", *[p["squad"] for p in oc["weeks"][0]["pools"]]] if oc["weeks"] else ["week of"],
             [[w["week_of"], *[f"{p['available']}/{p['size']}" for p in w["pools"]]] for w in oc["weeks"]])]

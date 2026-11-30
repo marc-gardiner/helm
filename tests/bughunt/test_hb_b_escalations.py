@@ -90,7 +90,6 @@ class TestHB206(unittest.TestCase):
 
 
 class TestHB207(unittest.TestCase):
-    @bughunt
     def test_rota_display_names_never_reach_the_output(self):  # HB-207: with people.names none, rota names are printed as they are
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"people.names": '{ kind = "none" }'})
@@ -102,7 +101,6 @@ class TestHB207(unittest.TestCase):
 
 
 class TestHB208(unittest.TestCase):
-    @bughunt
     def test_leave_clashes_are_left_out_when_names_cannot_be_matched(self):  # HB-208: people.names none -> "0 leave clashes", a false all-clear
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"people.names": '{ kind = "none" }'})

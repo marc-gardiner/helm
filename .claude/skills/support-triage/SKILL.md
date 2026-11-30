@@ -123,7 +123,7 @@ support fix; if no, the two cases have to be made separately. The test is fixed
    match can't be run" and skip the section. Never infer hot spots from tickets.
 
 ### 4 — Write the report
-Fill `templates/support-triage.md` (keep its `Config:` line under the title). Save to
+Fill `templates/support-triage.md` under the `templates/_header.md` block. Save to
 `<output_dir>/support-triage-<date>.md`. End with the single fix to start this
 sprint and the one strategic initiative the backlog most justifies.
 

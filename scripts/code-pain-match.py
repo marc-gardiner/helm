@@ -37,7 +37,7 @@ HOT_DEFECTS = 5
 PAIN_TICKETS = 20
 MATCH_AT = 60
 PARTIAL_AT = 30
-FACTS = ("codehealth.hot", "codehealth.pain", "codehealth.match", "codehealth.overlap-pct",
+FACTS = ("codehealth.hot", "codehealth.pain", "codehealth.match", "codehealth.hot-or-pain", "codehealth.overlap-pct",
          "codehealth.verdict", "codehealth.match-modules", "codehealth.hot-no-pain",
          "codehealth.pain-no-hot", "codehealth.unmapped-clusters")
 
@@ -108,6 +108,7 @@ def compute(cfg, args):
         "codehealth.hot": len(hot),
         "codehealth.pain": len(pain),
         "codehealth.match": len(match),
+        "codehealth.hot-or-pain": len(either),
         "codehealth.overlap-pct": overlap if overlap is not None else "no data",
         "codehealth.verdict": verdict,
         "codehealth.match-modules": ft.keys_list(r["module"] for r in match),

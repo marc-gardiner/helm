@@ -25,7 +25,9 @@ to build (in order), what waits for real data, and what is tracked elsewhere.
 7. [ ] **`vendor-renewals portfolio`** — the whole tool estate: cost per engineer per category, overlapping tools and utilisation, from a script with a Figures table.
 8. [ ] **`leads-note` all-hands mode** — themes, the numbers worth saying and likely questions, at the shareable tier only.
 9. [ ] **Manager README template** — sections and prompts, with a fictional example from the mock department. (Marc's real one is written on the work side.)
-10. [ ] **`scripts/render-dashboard.py`** — one self-contained HTML page in `output_dir`, built from the scripts' `--json` (flow, OKR scorecard, spend, risk signals). It adds no new numbers, so every figure still traces to a fact id.
+10. [ ] **Local Helm UI** — replaces the static dashboard page. Runs only on Marc's machine and is never hosted, because much of the data is private. Write the spec now; build it after items 1–3, so it isn't built on fixtures and keys that are about to change.
+    - **Phase 1, read-only:** browse the reports in `output_dir`, their figures and the sources and tiers behind them, plus live figures from the scripts' `--json` (flow, OKR scorecard, spend, risk signals), served by a small local server. It adds no new numbers, so every figure still traces to a fact id.
+    - **Phase 2, run skills:** a button runs a skill through background Claude Code (`claude -p "/<skill> ..."`) and shows the report it writes to `output_dir`. Sources stay read-only, and `--share` still goes through the share check.
 11. [ ] **Employer-name scrub** — rename `plans/riva-todo-features.md` and make the employer mentions in docs, tests and bug-hunt write-ups generic. This is a no-regret step, so the repo is ready whatever the product decision is.
 
 ## Waiting for real data

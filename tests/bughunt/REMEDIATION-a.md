@@ -268,3 +268,136 @@ skill or a shared report (HB-108, HB-109, HB-110, HB-114), one lets a planted wr
 - **drift-check:** ran every `tests/baseline/*.md` against the folder — no contradictions. As-of dates compare as strings, but every report uses the template's `YYYY-MM-DD` (all 33 baseline headers), so `2026-9-1` isn't reachable; a later report is skipped; a missing date counts as a contradiction, as documented.
 - **check-snapshot owner rule:** agreeing claims, disagreeing claims, an answer overriding claims, an answer still in conflicts, no claims with an owner, an invalid claim beside a valid one, an answer team not in teams — all reported.
 - **Loader `mcp`, `--get`, `--count`:** mcp placeholder, `--get` through a dropped field (refused), `--get` on a renamed field, a negative list index, `--count` on a dict or a string, `--get` on a `none` source (exit 1). Not filed (no reachable harm today): `--get` can't reach into a file of a glob source, because the file path holds dots (`files.mock-data/initiatives/x.json.id`); no Check uses it. Kept as a lead.
+
+## Batch 3 — the sharing leads, then check-config (E1 `fields`, E8, E9, E7), then the fixture checks (HB-116..HB-124)
+
+Area: the backlog leads (share-check and a Figures table with no Source column; a `fields` map with
+two Helm names for one source field; drift-check's As-of handling was already swept in batch 2),
+then area 4 (`check-config.py`: what counts as real data for E9, the SOURCES.md parsing behind E8,
+the `fields` check in E1, and E7), then area 5 (`check-fixtures.py`'s new-key checks and
+`mock-data/README.md`'s numbers against the fixtures). Repros: two classes at the end of
+`tests/bughunt/test_hb_a_sharing.py` (HB-116, HB-117), `tests/bughunt/test_hb_a_config.py`
+(HB-118..HB-122) and `tests/bughunt/test_hb_a_fixtures.py` (HB-123, HB-124). 9 bugs, all proven by
+a failing test. Two let a private source pass the share step (HB-116, HB-117) and one strips a key's
+tier and drop (HB-118); three let a config that reads real data put its reports, or itself, in the
+repo without a word (HB-120..HB-122); one loses a field silently (HB-119); two are a fixture check
+and fixture counts that pass a planted fault (HB-123, HB-124).
+
+### Fix order
+
+| Order | Group | Ids | Model | Why together |
+|---|---|---|---|---|
+| 1 | Report header and Figures keys | HB-116, HB-117 | opus | Both widen the keys `share-check.tier_problems` sees, through `report_parts.parse_report` / `figure_keys`; needs care to avoid false hits on prose |
+| 2 | SOURCES.md defined twice | HB-118 | sonnet | One check in `check-config.load_source_meta`; the loader and share-check then fail closed through HB-109's path |
+| 3 | Renames | HB-119 | sonnet | One change in `load-source.apply_fields` |
+| 4 | What counts as real | HB-120, HB-121, HB-122 | opus | All in `check-config.py` (`is_test_path`, `real_data_reasons`, a check next to E7); one ruling on where each line is drawn |
+| 5 | Fixture checks and counts | HB-123, HB-124 | sonnet | `check-fixtures.check_drop_fields`, then two numbers in `mock-data/README.md` |
+
+### HB-116 · A Figures table with no `Source` column (or one headed `Sources`) hides a private key from the share check
+
+- **Anchor:** `scripts/report_parts.py:32` (`COLUMNS` maps only the exact header `source`) and `:132-136` (`figure_keys` reads only that cell), used by `scripts/share-check.py:61-65`.
+- **What the code does:** share-check adds every key a Figures row cites to the keys whose tier it checks (HB-104). It finds those keys only in a column headed exactly `Source`. A column headed anything else is dropped by `parse_report`, and a table with no such column gives every row an empty source. The `Check` cell is never looked at.
+- **Failure scenario:** a leads note says ``Sources: `okrs` `` and `Tier: internal`, and its Figures row's Check is `` `python scripts/load-source.py career.engineers --count engineers` `` — the figure comes from `career.engineers` (private). (a) With the Source column headed `Sources` (an easy slip) holding `` `career.engineers` ``, or (b) with no Source column at all, `share-check.py --share leads` prints `safe to share with the leads`, exit 0. Headed `Source`, it fails (HB-104's case). Expected: exit 1 in both. Test: `TestHB116.test_a_figures_table_without_a_source_column_fails_the_share`.
+- **Rule broken:** `templates/_header.md:31` (the five columns, Source among them); `share-check.py` docstring ("the Figures table's Source column cites a key the header doesn't list; that key's tier counts too"); F2 Done when (`plans/riva-todo-features.md:80`).
+- **Kind:** functional — privacy (false pass of the share gate).
+- **Fix:** (1) share-check fails a Figures table whose header has no `Source` column (record it in `parse_report` next to HB-113's `figures_problems`, or test the header in share-check; claims-check need not change). (2) share-check also counts the key of a Check that runs `load-source.py <key>` (the first argument after the script), since that is the data the figure was read from. Why it works: a figure's source is either in the column share-check reads or the table fails, and a Check that reads a private key is seen whatever the Source cell says.
+- **Needs a ruling:** yes (ordinary) — whether a table with no Source column fails claims-check too, or only the share. Suggested: only the share (claims-check doesn't need the column). **Owner decision:** no.
+- **Greps run:** `Source column`, `no Source`, `figure_keys`, `tier_problems`, `load-source.py` (in a Check) over the known sources; `git log fix/bug-loop-a fix/bug-loop-b fix/bug-loop-c --oneline -i --grep` for `Source col`, `share`, `figures`. Hits: HB-104 (a correctly headed Source column — fixed), HB-113 (claims-check's missing columns; its ruling left share-check out), and this lane's batch-2 fixer lead (this bug, unproven). Not a duplicate.
+
+### HB-117 · A key written without backticks on the `Sources:` line is ignored, so a private source passes the share
+
+- **Anchor:** `scripts/report_parts.py:87` and `:90` (`BACKTICK.findall(line)`: only backticked text counts as a key).
+- **What the code does:** it takes the keys on a `Sources:` line (and its wrapped lines) from backticks only. A bare key is silently skipped. Only when no key at all is backticked does share-check fail ("no 'Sources:' keys").
+- **Failure scenario:** a report header says ``Sources: `okrs`, people.one-on-ones`` (backticks forgotten on the second key — the model writes these headers by hand), or ``... people.one-on-ones, `metrics.dora` ``, or ``Sources: `okrs` and people.one-on-ones``. `people.one-on-ones` is private. `share-check.py --share leads` passes, exit 0. Expected: exit 1, naming `people.one-on-ones`. Test: `TestHB117.test_a_key_without_backticks_on_the_sources_line_still_counts` (three lines).
+- **Rule broken:** `templates/_header.md:11` ("Sources: every key the report read"); `docs/SOURCES.md:22` (a report's tier is the strictest tier of the keys it read; share-check refuses a private one). A privacy gate must fail closed on what it can't read.
+- **Kind:** functional — privacy (fail-open).
+- **Fix:** in `parse_report`, after taking the backticked keys from a Sources line, also take every bare word in the rest of the line that looks like a source key (lower-case, at least one dot: `[a-z][a-z0-9-]*(\.[a-z0-9-]+)+`), so its tier is checked (an unknown one already fails as "no tier"). Or, stricter: record a problem when the Sources text holds anything but backticked keys, commas and `and`. Why it works: every key the line names reaches `tier_problems`.
+- **Needs a ruling:** yes (ordinary) — read bare keys, or fail the line. Suggested: read them (failing blocks a report for a style slip; reading gives the right tier). **Owner decision:** no.
+- **Greps run:** `backtick`, `not in backticks`, `Sources line`, `BACKTICK`, `parse_report` over the known sources; `git log ... --grep` for `backtick`, `Sources`. Hit: this lane's batch-1 lead ("Sources keys not in backticks are silently ignored (template violation, fail-open)"), unproven. HB-100 is wrapped / repeated lines — another input. Not a duplicate.
+
+### HB-118 · A key defined twice in `docs/SOURCES.md` takes the second section's tier and drops, with no error
+
+- **Anchor:** `scripts/check-config.py:263-268` (`load_source_meta`: a repeated `` ### `key` `` heading resets `meta[key]` and `seen[key]`), used by the loader (`load-source.drop_list`), share-check and E8.
+- **What the code does:** each key heading starts a fresh entry. When the same heading appears again, the second section replaces the first one's `Tier:` and `Drop fields:` without a word; `load_source_keys` just lists the key twice.
+- **Failure scenario:** someone adds a new key by copying the `career.engineers` section, sets `Tier: internal` and `Drop fields: none` for the new key, and forgets to rename the heading. `check-config.py --strict` prints `0 error(s), 0 warning(s)`; `load-source.py career.engineers` now returns every engineer with `performance`; share-check takes `career.engineers` as internal, so a report built on it can be shared. Expected: check-config exits 1 naming the key; the loader refuses or still drops `performance`. Test: `TestHB118.test_a_key_defined_twice_in_sources_md_is_an_error_not_the_last_copy` (a temp copy of SOURCES.md, through `--sources` and `load(..., sources_doc=...)`).
+- **Rule broken:** `docs/SOURCES.md:20` ("`scripts/check-config.py` fails (E8) when either is missing or malformed"); `plans/riva-todo-features.md:160-161` (dropped fields never reach a skill); the HB-109 ruling (unknown is not none: fail closed).
+- **Kind:** functional — privacy (fail-open).
+- **Fix:** in `load_source_meta`, when a heading names a key already in `meta`, add an error to that key ("defined twice in docs/SOURCES.md") and set its `tier` and `drop_fields` to `None` (unknown), ignoring the second section's lines. E8 then reports it; `drop_list` refuses (`drop_fields is None`, HB-109); share-check says "has no tier". Why it works: a key with two definitions is one nobody can trust, so every reader fails closed.
+- **Needs a ruling:** no. **Owner decision:** no.
+- **Greps run:** `duplicate key`, `duplicate heading`, `twice`, `load_source_meta`, `KEY_HEADING`, `E8` over the known sources; `git log ... --grep` for `SOURCES.md`, `E8`, `duplicate`. Hits: HB-109 (a broken Drop line, not a repeated heading); lane C's HB-319 / HB-327 ("twice" in CI runs and tickets — other files). Not known.
+
+### HB-119 · A `fields` map that gives one source field two Helm names delivers only the last one
+
+- **Anchor:** `scripts/load-source.py:102` (`back = {source: helm for helm, source in fields.items()}`: one Helm name per source field).
+- **What the code does:** it builds a reverse map from each source field to *a* Helm name. With two Helm names for one source field the dict keeps the last, so the other Helm name never appears. check-config E1 accepts the map.
+- **Failure scenario:** a real ownership export has one `team` column, and the config maps it to both Helm names that mean the team: `fields = { id = "system", squad = "team", owning_team = "team", primary = "holders" }`. `check-config.py --strict` passes; `load-source.py knowledge.ownership` returns systems with `owning_team` and no `squad`, exit 0, so `knowledge-map` / `bus-factor.py` see no squad for any system. Expected: both `squad` and `owning_team` arrive as `ledger`. Test: `TestHB119.test_two_helm_names_for_one_source_field_both_arrive`.
+- **Rule broken:** `docs/SOURCES.md:25` ("The loader renames `source_name` to `helm_name` in every record" — for each entry of the map); the loader docstring ("a renamed field arrives under Helm's name").
+- **Kind:** functional — wrong data (a field lost silently).
+- **Fix:** make `back` map each source field to a list of Helm names, and in `apply_fields` write the value under every one of them (keep HB-107's rule that a renamed field wins over a same-named original). Alternative: E1 refuses a map with two Helm names for one source field. Suggested: copy to both — the map is valid and says exactly what it means. Why it works: every entry of the map produces its Helm field.
+- **Needs a ruling:** yes (ordinary) — copy to both vs refuse in E1 (the test asserts copy-to-both; if the fixer refuses in E1 instead, change the test to expect E1). **Owner decision:** no.
+- **Greps run:** `two Helm names`, `fields map`, `apply_fields`, `rename`, `last one wins` over the known sources; `git log ... --grep` for `fields map`, `rename`. Hits: this lane's backlog leads (this bug, three times, unproven); HB-107 (a rename onto an existing field — another input). Not a duplicate.
+
+### HB-120 · A folder link inside `mock-data/` to real data counts as test data, so E9 stays quiet
+
+- **Anchor:** `scripts/check-config.py:453-460` (`is_test_path`: `os.path.abspath`, which doesn't follow links), used by `real_data_reasons` (`:463`) for E9.
+- **What the code does:** it decides whether a source path is test data by comparing the path's text with `<repo>/mock-data` and `<repo>/tests`. A symlink or Windows junction under `mock-data/` that points at a folder outside the repo still has a `mock-data/...` path, so it counts as test data.
+- **Failure scenario:** to try a skill on real exports without writing a config, someone links `mock-data/riva` to `D:/riva-workspace/exports` (a junction needs no admin right on Windows) and sets `"work.tickets" = { kind = "file", path = "mock-data/riva/tickets.json" }`. `is_test_path` says `True`, E9 says nothing, and reports from real tickets go to `.untracked/` inside the repo. (Probe: the same config through check-config, with a junction made for the probe and removed, gave `0 error(s)`.) Expected: `False` — the file is outside the repo. Test: `TestHB120.test_a_link_inside_mock_data_to_real_data_is_not_test_data` (builds `<tmp>/helm/mock-data/riva` → `<tmp>/riva-workspace/exports`, calls `is_test_path(..., base=<tmp>/helm)`; skips if no link can be made).
+- **Rule broken:** `check-config.py` docstring E9 ("any file/glob/docs path outside the repo's mock-data/ and tests/ folders"); `plans/riva-todo-features.md:46-48` (principle 2: reports from real data are written outside this repo).
+- **Kind:** functional — privacy (a real report can land in the repo).
+- **Fix:** in `is_test_path`, compare resolved paths: `p = Path(resolve_path(path, base)).resolve()` and `root = (base / folder).resolve()`, then `p == root or root in p.parents` (with `os.path.normcase` on Windows). For a pattern, resolve the part before the first `*?[`, so `mock-data/riva/*.json` follows the link too. Why it works: a path counts as test data only when the file it reaches really sits in the test folders.
+- **Needs a ruling:** no. **Owner decision:** no.
+- **Greps run:** `symlink`, `junction`, `is_test_path`, `real_data_reasons`, `E9` over the known sources; `git log ... --grep` for `symlink`, `junction`, `E9`. Hits: round 1's "junction loops" note (`tests/bughunt/REMEDIATION.md:175`, docs folders not hanging — another question) and this lane's backlog area-4 line (unproven). Not known.
+
+### HB-121 · A `context` file outside the repo doesn't make a config "real", so its reports may go into the repo
+
+- **Anchor:** `scripts/check-config.py:463-483` (`real_data_reasons` looks at the file name and the `[sources]` table only).
+- **What the code does:** E9 calls a config real when it is the local file, or one of its sources is a command / mcp / a path outside `mock-data/` and `tests/`. The config's `context` list — the files every skill reads first — is never looked at.
+- **Failure scenario:** the example config with `context = ["D:/riva/team-context.md"]` (a Riva-workspace file naming the real teams and people: "Payments: Rosa Real (lead)") and `output_dir = ".untracked/"`. `check-config.py` gives `0 error(s)`. Every report now starts from real team context and is written inside the repo. Expected: `ERROR [E9]`, exit 1. Test: `TestHB121.test_a_context_file_outside_the_repo_makes_the_config_real`.
+- **Rule broken:** `CLAUDE.md:49` (rule 2: read every file in the `context` list — it is data the skills read); `plans/riva-todo-features.md:46-48` (real data never enters this repo; reports from real data go outside it); `helm.config.example.toml:27` (context = "team names, terms, rules").
+- **Kind:** functional — privacy (a real report can land in the repo).
+- **Fix:** in `real_data_reasons`, add a reason for each `context` path that isn't a test path (`not is_test_path(p)`): `f"context file {p} is outside mock-data/ and tests/"`. Update the E9 line of the docstring. Why it works: anything a skill reads from outside the test folders makes the config real.
+- **Needs a ruling:** yes (ordinary) — whether `context` counts (suggested: yes, by rule 2), and whether `private` paths do too (suggested: no; they are a guard list, not read by themselves). **Owner decision:** no (E9's definition lives in the script; no change to the schema or the resolution rule).
+- **Greps run:** `context`, `real data`, `real_data_reasons`, `E9`, `private paths` over the known sources; `git log ... --grep` for `context`, `E9`, `real config`. Hits: CHANGELOG lines listing `context` as a config field; nothing on E9 and context. Not known.
+
+### HB-122 · A config that reads real data, saved inside the repo under another name and not git-ignored, passes check-config
+
+- **Anchor:** `scripts/check-config.py:722-730` (`check_local_ignored`, E7: only `helm.config.local.toml` is checked); nothing checks where `self.config_path` itself is.
+- **What the code does:** E7 makes sure `helm.config.local.toml` is git-ignored and untracked. A config at any other path is never checked, even when E9's `real_data_reasons` already knows it reads real data.
+- **Failure scenario:** `HELM_CONFIG=riva.config.toml`, a file at the repo root (not in `.gitignore`), with `"work.tickets" = { kind = "command", run = "riva-jira tickets --json", ... }` and `output_dir` outside the repo. check-config reports no error; `git add .` commits the real config — its CLI names, paths into the Riva workspace and notes. Expected: an error for the in-repo copy, saying to move it out or use `helm.config.local.toml`. The same config outside the repo gives no error (the test's control). Test: `TestHB122.test_a_real_config_inside_the_repo_that_git_does_not_ignore_fails` (the checker is handed the parsed text for a path inside the repo that is never created).
+- **Rule broken:** `plans/riva-todo-features.md:46-47` ("Real sources come only through the git-ignored local config"); `CLAUDE.md:130` ("Never commit ... a local config"); the runbook's significance list ("a real config ... able to land in the repo (E6, E7, E9)").
+- **Kind:** functional — privacy.
+- **Fix:** in E7 (or a new code, documented in the docstring): when `real_data_reasons(self.config, self.config_path)` is non-empty and `inside_repo(self.config_path)`, fail unless `git_ignored(self.config_path)` is True and `git_tracked(...)` is not True — "config X reads real data but is inside the repo and not git-ignored; move it outside the repo or use helm.config.local.toml". Why it works: the only real config that may sit in the repo is one git will never pick up.
+- **Needs a ruling:** yes (ordinary) — E7 or a new code; suggested E7 (it is the "config must not be committed" check). **Owner decision:** no.
+- **Greps run:** `E7`, `git-ignored`, `not ignored`, `real config`, `check_local_ignored`, `config_path` over the known sources; `git log ... --grep` for `E7`, `real config`, `ignored`. Hit: HB-001 (the local config tracked although ignored — same check, another file). Not a duplicate.
+
+### HB-123 · check-fixtures' "no other fixture carries `performance`" reads only JSON, so a Markdown fixture with it passes
+
+- **Anchor:** `scripts/check-fixtures.py:1010` (`check_drop_fields`: `c.data.rglob("*.json")`).
+- **What the code does:** it walks every JSON fixture except `career/engineers.json` and fails if any carries a `performance` key. Markdown fixtures — whose frontmatter and header lines are fields (`leads/*.md`, `transcripts/*.md`) — are never read.
+- **Failure scenario:** on a copy of `mock-data/`, add `performance: on a plan` to the frontmatter of `leads/priya-raman.md` (a `leads.profiles` record skills read). `check-fixtures.py --data <copy>` prints `1375 passed, 0 failed`, exit 0. Expected: exit 1 naming `performance`. Test: `TestHB123.test_a_performance_field_in_a_markdown_fixture_fails`.
+- **Rule broken:** `mock-data/README.md:70` ("`check-fixtures.py` fails if any other fixture carries a `performance` field"); `plans/riva-todo-features.md:297` ("no fixture ... contains a `drop_fields` field").
+- **Kind:** functional — false pass.
+- **Fix:** in `check_drop_fields`, also read every `*.md` fixture: a line in its header block (between the first two `---` lines) whose key is `performance` (`^performance\s*:`) fails. Why it works: the check then covers every fixture file kind the loader can serve.
+- **Needs a ruling:** no. **Owner decision:** no.
+- **Greps run:** `performance field`, `check_drop_fields`, `rglob`, `.md fixture`, `drop field` over the known sources; `git log ... --grep` for `performance`, `drop field`. Hits: HB-109 (the loader's Drop line), round-1 `rglob` (check-config docs folders). Not known.
+
+### HB-124 · `mock-data/README.md` states 30 person ids and 4 releases; the fixtures hold 31 and 5
+
+- **Anchor:** `mock-data/README.md:145` ("30 person ids") and `:87` ("5 team checklists ... and 4 releases").
+- **What the code does:** the data dictionary is the reference test and skill authors use for expected numbers. `people/names.json` has 31 ids (`jo-reyes` was added for the ownership-claims roster-drift plant); `release/checklists.json` has 5 releases (`checkout-2026.09.22`, the planted freeze release, is the fifth). Neither count is checked anywhere.
+- **Failure scenario:** a test or skill check written from the README asserts 30 people or 4 releases and fails on correct data, or a reviewer "fixes" a fixture to match the README and removes a plant. Expected: the README numbers equal the fixtures. Test: `TestHB124.test_readme_counts_match_the_fixtures` (two subtests).
+- **Rule broken:** the runbook's significance list ("a fixture total that disagrees with ... another fixture"); `mock-data/README.md` is the data dictionary (`CLAUDE.md`, Data section).
+- **Kind:** functional — wrong numbers (in the dictionary).
+- **Fix:** change `30 person ids` to `31 person ids` and `4 releases` to `5 releases`. Both extra records are documented plants (the README's own "Planted for tests" table names `jo-reyes` and `checkout-2026.09.22`), so the fixtures are right and the README is stale. Why it works: the dictionary then matches the data it describes.
+- **Needs a ruling:** no. **Owner decision:** no.
+- **Greps run:** `30 person`, `4 releases`, `people.names`, `jo-reyes`, `releases` over the known sources and the other lanes' remediation docs; `git log ... --grep` for `README`, `releases`. Hit: lane C mentions `jo-reyes` as the planted drift (not the count). Not known.
+
+### Areas swept, nothing found
+
+- **drift-check As-of handling:** already swept in batch 2 (every report uses `YYYY-MM-DD`); not re-swept.
+- **E9 path text:** `..` that leaves `mock-data/` (`mock-data/../../riva/x.json`, `tests/../../x`), absolute paths into this repo's `mock-data/`, a glob that climbs out, case on Windows, `~` and env-var paths — all classed right (`abspath` normalises `..`; `normcase` handles case).
+- **E9 command kinds:** only `python`/`python3 scripts/<x>.py` is exempt; anything else (`Python scripts/...`, a backslash path, `py ...`) counts as real — fails closed.
+- **E1 `fields`:** a non-string value, an empty name, renames onto or away from a dropped field, a rename chain (`{a = "b", b = "c"}`) and a swap (`{a = "b", b = "a"}`) — refused or renamed right.
+- **E8 parsing:** a heading with text after the key (not a key heading, so E3/E4 fail), `Tier:` in another case, trailing text, a second `Tier:` line (first wins, as documented).
+- **New fixtures, cross-file:** `commitments.todo` ↔ `plan.onboarding` links both ways; escalation, review-action, finding and module teams against tickets and repos; release fix versions; LED-125 the only assignee outside its team; the P1 breach, no-channel, customer and count plants; every "Planted for tests" number for todo, calendar (34 / 22 events, 4.5 / 6.5 focus hours, organizers), credentials, people.dates, people.leave (freeze days 10 / 7 / 6 / 2), one-on-ones and onboarding — all match. Every `Fields skills rely on` name in `docs/SOURCES.md` appears in its JSON fixture (the only gap is the optional `work.tickets` `parent`).
+- **Leads, not filed (no failing test, or not reachable today):** E9 exempts any `python scripts/<x>.py` command, so `python scripts/load-source.py <key> --config <real config>` or `python scripts/leak-check.py && <real cli>` counts as test data; `check_commitments_todo`'s planted checks are looser than the README's counts (`>= 25` items vs 30, "some quick" vs 8); `check_transcripts` never checks that a body line's speaker is a person id.

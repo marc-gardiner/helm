@@ -149,5 +149,39 @@ class TestHB105(GateTest):
                 self.assertIn("UTF-8", out + err)
 
 
+FIGURES_ROW_CHECK = "`python scripts/load-source.py career.engineers --count engineers`"
+
+
+class TestHB116(GateTest):
+    @bughunt
+    def test_a_figures_table_without_a_source_column_fails_the_share(self):  # HB-116: only a column headed exactly 'Source' is read
+        tables = {
+            "Source column headed 'Sources'": (
+                "| Fact id | Figure | Value | Sources | Check |\n|---|---|---|---|---|\n"
+                f"| eng.count | engineers | 23 | `career.engineers` | {FIGURES_ROW_CHECK} |\n"),
+            "no Source column; the Check reads career.engineers": (
+                "| Fact id | Figure | Value | Check |\n|---|---|---|---|\n"
+                f"| eng.count | engineers | 23 | {FIGURES_ROW_CHECK} |\n"),
+        }
+        for name, table in tables.items():
+            with self.subTest(name):
+                text = HEADER + "Sources: `okrs`\n\n## Summary\n- 23 engineers.\n\n## Figures\n\n" + table
+                code, out, err = self.share(self.report(text, name="hb116.md"))
+                self.assertEqual(code, 1, f"a figure from private career.engineers passed the share\n{out}{err}")
+
+
+class TestHB117(GateTest):
+    @bughunt
+    def test_a_key_without_backticks_on_the_sources_line_still_counts(self):  # HB-117: BACKTICK.findall drops bare keys
+        for line in ("Sources: `okrs`, people.one-on-ones",
+                     "Sources: `okrs`, people.one-on-ones, `metrics.dora`",
+                     "Sources: `okrs` and people.one-on-ones"):
+            with self.subTest(line):
+                text = HEADER + line + "\n\n## Summary\n- The squad is steady.\n"
+                code, out, err = self.share(self.report(text, name="hb117.md"))
+                self.assertEqual(code, 1, f"a private key without backticks passed the share\n{out}{err}")
+                self.assertIn("people.one-on-ones", out)
+
+
 if __name__ == "__main__":
     unittest.main()

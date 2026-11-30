@@ -61,6 +61,11 @@ class Home(unittest.TestCase):
                 self.assertEqual(str(f["value"]).strip(), r.stdout.strip().strip('"'), f["id"])
             self.assertIn(p["tier"], ("private", "internal", "shareable"))
 
+    def test_failing_panel_lists_reports_from_the_cache(self):
+        from helm_ui import checks
+        self.assertEqual(self.h["failing"]["failing"], json.loads(json.dumps(checks.failing(self.srv.ctx), default=str)))
+        self.assertTrue(self.h["failing"]["auto_checks"])
+
     def test_config_health_counts(self):
         self.assertEqual(self.h["config_health"]["errors"], 0)
 

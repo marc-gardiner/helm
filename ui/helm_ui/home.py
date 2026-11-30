@@ -153,7 +153,7 @@ def api_home(ctx, req):
         "risks": {"id": risk["id"], "title": risk.get("title"), "as_of": risk.get("as_of"),
                   "summary": risk.get("summary") or []} if risk else None,
         "stale": stale(ctx, latest, s["stale_days"]),
-        "failing": checks.failing(ctx),
+        "failing": {"failing": checks.failing(ctx), "auto_checks": ctx.auto_checks},
         "config_health": {"errors": len(health.get("errors") or []), "warnings": len(health.get("warnings") or []),
                           "checked_at": health.get("checked_at")},
         "pinned": pinned(ctx, s.get("pinned") or []),

@@ -80,7 +80,7 @@ tr.row-bad td { background: var(--private-soft); }
 .report-body table { font-size: 13px; }
 .report-body blockquote { border-left: 3px solid var(--line); margin: 8px 0; padding: 2px 12px; color: var(--muted); }
 .report-body li.task { list-style: none; margin-left: -18px; }
-.mermaid { background: var(--panel); text-align: center; }
+.mermaid { background: #ffffff; color: #1d1f23; text-align: center; border-radius: 6px; padding: 8px; }
 details > summary { cursor: pointer; color: var(--muted); }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }

@@ -256,9 +256,8 @@ function loadMermaid() {
       s.onerror = () => reject(new Error("mermaid.min.js could not be loaded"));
       document.head.append(s);
     }).then(m => {
-      const dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
       m.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true,
-        theme: dark ? "dark" : "default" });
+        theme: "default" });  // reports colour nodes for a light page; the box stays light in dark mode
       return m;
     });
     mermaidReady.catch(() => { mermaidReady = null; });

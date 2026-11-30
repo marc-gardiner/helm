@@ -285,24 +285,90 @@ class Context:
         return p
 
     def write_state(self, rel, data):
-        """Write JSON to <output_dir>/.helm-ui/<rel> atomically (os.replace)."""
-        p = self._state_path(rel)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_name(p.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
-        os.replace(tmp, p)
+        """Write JSON to <output_dir>/.helm-ui/<rel> atomically (os.replace). Each write has its own temp
+        file, writers to one path take turns (a lock per path), and os.replace is retried for a moment on
+        PermissionError: Windows refuses it while another process (a reader, antivirus) has the file open."""
+        text = json.dumps(data, indent=2, ensure_ascii=False, default=str)
+        with _state_lock(self.state_dir / rel):  # before resolving: resolve() mid-replace can go wrong on Windows
+            p = self._state_path(rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_name(f"{p.name}.{os.getpid()}-{_uuid.uuid4().hex[:12]}.tmp")
+            try:
+                tmp.write_text(text, encoding="utf-8")
+                _retry(lambda: os.replace(tmp, p))
+            finally:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+            _note_own_write(p)
         return p
 
     def append_state(self, rel, line):
         """Append one JSON line to <output_dir>/.helm-ui/<rel>."""
-        p = self._state_path(rel)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "a", encoding="utf-8") as f:
-            f.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
+        text = json.dumps(line, ensure_ascii=False, default=str) + "\n"
+        with _state_lock(self.state_dir / rel):
+            p = self._state_path(rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+
+            def write():
+                with open(p, "a", encoding="utf-8") as f:
+                    f.write(text)
+            _retry(write)
+            _note_own_write(p)
         return p
 
     def read_state(self, rel, default=None):
+        """The JSON at <output_dir>/.helm-ui/<rel>, or `default` when it is missing or can't be read."""
         try:
-            return json.loads(self._state_path(rel).read_text(encoding="utf-8"))
+            with _state_lock(self.state_dir / rel):
+                p = self._state_path(rel)
+                return json.loads(_retry(lambda: p.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             return default
+
+
+# -- state files: one writer at a time per path, retries, the UI's own writes --
+# (used by Context.write_state / append_state / read_state above)
+
+import threading as _threading  # noqa: E402
+import time as _time  # noqa: E402
+import uuid as _uuid  # noqa: E402
+
+_state_locks = {}
+_state_locks_guard = _threading.Lock()
+_own_writes = {}  # resolved path -> (mtime_ns, size) just after the UI's last write to it
+
+
+def _state_lock(path):
+    """A process-wide lock for one state file (re-entrant, so a reader inside a writer is fine)."""
+    key = os.path.normcase(os.path.abspath(path))  # no disk access, so it can't race a writer
+    with _state_locks_guard:
+        return _state_locks.setdefault(key, _threading.RLock())
+
+
+def _retry(fn, tries=40, pause=0.05):
+    """fn(), retried for about two seconds while Windows says PermissionError (the file is open elsewhere)."""
+    for i in range(tries):
+        try:
+            return fn()
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            _time.sleep(pause)
+
+
+def _note_own_write(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return
+    with _state_locks_guard:
+        _own_writes[os.path.normcase(str(path))] = (st.st_mtime_ns, st.st_size)
+
+
+def own_write(path):
+    """(mtime_ns, size) of the UI's last write to `path` in this process, or None. A state file whose
+    stat matches this was last written by the UI itself, not by something else."""
+    with _state_locks_guard:
+        return _own_writes.get(os.path.normcase(str(path)))

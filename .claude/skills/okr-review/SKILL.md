@@ -47,7 +47,7 @@ disagreement.
 - `initiatives` — status of any `linked_initiative`
 - `metrics.dora` + `metrics.flow` — the real numbers behind delivery KRs
 - `finops.unit-economics` + `finops.cloud-spend` — the real numbers behind cost KRs
-- `planning.roadmap-candidates` + `risks.register` + `metrics.standards` — inputs for **draft** mode
+- `planning.roadmap-candidates` + `planning.capacity` + `risks.register` + `metrics.standards` — inputs for **draft** mode
 
 ## Phases
 

@@ -44,7 +44,6 @@ def run_py(args, cwd, env):
 
 
 class TestHB013(unittest.TestCase):
-    @bughunt
     def test_old_okr_review_capacity_read_is_in_the_before_set(self):  # HB-013: before_paths misses a short path on a line with no "mock-data/", so a dropped input passes
         te = load_te()
         path = ".claude/skills/okr-review/SKILL.md"
@@ -59,7 +58,6 @@ class TestHB013(unittest.TestCase):
 
 
 class TestHB014(unittest.TestCase):
-    @bughunt
     def test_every_key_a_skill_uses_is_declared_in_data_it_reads(self):  # HB-014: okr-review draft mode uses planning.capacity but doesn't declare it
         cc = load("cc_bughunt", REPO / "scripts" / "check-config.py")
         keys = cc.load_source_keys()

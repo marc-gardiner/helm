@@ -111,6 +111,7 @@ def key_widenings(paths, config):
     return out
 
 TOKEN = re.compile(r"`([^`]+)`")
+SHORT_PATH = re.compile(r"[\w.-]+(?:/[\w.-]+)+\.(?:json|md)")
 
 
 def git_show(ref, path):
@@ -127,10 +128,16 @@ def base_skills(ref):
 
 def before_paths(text):
     """mock-data paths named in a skill's old text, including the short forms
-    used after a full path on the same line (`flow.json`, `career/engineers.json`)."""
+    used after a full path on the same line (`flow.json`, `career/engineers.json`)
+    and folder-qualified names on any line (`planning/capacity.json`) that exist
+    under mock-data/."""
     paths = []
     for line in text.splitlines():
         if "mock-data/" not in line:
+            # A folder-qualified fixture name (`planning/capacity.json`) is enough to find
+            # the file even with no full path on the line; bare names still need one.
+            paths += [f"mock-data/{tok}" for tok in TOKEN.findall(line)
+                      if SHORT_PATH.fullmatch(tok) and (REPO / "mock-data" / tok).is_file()]
             continue
         prev_dir = None
         for tok in TOKEN.findall(line):

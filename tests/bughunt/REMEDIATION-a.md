@@ -26,6 +26,7 @@ report that should be refused pass the share step, or let data the rules keep ou
 
 ### HB-100 · A private key on a wrapped or second `Sources:` line is never read, so the share passes
 
+- **Status:** fixed. `parse_report` now reads every `Sources:` line and the lines a long one wraps onto (non-blank, not a heading, not another header field), keeping order and dropping repeats.
 - **Anchor:** `scripts/report_parts.py:66` (`if line.strip().startswith("Sources:") and not out["sources"]`).
 - **What the code does:** `parse_report` takes the source keys from the first header line that starts with `Sources:`, and only from that line. Any later line is ignored.
 - **Failure scenario:** the header's Sources line is long (the sample `leads-note` lists 11 keys, `ops-calendar` 12), so an editor or a writer wraps it:
@@ -84,6 +85,7 @@ report that should be refused pass the share step, or let data the rules keep ou
 
 ### HB-104 · A private key in the Figures table's Source column doesn't fail the share
 
+- **Status:** fixed. `tier_problems` checks the header keys plus every key a Figures row cites (`rp.figure_keys`: the backticked keys, else the bare cell split on commas), and fails a Figures key the header doesn't list. Ruling as written: the template says Sources lists every key read, so a Figures key outside it fails closed. No sample report changes result (every Figures key in `tests/baseline/` is already in its header, except `ops-calendar.md`'s "all sources", which is a private report anyway).
 - **Anchor:** `scripts/share-check.py:51-61` (`tier_problems` reads only `parsed["sources"]`, the header line).
 - **What the code does:** the share check decides the report's sources from the header's `Sources:` line alone. `parse_report` also returns the Figures rows, each with a `source` cell naming the key the number came from, but `tier_problems` never looks at them.
 - **Failure scenario:** a report's header says `Tier: internal` and `Sources: `okrs``, and its Figures table has `| oneonone.topics | open 1:1 topics | 4 | `people.one-on-ones` | |`. The report itself says it used a private key, yet `share-check.py --share leads` prints `safe to share with the leads`. Expected: exit 1, `FAIL  source `people.one-on-ones` is private` (and the understated-tier line). Test: `TestHB104.test_private_key_in_the_figures_source_column_fails_the_share`.

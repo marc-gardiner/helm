@@ -55,14 +55,12 @@ class GateTest(unittest.TestCase):
 
 
 class TestHB100(GateTest):
-    @bughunt
     def test_private_key_on_a_wrapped_sources_line_fails_the_share(self):  # HB-100: keys after the first Sources line are never read
         text = HEADER + "Sources: `okrs`, `metrics.dora`,\n  `people.one-on-ones`\n\n## Summary\n- The squad is steady.\n"
         code, out, err = self.share(self.report(text))
         self.assertEqual(code, 1, out + err)
         self.assertIn("people.one-on-ones", out)
 
-    @bughunt
     def test_private_key_on_a_second_sources_line_fails_the_share(self):  # HB-100: a second Sources: line is ignored
         text = HEADER + "Sources: `okrs`\nSources: `people.one-on-ones`\n\n## Summary\n- The squad is steady.\n"
         code, out, err = self.share(self.report(text))
@@ -130,7 +128,6 @@ class TestHB103(GateTest):
 
 
 class TestHB104(GateTest):
-    @bughunt
     def test_private_key_in_the_figures_source_column_fails_the_share(self):  # HB-104: only the header Sources line is read
         text = (HEADER + "Sources: `okrs`\n\n## Summary\n- 4 open topics.\n\n## Figures\n\n"
                 "| Fact id | Figure | Value | Source | Check |\n|---|---|---|---|---|\n"

@@ -6,8 +6,12 @@
 Fails (exit 1) when any of these is true:
   - the header has no `Tier:`, or says `private`
   - the header has no `Sources:` keys, or a listed key's tier (docs/SOURCES.md)
-    is private or unknown
+    is private or unknown. Every `Sources:` line counts, and the lines a long
+    one wraps onto.
+  - the Figures table's Source column cites a key the header doesn't list; that
+    key's tier counts too
   - the header tier is less strict than the strictest tier of its sources
+    (header keys and Figures keys together)
   - the leak check finds a person's or customer's name, or can't run
 
 The leak check is the `checks.leak` source: a `command` run with the report's path
@@ -50,8 +54,14 @@ def tier_problems(parsed, meta):
         problems.append("the header tier is private")
     if not parsed["sources"]:
         problems.append("the header has no 'Sources:' keys, so its tier can't be confirmed")
+    keys = list(parsed["sources"])
+    for row in parsed["figures"]:  # a Figures row's Source is a key the report read too (HB-104)
+        for key in rp.figure_keys(row):
+            if key not in keys:
+                keys.append(key)
+                problems.append(f"the Figures table cites `{key}`, which the header's Sources line doesn't list")
     source_tiers = []
-    for key in parsed["sources"]:
+    for key in keys:
         t = (meta.get(key) or {}).get("tier")
         if t is None:
             problems.append(f"source `{key}` has no tier in docs/SOURCES.md")

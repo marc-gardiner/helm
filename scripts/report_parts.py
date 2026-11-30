@@ -47,24 +47,39 @@ def split_row(line):
 def parse_report(text):
     """{title, config, as_of, tier, sources[], figures[], figures_found} from a report's text.
 
-    Each figure is {fact_id, figure, value, source, check, line}. Missing header
-    fields are None; a report with no `## Figures` heading has figures_found False.
+    `sources` is every backticked key on every `Sources:` line of the header, and on
+    the lines a long Sources line wraps onto (up to a blank line or another field),
+    in order, without repeats. Each figure is {fact_id, figure, value, source, check,
+    line}. Missing header fields are None; a report with no `## Figures` heading has
+    figures_found False.
     """
     lines = text.splitlines()
     out = {"title": None, "config": None, "as_of": None, "tier": None, "sources": [],
            "figures": [], "figures_found": False}
+    in_sources = False  # inside a Sources: line that may wrap onto the next lines
     for line in lines:  # the header: everything before the first "## " heading
         if line.startswith("## "):
             break
         if line.startswith("# ") and out["title"] is None:
             out["title"] = line[2:].strip()
+            in_sources = False
             continue
+        is_field = False
         for name, pat in FIELD.items():
             m = pat.search(line)
-            if m and out[name] is None:
-                out[name] = m.group(1).strip()
-        if line.strip().startswith("Sources:") and not out["sources"]:
-            out["sources"] = BACKTICK.findall(line)
+            if m:
+                is_field = True
+                if out[name] is None:
+                    out[name] = m.group(1).strip()
+        if line.strip().startswith("Sources:"):
+            # every Sources: line counts, not only the first (HB-100)
+            in_sources = True
+            out["sources"] += [k for k in BACKTICK.findall(line) if k not in out["sources"]]
+        elif in_sources and line.strip() and not is_field and not line.startswith("#"):
+            # a wrapped Sources line: its keys are sources too (HB-100)
+            out["sources"] += [k for k in BACKTICK.findall(line) if k not in out["sources"]]
+        else:
+            in_sources = False
     start = next((i for i, l in enumerate(lines) if l.strip().lower() == "## figures"), None)
     if start is None:
         return out
@@ -88,6 +103,13 @@ def parse_report(text):
         row["line"] = n + 1
         out["figures"].append(row)
     return out
+
+
+def figure_keys(figure):
+    """The source keys a Figures row cites: its backticked keys, else the bare cell split on commas."""
+    cell = figure.get("source") or ""
+    keys = BACKTICK.findall(cell) or [k for k in (c.strip() for c in cell.split(",")) if k]
+    return [k.strip() for k in keys if k.strip()]
 
 
 def read_report(path):

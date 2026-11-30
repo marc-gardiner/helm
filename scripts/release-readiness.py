@@ -14,7 +14,8 @@ release checklist):
   - rollback: GAP when the checklist has `has_rollback: false`.
   - post-release monitoring: GAP when `has_post_release_monitoring: false`.
   - every checklist item: `evidence` (with the reference), `skipped` (with the
-    reason), or open. An open item that needs evidence on a release whose date
+    reason), or open. An empty or null `evidence` or `skipped_reason` counts as
+    missing, so the item is open. An open item that needs evidence on a release whose date
     has passed is `no evidence`; on an upcoming release it is `not yet`.
 
 Freeze readiness (`--freeze START END`, inclusive ISO dates): the releases dated
@@ -93,9 +94,10 @@ def assess_release(release, checklists, today):
         items = []
         for it in st["items"]:
             step = done.get((st["name"], it["text"]))
-            if step and "evidence" in step:
+            # A blank or null reference is no evidence, and a blank reason is no skip.
+            if step and str(step.get("evidence") or "").strip():
                 status, detail = "evidence", step["evidence"]
-            elif step and "skipped_reason" in step:
+            elif step and str(step.get("skipped_reason") or "").strip():
                 status, detail = "skipped", step["skipped_reason"]
                 skipped.append({"stage": st["name"], "item": it["text"], "reason": detail})
             else:

@@ -180,7 +180,6 @@ class TestHB325(unittest.TestCase):
     """release-readiness: a step with empty or null evidence, or an empty skip reason, counts as
     evidenced / skipped on purpose."""
 
-    @bughunt
     def test_empty_evidence_and_reason_are_no_evidence(self):  # HB-325: "" / null evidence counts as evidence
         with tempfile.TemporaryDirectory() as d:
             data = json.loads((REPO / "mock-data" / "release" / "checklists.json").read_text(encoding="utf-8-sig"))

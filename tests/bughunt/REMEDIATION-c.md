@@ -504,6 +504,7 @@ listed in each section.
 - **Fix:** test the values, not the keys: `if step and str(step.get("evidence") or "").strip(): ...` / `elif step and str(step.get("skipped_reason") or "").strip(): ...`. Why it works: a blank reference is not a reference.
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `skipped_reason`, `evidence`, `no evidence`, `no-evidence`; git log `release-readiness`, `evidence`.
+- **Status:** fixed. `assess_release` tests the values, not the keys: a step counts as evidenced only when `evidence` is a non-blank value, and as skipped only when `skipped_reason` is; otherwise the item is open (no evidence on a shipped release). The fixture has no blank values, so the sample report and N6 tests are unchanged.
 
 ### HB-326 · backlog-health: with no data for `decisions`, a ticket a notice needs is proposed for auto-close and nothing says so
 

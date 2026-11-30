@@ -38,7 +38,7 @@ Built and tested on mock data (see `CHANGELOG.md`). Still open:
 - [ ] **`exec-brief --audience manager` branded deck** — runs through the Riva brand skill in the Riva workspace
 - [ ] **Re-run the item script** against the real TODO and backlog and map any new items (plan definition of done)
 - [ ] **Plan open questions for Marc** — where real reports go, reuse vs port the Riva checks, team-level workload only (built that way), `project-charter` timing (a first version is built), Phase 1 scope
-- [ ] **Tier choices to confirm** — `career.engineers` is private, which makes the full `flow-audit` and `operating-rhythm` reports private (`flow-stats.py --no-private` gives an internal version); the freeze window is an argument to `release-readiness` because only `people.leave` (private) holds it
+- [ ] **Tier choice to confirm** — the freeze window is an argument to `release-readiness` because only `people.leave` (private) holds it. (Settled 2026-11-29: `career.engineers` stays private, so the full `flow-audit` and `operating-rhythm` reports are private; `flow-stats.py --no-private` gives the internal version for leads.)
 
 ## Mock test data
 

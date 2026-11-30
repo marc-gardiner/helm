@@ -113,7 +113,6 @@ class TestHB321(unittest.TestCase):
     """principles-gate: no data for `decisions` silently skips the logged-break check (a hidden break
     passes); a docs `principles` is a false FAIL instead of exit 2."""
 
-    @bughunt
     def test_hidden_break_with_no_decisions_data_is_not_a_silent_pass(self):  # HB-321: decisions none/docs
         with tempfile.TemporaryDirectory() as d:
             draft = write(d, "draft.md", hidden_break(ADR))
@@ -124,7 +123,6 @@ class TestHB321(unittest.TestCase):
                 code, out, err = run("principles-gate", draft, "--config", cfg)
                 self.assertIn("no data for decisions", out + err, f"{entry}: exit {code}\n{out}")
 
-    @bughunt
     def test_docs_principles_exits_2_no_data(self):  # HB-321: docs principles -> FAIL "P5 is not a principle"
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d, {"principles": DOCS})
@@ -138,7 +136,6 @@ class TestHB322(unittest.TestCase):
     """principles-gate: a Decision record id the log doesn't have (a typo, lower case) turns the
     logged-break check off, so a hidden break passes."""
 
-    @bughunt
     def test_decision_record_id_not_in_the_log_fails(self):  # HB-322: DEC-04 / dec-004 -> PASS
         with tempfile.TemporaryDirectory() as d:
             base = hidden_break(ADR).replace("# DEC-004 — Defer", "# Defer")
@@ -155,7 +152,6 @@ class TestHB323(unittest.TestCase):
     """principles-gate: an initiative test 'answered' with TBD. / **TBD** / a backticked placeholder /
     TODO: passes."""
 
-    @bughunt
     def test_placeholder_answers_fail(self):  # HB-323: "TBD." passes as an answer to T1
         with tempfile.TemporaryDirectory() as d:
             for ans in ("TBD.", "**TBD**", "`{which key result, by how much}`", "TODO: fill in"):

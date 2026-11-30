@@ -119,7 +119,8 @@ def check(text, principles, decisions, initiative=None):
         for m in initiative.get("milestones") or []:
             if m["id"] not in firsts:
                 problems.append(f"milestone '{m['id']}' of {initiative['id']} is not in the Milestones table")
-    return {"passed": not problems, "problems": problems, "milestones": len(rows), "breaks": g["breaks"]}
+    return {"passed": not problems, "problems": problems, "milestones": len(rows), "breaks": g["breaks"],
+            "no_data": g["no_data"]}
 
 
 def main(argv=None):
@@ -160,6 +161,8 @@ def main(argv=None):
     else:
         print(f"charter-check: {path}")
         print(f"  milestones: {result['milestones']}; breaks: {', '.join(result['breaks']) or 'none'}")
+        if result["no_data"]:
+            print(f"  {pg.NO_DECISIONS}")
         for p in result["problems"]:
             print(f"  FAIL  {p}")
         print("PASS" if result["passed"] else "FAIL")

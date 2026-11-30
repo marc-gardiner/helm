@@ -453,6 +453,7 @@ listed in each section.
 - **Fix:** in `load_inputs`, test both keys with `fact_tool.no_data`. Raise for `principles` as now (exit 2). For `decisions`, return a flag; `gate()` puts `no_data: ["decisions"]` in its result and `main()` prints `  no data for decisions: the logged-break check was not run` above PASS/FAIL. charter-check prints the same line (it calls `pg.gate`). Why it works: the gate stops reading "no list" as "no breaks logged".
 - **Ruling needed:** yes, ordinary — pass with a note, or fail, when `decisions` has no data. Pick pass with the note: rule 4 says skip and say so. **Owner decision:** no.
 - **Greps:** `principles-gate`, `load_inputs`, `logged`, `no data for principles`, `no data for decisions`; git log `principles`, `charter`.
+- **Status:** fixed. Ruling taken as picked (pass with a note: rule 4 says skip and say so). `load_inputs` tests both keys with `fact_tool.no_data`: `principles` with no data (none or a placeholder) raises, so exit 2 `no data for principles`; `decisions` with no data comes back as None, `gate()` skips check 4 and returns `no_data: ["decisions"]`, and both principles-gate and charter-check print `no data for decisions: the logged-break check (a break the decision record logs) was not run` above PASS/FAIL. The architecture-decision SKILL.md tells the report to say so.
 
 ### HB-322 · principles-gate: a Decision record id the log doesn't have (a typo, lower case) turns the logged-break check off
 
@@ -465,6 +466,7 @@ listed in each section.
 - **Fix:** in `subject_decisions`, read the id-shaped tokens (`[A-Za-z]+-?\d+`) on the `**Decision record:**` line and upper-case them; known ones are subjects, unknown ones are returned separately and `gate()` adds a problem for each. Match the title case-insensitively too, but don't flag unknown ids there (titles hold other ids, like ADR numbers). Why it works: the line meant to name the record can no longer silently name nothing.
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `Decision record`, `subject_decisions`, `ids_in`, `typo`; git log `principles`.
+- **Status:** fixed. `subject_decisions` returns (subjects, unknown): ids match the log in any case (title and Decision record line); an id-shaped token (`\b[A-Za-z]{2,}-\d+\b`) on the `**Decision record:**` line that is not in `decisions` is a FAIL "the draft names DEC-04 as its decision record, which is not in `decisions`". Unknown ids in the title are not flagged. `none` on the line is fine. Not run when `decisions` has no data.
 
 ### HB-323 · principles-gate: an initiative test "answered" with TBD. / **TBD** / a backticked placeholder / TODO: passes
 
@@ -477,6 +479,7 @@ listed in each section.
 - **Fix:** before matching, strip Markdown wrappers (`*`, `_`, `` ` ``) and trailing punctuation (`.:;!`) from the answer, then match a placeholder at the start rather than the whole answer: `^(\{.*\}|tbd|tbc|todo|\?+|-+|n/?a)\b` on the cleaned text (so "TBD - ask Product" and "TODO: ..." fail too). Why it works: the check reads the words, not the formatting around them.
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `PLACEHOLDER`, `TBD`, `placeholder`, `not answered`, `initiative test`; git log `principles`, `placeholder`.
+- **Status:** fixed. `is_placeholder()` strips `*`, `_`, backticks and edge punctuation, then fails an answer that is empty or starts with `{...}`, TBD, TBC, TODO, n/a (each as a whole word), `?` or `-`. The docstring says so.
 
 ### HB-324 · charter-check: a milestone owner written as a gap, or as "all four squads", passes
 

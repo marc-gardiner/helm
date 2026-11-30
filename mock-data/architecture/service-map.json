@@ -104,7 +104,7 @@
     { "from": "ledger", "to": "growth", "via": "experiment-wrapper", "mode": "collaboration", "friction": "high", "reason": "deprioritised under Growth WIP" }
   ],
   "observations": [
-    "payment-intents-api and the experimentation platform are both platform-shaped capabilities owned by stream-aligned squads. Both feed the Unified Checkout critical path. Both are why one stream team's sprint priorities gate another team's delivery — the single largest recurring source of cross-team friction in the department.",
+    "Three platform-shaped capabilities are owned by stream-aligned squads: payment-intents-api (Ledger), experimentation-platform and data-warehouse-and-pipelines (both Growth). Two of them (payment-intents-api, experimentation-platform) feed the Unified Checkout critical path. They are why one stream team's sprint priorities gate another team's delivery — the single largest recurring source of cross-team friction in the department.",
     "No team owns the checkout flow end to end. Three implementations is the org chart printed onto the product. Unified Checkout is fixing the code; nothing is fixing the ownership.",
     "Platform is a real platform team but is the binding capacity constraint (15 net feature sprints in FY27 Q1). A platform team that cannot serve at the rate its consumers need is a structural under-investment, not a throughput problem.",
     "Three of eight services are bus-factor-1 (payment-intents-api, ci-cd-pipeline, data-warehouse-and-pipelines). Two of the three are platform-shaped capabilities in stream teams — the misplacement and the concentration are the same root cause."

@@ -115,7 +115,7 @@
   "notes": [
     "Growth on-call pool is only 2 people — single point of failure.",
     "Fully-loaded people cost includes salary, benefits, and allocated overhead.",
-    "Two platform-shaped capabilities (payment-intents-api, experimentation platform) sit inside stream-aligned squads. Both are on the Unified Checkout critical path. See mock-data/architecture/service-map.json.",
+    "Three platform-shaped capabilities (payment-intents-api, experimentation-platform, data-warehouse-and-pipelines) sit inside stream-aligned squads. Two of them (payment-intents-api, experimentation-platform) are on the Unified Checkout critical path. See mock-data/architecture/service-map.json.",
     "Lead spans are all within norms (5-7); the structural pressure is cognitive-load breadth, not span."
   ]
 }

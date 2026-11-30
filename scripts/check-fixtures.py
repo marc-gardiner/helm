@@ -146,6 +146,35 @@ def check_org(c):
     monthly = sum(s["monthly_people_cost_usd"] for s in squads)
     c.check(f, "totals.monthly_people_cost_usd", t["monthly_people_cost_usd"], monthly)
     c.check(f, "totals.annualised_people_cost_usd", t["annualised_people_cost_usd"], monthly * 12)
+    check_misplaced_platform(c)
+
+
+NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+
+
+def check_misplaced_platform(c):
+    """How many platform-shaped capabilities sit in stream teams, and how many of those are
+    on the Unified Checkout critical path, as the org notes and the service map state it
+    (the same rule as scripts/org-move.py: a platform-capability owned by a non-platform squad)."""
+    org = c.json("org.json")
+    sm = c.json("architecture/service-map.json")
+    types = {s["id"]: s.get("type") for s in org["squads"]}
+    misplaced = [s for s in sm["services"] if s["shape"] == "platform-capability"
+                 and s.get("owning_squad") in types and types[s["owning_squad"]] != "platform"]
+    on_path = [s for s in misplaced if "unified-checkout" in s.get("on_critical_path", [])]
+    words = "|".join(NUMBER_WORDS)
+    for where, texts in (("org.json notes", org["notes"]), ("architecture/service-map.json observations", sm["observations"])):
+        for text in texts:
+            m = re.search(rf"\b({words}) platform-shaped capabilities", text, re.I)
+            if not m:
+                continue
+            c.check(where, "platform-shaped capabilities in stream teams", NUMBER_WORDS[m.group(1).lower()], len(misplaced))
+            for s in misplaced:
+                c.check(where, f"names {s['id']}", s["id"] in text, True)
+            m2 = re.search(rf"\b({words}) of them\b[^.]*critical path", text, re.I)
+            c.check(where, "states how many are on the Unified Checkout critical path", bool(m2), True)
+            if m2:
+                c.check(where, "of those, on the Unified Checkout critical path", NUMBER_WORDS[m2.group(1).lower()], len(on_path))
 
 
 def check_dependency_edges(c):

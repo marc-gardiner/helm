@@ -87,7 +87,6 @@ def bus_json(cfg):
 
 
 class TestHB222(unittest.TestCase):
-    @bughunt
     def test_system_with_no_owner_is_not_one_departure_away(self):  # HB-222: raw bus factor 0 reads as "one-away", no pair, no gap
         def add(k):
             k["systems"].append({"id": "orphan-svc", "squad": "ledger", "criticality": "critical",

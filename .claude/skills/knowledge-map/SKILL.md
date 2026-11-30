@@ -28,9 +28,9 @@ list and a transfer plan.
 
 ## Definition of done
 
-- [ ] Table of critical/high systems **plus any system at raw bus factor 1, whatever its criticality** (e.g., in the mock data, data-warehouse-and-pipelines is "medium" but has one owner and no secondary): primary owners, secondary owners, raw bus factor, **effective** bus factor (adjusted for lead status and flight risk), criticality.
-- [ ] Ranked risk list: systems at hard bus-factor-1, then "one departure away".
-- [ ] **Teaching pairs as the transfer plan**: for every at-risk system (raw 1, or effective below 2), a pair — teacher (the primary whose knowledge is most likely to walk out) and learner — from `scripts/bus-factor.py`, with the vehicle (a real change or a planned initiative), how (pair on it, learner drives, teacher reviews) and roughly how long. A system with no possible learner shows "gap".
+- [ ] Table of critical/high systems **plus any system at raw bus factor 0 or 1, whatever its criticality** (e.g., in the mock data, data-warehouse-and-pipelines is "medium" but has one owner and no secondary): primary owners, secondary owners, raw bus factor, **effective** bus factor (adjusted for lead status and flight risk), criticality.
+- [ ] Ranked risk list: systems nobody owns ("none": raw bus factor 0 or no named primary, counted by the script as no-owner), then hard bus-factor-1, then "one departure away".
+- [ ] **Teaching pairs as the transfer plan**: for every at-risk system (nobody owns it, raw 1, or effective below 2), a pair — teacher (the primary whose knowledge is most likely to walk out) and learner — from `scripts/bus-factor.py`, with the vehicle (a real change or a planned initiative), how (pair on it, learner drives, teacher reviews) and roughly how long. A system with no possible learner shows "gap"; a system nobody owns has teacher "gap" (nobody is left to teach) and a learner from the same squad, or "gap".
 - [ ] Owner check: each system's squad against `org.ownership-claims` (or the world-model snapshot in `<output_dir>` when one exists; otherwise say "no snapshot"). A disputed owner is a finding: a transfer inside the wrong team doesn't fix it.
 - [ ] With `--compare <report>`: the at-risk systems here vs the hand-run report — same, missing, extra — and an explanation for each difference.
 - [ ] Cross-reference: which of these trace to the same root cause as the delegation coaching (`leads.profiles`) and retention watch (`attrition-watch`).
@@ -56,7 +56,7 @@ list and a transfer plan.
    **Every number in the report comes from this script.** Copy its notes ("no
    data for ...", "no snapshot") into the report.
 1. **Effective bus factor** — the script applies these rules; state them and each system's adjustment: start from the raw count of primary owners. Subtract for: a primary who is now a squad lead (less hands-on, count 0.5), a primary who is high flight risk (count 0.5 — e.g., in the mock data, bella-cruz on experimentation-platform), a secondary who is high flight risk (does not count as coverage), a system with no secondary at all (−0.5). State the adjustment. If `career.retention-signals` has no data, say so in the report and skip the flight-risk adjustment (do not guess who is a flight risk).
-2. **Rank** — hard bus-factor-1 on a critical system first; then effective-1; then "one departure away".
+2. **Rank** — a system nobody owns first (tier "none": nobody can change it, so it is worse than one departure away); then hard bus-factor-1 on a critical system; then effective-1; then "one departure away".
 3. **Transfer plan (teaching pairs)** — start from the script's teacher and learner
    for each at-risk system. Keep them unless the evidence says otherwise (the
    learner is already stretched, or is on the watch list): then pick another and

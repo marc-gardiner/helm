@@ -180,7 +180,6 @@ class TestHB332(unittest.TestCase):
 class TestHB333(unittest.TestCase):
     """risk-signals: a system nobody owns (bus_factor 0, primary []) is in no risk fact."""
 
-    @bughunt
     def test_system_with_no_owner_is_named_in_a_risk_fact(self):  # HB-333: bus factor 0 is invisible
         data = json.loads((REPO / "mock-data" / "knowledge" / "ownership.json").read_text(encoding="utf-8-sig"))
         data["systems"].append({"id": "orphan-svc", "squad": "ledger", "criticality": "critical",

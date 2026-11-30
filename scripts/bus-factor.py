@@ -10,8 +10,10 @@ is a squad lead counts 0.5; a primary who is high flight risk counts 0.5; a
 high-flight-risk secondary is not coverage; no coverage at all is -0.5. Flight risk
 is skipped (and said so) when `career.retention-signals` has no data.
 
-At risk = raw bus factor 1 ("hard") or effective below 2 ("one departure away").
-Teaching pair for each: the teacher is the primary whose knowledge is most likely
+At risk = nobody owns it ("none": raw bus factor 0 or no named primary), raw bus
+factor 1 ("hard"), or effective below 2 ("one departure away"), ranked in that
+order. A "none" system has no one to teach: its teacher is "gap" and its learner
+is picked from the same-squad pool below (or "gap"). Teaching pair for the others: the teacher is the primary whose knowledge is most likely
 to walk out (a lead or high flight risk first); the learner is the first secondary
 who counts as coverage, else the same-squad engineer at E3 or above with the
 fewest system roles (then lower flight risk, then longer tenure). A system the
@@ -26,7 +28,8 @@ or without its `system:` / `repo:` prefix; see team_data.find_snapshot).
 report does not mention, and which systems it mentions that are not at risk
 here. The new report explains each difference.
 
-Fact ids: knowledge.systems, knowledge.hard-bf1, knowledge.one-away,
+Fact ids: knowledge.systems, knowledge.no-owner, knowledge.hard-bf1 (raw exactly 1),
+knowledge.one-away,
 knowledge.compare.missing and knowledge.compare.extra (with --compare),
 knowledge.raw.<system>, knowledge.effective.<system>, knowledge.teacher.<system>,
 knowledge.learner.<system>. Read-only. Standard library only.
@@ -92,9 +95,24 @@ def run(cfg, squad=None):
         eff = sum(parts) - (0.5 if not cover else 0)
         if not cover:
             why.append("no coverage: -0.5")
-        tier = "hard" if raw == 1 else ("one-away" if eff < 2 else "ok")
+        # Nobody owns it (raw 0 or no named primary) is its own tier, ranked before bus factor 1:
+        # there is no one left to depart, so it is not "one departure away" (HB-222).
+        tier = "none" if raw == 0 or not primary else "hard" if raw == 1 else ("one-away" if eff < 2 else "ok")
+
+        def pool_learner():
+            team = s.get("squad")
+            pool = [pid for pid, p in people.items()
+                    if p.get("team") == team and not p.get("lead") and pid not in primary
+                    and td.LEVEL_RANK.get(p.get("level"), 0) >= 3 and risk_of(pid) != "high"]
+            pool.sort(key=lambda pid: (roles.get(pid, 0), td.RISK_RANK.get(risk_of(pid), 0),
+                                       -(people[pid].get("tenure") or 0)))
+            return pool[0] if pool else None
+
         teacher = learner = None
-        if tier != "ok" and primary:
+        if tier == "none":
+            teacher = "gap"
+            learner = cover[0] if cover else pool_learner()
+        elif tier != "ok":
             teacher = min(primary, key=lambda pid: (weight(pid, people, risk_of)[0], primary.index(pid)))
             given = s.get("learner")
             # A source pair passes the same house rules as one picked here (HB-223).
@@ -108,13 +126,7 @@ def run(cfg, squad=None):
             elif cover:
                 learner = cover[0]
             else:
-                team = s.get("squad")
-                pool = [pid for pid, p in people.items()
-                        if p.get("team") == team and not p.get("lead") and pid not in primary
-                        and td.LEVEL_RANK.get(p.get("level"), 0) >= 3 and risk_of(pid) != "high"]
-                pool.sort(key=lambda pid: (roles.get(pid, 0), td.RISK_RANK.get(risk_of(pid), 0),
-                                           -(people[pid].get("tenure") or 0)))
-                learner = pool[0] if pool else None
+                learner = pool_learner()
         owner, status = own.owner(sid)
         claim = "agreed" if status == "agreed" else status
         if status == "agreed" and owner != s.get("squad"):
@@ -128,10 +140,11 @@ def run(cfg, squad=None):
         if teacher:
             facts[f"knowledge.teacher.{sid}"] = teacher
             facts[f"knowledge.learner.{sid}"] = learner or "gap"
-    order = {"hard": 0, "one-away": 1, "ok": 2}
+    order = {"none": 0, "hard": 1, "one-away": 2, "ok": 3}
     crit = {"critical": 0, "high": 1, "medium": 2, "low": 3}
     rows.sort(key=lambda r: (order[r["tier"]], crit.get(r["criticality"], 4), r["effective"], r["id"]))
     facts["knowledge.systems"] = len(rows)
+    facts["knowledge.no-owner"] = sum(1 for r in rows if r["tier"] == "none")
     facts["knowledge.hard-bf1"] = sum(1 for r in rows if r["tier"] == "hard")
     facts["knowledge.one-away"] = sum(1 for r in rows if r["tier"] == "one-away")
     return facts, {"notes": notes, "systems": rows, "ownership_basis": own.basis, "snapshot": own.snapshot}

@@ -26,7 +26,8 @@ Rules (the same every run, so figures can be re-checked):
     that gives the week the most focus minutes (ties: fewer short gaps, then the
     original slot, then the earliest). Every move has another attendee, so every
     move is marked "needs their OK". No other meeting moves.
-  - *Organizer group*: engineering = the calendar owner, a squad lead in `org`, or
+  - *Organizer group*: who booked each meeting (meetings only, so the groups add
+    up to rhythm.meetings). Engineering = the calendar owner, a squad lead in `org`, or
     an engineer in `career.engineers`; anyone else is outside engineering. With
     no data for `org` or `career.engineers` (none, docs, mcp) the two can't be
     told apart: the engineering/outside facts are left out and only the
@@ -250,7 +251,9 @@ def compute(config=None):
     facts["rhythm.moves"] = len(res["moves"])
     facts["rhythm.moves-without-ok"] = sum(1 for m in res["moves"] if not m["needs_their_ok"])
 
-    by_org = Counter(e.get("organizer_id") for e in events)
+    # Who books the meetings counts meetings only (HB-214): a focus block or a declined event is
+    # not a meeting anyone booked on the owner, so engineering + outside = rhythm.meetings.
+    by_org = Counter(e.get("organizer_id") for e in events if is_meeting(e))
     groups = {"engineering": Counter(), "outside": Counter()}
     for pid, n in by_org.items():
         g = "engineering" if pid == owner or pid in leads or pid in engineers else "outside"

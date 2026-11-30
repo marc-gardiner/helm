@@ -36,7 +36,7 @@ register and the dates the decisions are due.
 - [ ] Register table sorted by exposure. Top risks written up in detail.
 - [ ] "Changes since last scan" and "This week" (the 1–3 risks whose act-by date is closest).
 - [ ] Header from `templates/_header.md` and the Summary block; a Figures table for every number, each from `python scripts/risk-signals.py` or `python scripts/release-readiness.py`; `python scripts/claims-check.py` and `python scripts/drift-check.py` pass.
-- [ ] Escalation hot spots (team and product with the most escalations in 90 days), bus-factor-1 systems, and freeze readiness walked as risk sources.
+- [ ] Escalation hot spots (team and product with the most escalations in 90 days), systems nobody owns (`risk.no-owner`: bus factor 0, ranked above bus factor 1), bus-factor-1 systems, and freeze readiness walked as risk sources.
 - [ ] Report written to `<output_dir>/risk-scan-<scope>-<date>.md`.
 
 ### Leads version (`--share leads`)
@@ -57,7 +57,7 @@ register and the dates the decisions are due.
 - `career.lead-levels` — key-person / retention risk
 - `finops.*` — budget / commitment risk
 - `security.posture` — compliance deadlines (e.g., in the mock data, SOC 2 remediation 2026-10-01), unowned critical vulns, PCI scoping
-- `knowledge.ownership` + `career.retention-signals` — bus-factor-1 systems and flight risk on their owners
+- `knowledge.ownership` + `career.retention-signals` — systems nobody owns, bus-factor-1 systems, and flight risk on their owners
 - `support.tickets` — customer-facing risk (rising clusters, churn threats)
 - `hiring.pipeline` — reqs open past target that a mitigation depends on
 - `incidents.escalations` — escalation hot spots by team and product over 90 days (counts only; never the `customer` fields)
@@ -114,7 +114,7 @@ before a launch.
 
 ### 4 — Assemble and rank
 Fill `templates/risk-register.md`. Sort by exposure. Detail the top risks. Write
-"changes since last scan" and "this week". Every count (escalations, bus-factor-1
+"changes since last scan" and "this week". Every count (escalations, no-owner and bus-factor-1
 systems, freeze items, release gaps) comes from `python scripts/risk-signals.py` or
 `python scripts/release-readiness.py`, with a `--fact` Check in the Figures table.
 

@@ -96,7 +96,7 @@ Fill `templates/project-charter.md` with a Figures table, then run
 
 ## House rules
 
-- Every milestone has one owner: one role or team named in `org` (a reporting-line role, a squad, or "<squad> lead"). "All" is not an owner, nor is a gap; `charter-check` fails both.
+- Every milestone has one owner. "All" is not an owner; neither is a team with no named role. The owner is one role named in `org` (a reporting-line role or "<squad> lead"); `charter-check` fails "all", a bare team, a gap or TBD, and a person's name.
 - Exit tests are checks, not activities. "Integration done" is an activity; "contract tests pass in staging" is a test.
 - Weigh the change on people and process, not just technology: who has to learn something, which meeting or step changes.
 - The charter names the principles it breaks. Hiding a break to pass the gate defeats the gate.

@@ -174,6 +174,14 @@ class TestHB324(unittest.TestCase):
                 self.assertEqual(code, 1, f"{owner!r}: {out}")
                 self.assertIn("ga-cutover", out)
 
+    def test_bare_team_fails_and_team_lead_passes(self):  # HB-324 follow-up: the house rule, "neither is a team with no named role"
+        with tempfile.TemporaryDirectory() as d:
+            for owner, want in (("Platform", 1), ("platform", 1), ("Platform lead", 0), ("Director of Engineering", 0),
+                                ("priya-raman", 1)):
+                p = write(d, "charter.md", CHARTER.replace(GA_ROW, f"| ga-cutover | {owner} | 2026-09-22 |"))
+                code, out, _ = run("charter-check", p, "--initiative", "unified-checkout")
+                self.assertEqual(code, want, f"{owner!r}: {out}")
+
 
 class TestHB325(unittest.TestCase):
     """release-readiness: a step with empty or null evidence, or an empty skip reason, counts as

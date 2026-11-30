@@ -65,8 +65,10 @@ class TestFixtureCalendar(unittest.TestCase):
     def test_who_books_which_meetings(self):
         o = self.res["organizers"]
         self.assertEqual(o["outside"], {"pm-lee": 6, "vp-morgan": 6})
-        self.assertEqual(sum(o["engineering"].values()), 44)
-        self.assertEqual(o["engineering"]["marc"], 37)
+        # Meetings only (HB-214): marc's focus blocks and the declined event don't count.
+        self.assertEqual(sum(o["engineering"].values()), 35)
+        self.assertEqual(sum(o["engineering"].values()) + sum(o["outside"].values()), self.res["facts"]["rhythm.meetings"])
+        self.assertEqual(o["engineering"]["marc"], 29)
         self.assertEqual(o["engineering"]["jomo-adeyemi"], 1)
 
     def test_recording_coverage(self):

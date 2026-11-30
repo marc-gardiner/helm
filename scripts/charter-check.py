@@ -8,9 +8,11 @@ A charter passes when:
   1. it passes the principles gate (scripts/principles-gate.py: names every
      principle it breaks, answers each initiative test);
   2. its `## Milestones` table has an Owner column and every row has a real
-     owner: one named role or team from `org` (a `reporting_line[]` role such as
-     "Director of Engineering", a squad's `name` or `id`, or "<squad name> lead"),
-     any case, Markdown marks and edge punctuation ignored. Empty, a
+     owner: one named role from `org` (a `reporting_line[]` role such as
+     "Director of Engineering", or "<squad name or id> lead" such as "Platform
+     lead"), any case, Markdown marks and edge punctuation ignored. A bare team
+     ("Platform") is not an owner: a team with no named role is how a milestone
+     goes unowned (the project-charter house rule). Empty, a
      `{placeholder}`, GAP / TBD / TODO / unowned / none (with or without more
      words after), or anything starting with "all" fails. When `org` has no data
      only that placeholder check runs, and the output says "no data for org";
@@ -58,15 +60,16 @@ NO_OWNER = re.compile(r"^(\{|(all|gap|tbd|tbc|todo|unowned|none|nobody|n/?a)\b|-
 
 
 def owner_names(org):
-    """Lower-case names an owner cell may hold: the `reporting_line` roles, each squad's name and id,
-    and "<squad name> lead". None when `org` has no data."""
+    """Lower-case names an owner cell may hold: the `reporting_line` roles and "<squad name or id>
+    lead". A bare squad name or id is left out: a team with no named role is not an owner (house
+    rule). None when `org` has no data."""
     if ft.no_data(org) or not isinstance(org, dict):
         return None
     names = {str(r).lower() for r in org.get("reporting_line") or []}
     for sq in org.get("squads") or []:
         for n in (sq.get("name"), sq.get("id")):
             if n:
-                names |= {str(n).lower(), f"{n} lead".lower()}
+                names.add(f"{n} lead".lower())
     return names
 
 
@@ -76,7 +79,7 @@ def owner_problem(first, cell, names):
     if NO_OWNER.match(owner):
         return f"milestone '{first}' has no owner"
     if names is not None and owner.lower() not in names:
-        return f"milestone '{first}' has no owner: '{cell}' is not one role or team named in `org`"
+        return f"milestone '{first}' has no owner: '{cell}' is not one role named in `org` (a team needs a named role, e.g. '<team> lead')"
     return None
 
 

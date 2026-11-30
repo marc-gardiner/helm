@@ -371,3 +371,197 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - repo-standards: a sonar workflow with no `branches` filter (GitHub runs it on every push) counts as not scanning release branches. Whether "no filter" means "all" or "unknown" needs a ruling.
 - ci-usage `by_workflow` keys by repo/workflow, so a matrix workflow with two usage rows (e.g. linux and macOS SKUs) keeps only the last row in that table, and `rate_for` takes the first. No fixture has one.
 - Lane B: `scripts/team_data.py:129` `find_snapshot` uses `rglob("*world-model*.json")`, so a snapshot anywhere under `output_dir` (a scratch copy in a subfolder) is used, and it isn't run through check-snapshot. Failing input: a world-model snapshot that fails check-snapshot at `<output_dir>/sub/world-model-2026-09-01.json`; on the example config `tests/features/test_e7_knowledge_map.py::test_conflict_from_the_claims` and `test_e21_tech_debt.py::test_from_claims_with_the_conflict_named` then fail (seen during this hunt with a scratch file under `.untracked/bug-loop/scratch/`).
+
+## Batch 3 — governance, then strategy and backlog
+
+Area 4 (`decision-status.py`, `principles-gate.py`, `charter-check.py`, `release-readiness.py`)
+and area 5 (`backlog-health.py`, `okr-scorecard.py`, `ai-adoption.py`, `code-pain-match.py`),
+plus one batch-2 lead (ci-usage on a matrix workflow). The planted figures on the unchanged
+fixtures are all right (NOI-003 stale at 112 days, DEC-004 breaks P3, the auth-v2-cutover
+go/no-go and rollback GAPs, the GRW-315/316 pair, PLT-208 in revalidate, every OKR score).
+The finds are in two places. First, the four governance scripts load sources through
+`load-source.py` themselves and never got the HB-301 helper, so a `docs` or `mcp` key reads as
+an empty list. That matters more here than elsewhere: the fixtures' own `source` fields say the
+real decision records and principles are Markdown files, and a real `work.tickets` is a Jira MCP.
+Second, the two gates (principles-gate, charter-check) pass several planted faults.
+
+Repros: `tests/bughunt/test_hb_c_governance.py` (HB-320..325),
+`tests/bughunt/test_hb_c_strategy.py` (HB-326..329). Every repro fails with `HELM_BUGHUNT=1`
+for the reason stated and is skipped without it (`python tests/run-tests.py`: 22/22 passed;
+`check-config.py --strict --quiet`: 0 errors, 0 warnings).
+
+### Fix order
+
+| # | Bug | Id | Model | Why this order |
+|---|---|---|---|---|
+| 1 | decision-status, release-readiness: a docs/mcp key reads as empty; a none work.tickets stops the script | HB-320 | sonnet | Same shape as HB-301/302: use `fact_tool.no_data` per key |
+| 2 | principles-gate: no data for decisions skips the logged-break check silently; docs principles is a false FAIL | HB-321 | sonnet | Same helper as 1; charter-check calls the same `load_inputs` |
+| 3 | principles-gate: a Decision record id the log doesn't have turns the check off | HB-322 | sonnet | After 2 (same check) |
+| 4 | principles-gate: "TBD." / "**TBD**" / a backticked placeholder / "TODO:" pass as answers | HB-323 | sonnet | One regex and one clean-up step |
+| 5 | charter-check: "GAP (...)", "TBD.", "unowned.", "all four squads" pass as owners | HB-324 | opus | Needs the ruling below (what "all" covers); reuses 4's clean-up |
+| 6 | release-readiness: empty or null evidence / skip reason counts | HB-325 | sonnet | After 1 (same file) |
+| 7 | backlog-health: no data for decisions is never said | HB-326 | sonnet | Independent |
+| 8 | backlog-health: three alike tickets count twice and merge in a chain | HB-327 | opus | Needs the ruling below (how a group merges) |
+| 9 | backlog-health, okr-scorecard, ai-adoption: with the key none most fact ids exit 1 | HB-328 | sonnet | After 7 (same no-data branch in backlog-health) |
+| 10 | ci-usage: a matrix workflow costs every run at the first row's SKU | HB-329 | sonnet | Independent; `repo_rules.rate_for` and one table |
+
+### Known-bug check (run for every bug below)
+
+Same known sources as batches 1 and 2 (`CHANGELOG.md`, `ROADMAP.md`, `tests/RESULTS.md`,
+`tests/bughunt/REMEDIATION.md`, this file, `D:/helm/.untracked/bug-loop/backlog.md`, all three
+lanes' `.untracked/bug-loop/ledger.md` and `backlog.md`, lane A's `REMEDIATION-a.md`, lane B's
+`REMEDIATION-b.md`, the one `check-fixtures.py` warning), grepped for `decision-status`,
+`release-readiness`, `principles-gate`, `charter-check`, `backlog-health`, `okr-scorecard`,
+`ai-adoption`, `code-pain`, `rate_for`, `by_workflow`, `matrix`, `TBD`, `placeholder`, `GAP`,
+`auto-close`, `duplicate pair`, `skipped_reason`, `evidence`, `Decision record`, `unknown fact`,
+`decision_links`, `PLACEHOLDER`, `NO_OWNER`, `need(`; plus
+`git log fix/bug-loop-a fix/bug-loop-b fix/bug-loop-c --oneline -i --grep=<kw>` with
+`decision-status`, `release-readiness`, `principles`, `charter`, `backlog`, `okr`, `ai-adoption`,
+`code-pain`, `ci-usage`, `placeholder`, `rate_for`, `matrix`, `duplicate`, `evidence`.
+Hits: CHANGELOG feature lines and feature commits; ROADMAP's "A source key for pull-request
+activity" (PR links are "no data"; none of these bugs is about PR links); HB-301 / HB-302 /
+HB-318 (the same "no data" class, fixed in other scripts only: HB-301's anchor list is
+fact_tool, risk-signals, security-findings, ramp-tracker, manager-insights and script_kit;
+HB-318's is ci-usage and sonar-baseline); lane B's REMEDIATION-b "unknown fact" note
+(flow-stats `--against`, a different script); and this file's batch-2 lead on `by_workflow` /
+`rate_for` (HB-329 proves it). No match was a report of the same fault. Keywords per bug are
+listed in each section.
+
+---
+
+### HB-320 · decision-status and release-readiness: a docs or mcp key reads as an empty list; a none work.tickets stops the whole script
+
+- **Anchor:** `scripts/decision-status.py:53-56` (`need()` only checks `none`), `:109-110`; `scripts/release-readiness.py:69-72`, `:221-223`.
+- **What the code does:** `need()` raises "no data for <key>" when the loader returns `{"none": true}` and lets anything else through. For a `docs` source, a Markdown `file` or an `mcp` source the loader returns a placeholder dict (`{"files": [...], "note": "not JSON ..."}` or `{"mcp": ...}`), which passes, and `.get("decisions") or []` gives an empty list.
+- **Failure scenario:** (a) `decisions` as a docs source (the fixture's own `source` fields are `decisions/DEC-001.md:1`, so the real log is Markdown): `--fact decisions.in-flight` prints **0**, exit 0 — nothing in flight, nothing stale. (b) `work.tickets` as an mcp source (the plan's Jira): no ticket is found, so every in-flight record has no activity and `decisions.stale-ids` prints **NOI-002, NOI-003** — NOI-002 (active 8 days ago) is reported stale. (c) `release.checklists` as docs: `release.gaps.go-no-go` and `release.gaps.rollback` print **0** — the planted auth-v2-cutover GAPs vanish. (d) `work.tickets` mcp: `--freeze 2026-09-01 2026-09-30 --fact freeze.risky` prints **0** (it is 4). (e) `work.tickets` none: both scripts exit 1 "no data for work.tickets", so `decisions.breaks-principle-ids` (DEC-004) and `release.auth-v2-cutover.go-no-go` (GAP), which don't read tickets at all, can't be cited — the project-charter sample report cites the second.
+- **Should:** a key the script can't read gives `no data for <key>` for the facts that depend on it, exit 0; facts from other keys still print. decision-status: decisions missing → every `decisions.*` fact; tickets missing → `decisions.stale`, `stale-ids`, `idle-days.*`, `last-activity.*`. release-readiness: checklists missing → every `release.*` fact; tickets missing → `freeze.*` and the `rollout.*` ticket counts.
+- **Rule broken:** `CLAUDE.md:57-58` (rule 4: say "no data for <key>" and skip what depends on it); `docs/SOURCES.md:12`; HB-301 and HB-302's ruling ("no data for <key>", exit 0; a missing second key doesn't stop the first).
+- **Kind:** functional (false all-clear, a false stale flag) and non-functional (a valid config exits 1).
+- **Fix:** replace each `need()` with `fact_tool.no_data(data)` (import `fact_tool` as the other lane C scripts do). Keep a `missing` list; in `facts()` put `no data for <key>` on every fact that depends on a missing key, as listed above. In decision-status, `reconcile()` with no tickets must leave idle / last activity / stale unknown, not "no ticket, so stale". In release-readiness, `assess_release` never reads tickets, so run it as now and only skip the freeze and rollout ticket counts. The human table prints the "no data" line. Why it works: the placeholder is no longer mistaken for an empty list, and a missing key blanks only the figures that need it.
+- **Ruling needed:** no (HB-301 / HB-302 apply). **Owner decision:** no.
+- **Greps:** `decision-status`, `release-readiness`, `need(`, `no data for work.tickets`, `no data for decisions`, `placeholder`; git log `decision-status`, `release-readiness`, `no data`.
+
+### HB-321 · principles-gate: with no data for `decisions` the logged-break check is skipped and the draft passes; a docs `principles` is a false FAIL
+
+- **Anchor:** `scripts/principles-gate.py:136-143` (`load_inputs`: `decisions = [] if ... dec.get("none") else dec.get("decisions") or []`; `principles` only checked for `none`). Also reached from `scripts/charter-check.py:149`.
+- **What the code does:** check 4 ("every principle a decision record this draft is about breaks is in the Breaks line") looks the record up in `decisions`. When `decisions` is none, or a docs / Markdown placeholder, the list is empty, so check 4 runs on nothing and says nothing.
+- **Failure scenario:** take the sample draft `tests/baseline/architecture-decision-draft.md` (DEC-004) and hide its break (`| P3 | upholds |`, `- **Breaks:** none`). On the example config the gate fails it ("DEC-004 breaks P3 in `decisions`"). With `decisions = { kind = "none" }` or a docs source it prints `PASS`, exit 0, with no word that the check didn't run; the skill then reports the draft as gated. Separately, with `principles` as a docs source (the fixture's `source` is `engineering-principles.md`), the gate prints FAIL ("table names 'P5', which is not a principle", "the Breaks line names no principle id"), exit 1, instead of the documented exit 2 "no data for principles" — and a draft with an empty table and "Breaks: none" would PASS with no initiative test checked.
+- **Should:** `decisions` with no data → the output says `no data for decisions` (the logged-break check is skipped, and says so; `--json` carries it). `principles` with no data (none or a placeholder) → exit 2, `principles-gate: no data for principles`.
+- **Rule broken:** the script's docstring (`:12-15`, rule 4; `:20-21`, "2 when `principles` has no data"); `CLAUDE.md:57-58`; `.claude/skills/architecture-decision/SKILL.md:57, 120` ("never drop a break to make it pass"; "a hidden break is not [the right call]").
+- **Kind:** functional (a checker passes a planted fault; a false fail).
+- **Fix:** in `load_inputs`, test both keys with `fact_tool.no_data`. Raise for `principles` as now (exit 2). For `decisions`, return a flag; `gate()` puts `no_data: ["decisions"]` in its result and `main()` prints `  no data for decisions: the logged-break check was not run` above PASS/FAIL. charter-check prints the same line (it calls `pg.gate`). Why it works: the gate stops reading "no list" as "no breaks logged".
+- **Ruling needed:** yes, ordinary — pass with a note, or fail, when `decisions` has no data. Pick pass with the note: rule 4 says skip and say so. **Owner decision:** no.
+- **Greps:** `principles-gate`, `load_inputs`, `logged`, `no data for principles`, `no data for decisions`; git log `principles`, `charter`.
+
+### HB-322 · principles-gate: a Decision record id the log doesn't have (a typo, lower case) turns the logged-break check off
+
+- **Anchor:** `scripts/principles-gate.py:73-85` (`ids_in` keeps only tokens that are exact ids in `decisions`; `subject_decisions`).
+- **What the code does:** it finds the record a draft is about by matching tokens in the title and on the `**Decision record:**` line against the log's ids, exactly. A token that isn't an exact id is dropped with no message.
+- **Failure scenario:** the hidden-break DEC-004 draft, with the id taken out of the title and the line written `- **Decision record:** DEC-04` (a typo) or `dec-004` (lower case). No record matches, check 4 doesn't run, and the gate prints PASS, exit 0 — the P3 break the log records is hidden again.
+- **Should:** an id-shaped token on the `**Decision record:**` line that isn't in `decisions` is a FAIL ("the draft names DEC-04 as its decision record, which is not in `decisions`"); ids match case-insensitively, so `dec-004` finds DEC-004 and check 4 fails the hidden break. `none` on that line is fine.
+- **Rule broken:** docstring `:12-15` (rule 4); `templates/adr.md` Principles check note ("always includes a break the `decisions` record logs"); `.claude/skills/architecture-decision/SKILL.md:55-57`.
+- **Kind:** functional (a checker passes a planted fault).
+- **Fix:** in `subject_decisions`, read the id-shaped tokens (`[A-Za-z]+-?\d+`) on the `**Decision record:**` line and upper-case them; known ones are subjects, unknown ones are returned separately and `gate()` adds a problem for each. Match the title case-insensitively too, but don't flag unknown ids there (titles hold other ids, like ADR numbers). Why it works: the line meant to name the record can no longer silently name nothing.
+- **Ruling needed:** no. **Owner decision:** no.
+- **Greps:** `Decision record`, `subject_decisions`, `ids_in`, `typo`; git log `principles`.
+
+### HB-323 · principles-gate: an initiative test "answered" with TBD. / **TBD** / a backticked placeholder / TODO: passes
+
+- **Anchor:** `scripts/principles-gate.py:38` (`PLACEHOLDER`), `:131`.
+- **What the code does:** an answer is a placeholder only when the whole answer is exactly `{...}`, `tbd`, `todo`, `?`, `-` or `n/a`.
+- **Failure scenario:** in the sample DEC-004 draft, replace the T1 answer with `TBD.` (a full stop), `**TBD**` (bold), `` `{which key result, by how much}` `` (the template placeholder in backticks) or `TODO: fill in`. Each prints PASS, exit 0. The initiative tests are the funding gate; an unanswered one passes.
+- **Should:** each fails "initiative test T1 is not answered".
+- **Rule broken:** docstring `:16-18` ("a real answer (not empty, not a `{placeholder}`, not TBD)"); `templates/adr.md` and `templates/project-charter.md` ("Answer every initiative test").
+- **Kind:** functional (a checker passes a planted fault).
+- **Fix:** before matching, strip Markdown wrappers (`*`, `_`, `` ` ``) and trailing punctuation (`.:;!`) from the answer, then match a placeholder at the start rather than the whole answer: `^(\{.*\}|tbd|tbc|todo|\?+|-+|n/?a)\b` on the cleaned text (so "TBD - ask Product" and "TODO: ..." fail too). Why it works: the check reads the words, not the formatting around them.
+- **Ruling needed:** no. **Owner decision:** no.
+- **Greps:** `PLACEHOLDER`, `TBD`, `placeholder`, `not answered`, `initiative test`; git log `principles`, `placeholder`.
+
+### HB-324 · charter-check: a milestone owner written as a gap, or as "all four squads", passes
+
+- **Anchor:** `scripts/charter-check.py:46` (`NO_OWNER`), `:115`.
+- **What the code does:** an owner is missing only when the whole cell is exactly one of `{...}`, `all`, `gap`, `tbd`, `todo`, `unowned`, `none`, `-` or `?`.
+- **Failure scenario:** in the sample charter, set the ga-cutover owner to `GAP (ask the director)`, `TBD.`, `unowned.` or `all four squads`. Each prints PASS, exit 0. The project-charter skill writes unknown owners "as gaps for Marc" (SKILL.md:27), so `GAP (who to ask)` is exactly what a draft holds; and the sample's RACI row for ga-cutover already reads "all four squads".
+- **Should:** each fails "milestone 'ga-cutover' has no owner".
+- **Rule broken:** docstring `:10-11` ("not "all", GAP, TBD or unowned"); `.claude/skills/project-charter/SKILL.md:36, 99` ("'All' is not an owner").
+- **Kind:** functional (a checker passes a planted fault).
+- **Fix:** clean the cell as in HB-323 (strip `*`, `_`, `` ` ``, trailing punctuation), then fail when it starts with a no-owner word followed by a word boundary (`gap`, `tbd`, `tbc`, `todo`, `unowned`, `none`, `nobody`, `n/a`), starts with `{`, is empty or dashes, or starts with the word `all`. Why it works: the check reads what the owner cell says, not its exact spelling.
+- **Ruling needed:** yes, ordinary — which "all ..." phrases are "all". Pick `^all\b` (any cell starting with the word "all"): SKILL.md:36 says a milestone the initiative assigns to "all" is owned by the accountable role, so no real owner cell starts with "all". **Owner decision:** no.
+- **Greps:** `NO_OWNER`, `has no owner`, `GAP`, `all four squads`, `owner`; git log `charter`.
+
+### HB-325 · release-readiness: a step with empty or null evidence, or an empty skip reason, counts as evidenced or skipped on purpose
+
+- **Anchor:** `scripts/release-readiness.py:92-96` (`"evidence" in step`, `"skipped_reason" in step`).
+- **What the code does:** a step counts as evidenced when its record has an `evidence` key, whatever the value; skipped when it has a `skipped_reason` key.
+- **Failure scenario:** a copy of `release/checklists.json` where ledger-2026.08.2's "Rollback plan tested" has `"evidence": ""`, "Regression suite passed" has `"evidence": null`, and "Test environment matches the release build" has `"skipped_reason": ""` (what an export with a blank link or a blank reason gives). `release.ledger-2026.08.2.no-evidence` prints **0** (should be 3), and `release.skipped` stays 2 — the blank skip is listed as "skipped on purpose".
+- **Should:** an empty or null `evidence` is no evidence; an empty or null `skipped_reason` is not a skip. On a shipped release those required steps count in `no-evidence` (here 3), and `release.skipped` is 1.
+- **Rule broken:** docstring `:16-18` ("`evidence` (with the reference), `skipped` (with the reason), or open"); `.claude/skills/release-readiness/SKILL.md:36` ("every required step on a shipped release with neither evidence nor a reason marked **no evidence**").
+- **Kind:** functional (a readiness check passes a missing step).
+- **Fix:** test the values, not the keys: `if step and str(step.get("evidence") or "").strip(): ...` / `elif step and str(step.get("skipped_reason") or "").strip(): ...`. Why it works: a blank reference is not a reference.
+- **Ruling needed:** no. **Owner decision:** no.
+- **Greps:** `skipped_reason`, `evidence`, `no evidence`, `no-evidence`; git log `release-readiness`, `evidence`.
+
+### HB-326 · backlog-health: with no data for `decisions`, a ticket a notice needs is proposed for auto-close and nothing says so
+
+- **Anchor:** `scripts/backlog-health.py:95-98` (`decision_links` returns `set()` for no data), `:107`; the result has no `no_data` entry for it.
+- **What the code does:** a backlog ticket linked from a decision is "protected" and goes to revalidate, not auto-close. With `decisions` none or a docs placeholder, the link set is empty and nothing records why.
+- **Failure scenario:** `decisions = { kind = "none" }`, or a docs source (the real log is Markdown): PLT-208 (linked from the in-flight notice NOI-003, Medium, idle 112 days) moves from revalidate to auto-close, `backlog.propose.close` goes 5 → 6, and neither the human output nor `--json` mentions `decisions`. For a docs source the skill's own guard (SKILL.md:77-78, "If `decisions` is none, say so") doesn't fire either, because the key isn't none, so the report proposes closing work a decision still needs.
+- **Should:** the list stays as the skill defines it, but the output says `no data for decisions` (a human line above the bankruptcy table; `--json` `no_data: ["decisions"]`), so the report can say the auto-close list wasn't checked for decision links.
+- **Rule broken:** `CLAUDE.md:57-58`; `.claude/skills/backlog-health/SKILL.md:77-78, 113` ("Protected work (... decision links) is never an auto-close candidate"); `scripts/fact_tool.py:12-14`.
+- **Kind:** functional (a close proposal for protected work with no caveat).
+- **Fix:** in `compute()`, when `ft.no_data(decisions)`, add `"decisions"` to a `no_data` list in the result, and have `render()` print `no data for decisions: decision links were not checked; the auto-close list may hold tickets a decision still needs`. Why it works: the script passes on what it couldn't check, for every kind, not only `none`.
+- **Ruling needed:** yes, ordinary — keep the auto-close list and say so, or blank it. Pick keep and say so: SKILL.md:77-78 already defines it that way. **Owner decision:** no.
+- **Greps:** `decision_links`, `auto-close`, `protected`, `no data for decisions`, `PLT-208`; git log `backlog`.
+
+### HB-327 · backlog-health: three alike tickets — the duplicate rule counts 6 for 3 tickets, and one ticket is merged into two others
+
+- **Anchor:** `scripts/backlog-health.py:144-145` (`hits["duplicate"] += [a, b]` per pair), `:158-166` (one merge per pair).
+- **What the code does:** for every pair of alike open tickets it appends both keys to the rule's hit list and proposes one merge.
+- **Failure scenario:** add GRW-399 to a copy of `work/tickets.json`: a copy of GRW-316 with one letter more in the summary (same component, created later). The three pairs are found, then the `duplicate` rule's count is **6**, keys `GRW-315, GRW-316, GRW-315, GRW-399, GRW-316, GRW-399`; the merges are "GRW-315 into GRW-316", "GRW-315 into GRW-399" and "GRW-399 into GRW-316" — GRW-315 is merged twice, once into GRW-399, which is itself merged away; `backlog.propose.merge` is 3 though only 2 tickets go.
+- **Should:** the rule counts tickets (3, each key once), like every other rule; alike tickets form one group with one keeper (the one with acceptance criteria, else the oldest) and every other ticket is merged into it once: 2 merges.
+- **Rule broken:** the plan's N5 "Done when" (`plans/riva-todo-features.md:141`, "Counts per rule recomputed by script"); `.claude/skills/backlog-health/SKILL.md:33-35` (counts per rule; the merge direction).
+- **Kind:** functional (wrong numbers, contradictory proposals).
+- **Fix:** keep the rule's keys unique in first-seen order. For merges, join overlapping pairs into groups (union-find); in each group pick the keeper by the existing rule over the whole group; propose one merge per other member into the keeper. `backlog.duplicate-pairs` can stay the pair count. Why it works: a ticket is either kept or merged, never both, and a count of tickets counts each once.
+- **Ruling needed:** yes, ordinary — pairwise vs grouped merges. Pick grouped (a merge into a ticket that is itself merged away can't be carried out). **Owner decision:** no (the planted single pair is unchanged).
+- **Greps:** `duplicate`, `merge`, `pairs`, `merged_away`, `duplicate pair`; git log `backlog`, `duplicate`.
+
+### HB-328 · backlog-health, okr-scorecard, ai-adoption: with the key none, most fact ids exit 1 "unknown fact"
+
+- **Anchor:** `scripts/backlog-health.py:103-105` (returns only `backlog.open`); `scripts/okr-scorecard.py:72-73` (only `okr.krs`); `scripts/ai-adoption.py:45-48` (5 of its 10 fixed ids, no per-tool ids).
+- **What the code does:** with no data the script returns a facts dict with one (or five) ids set to `no data for <key>`; `fact_tool.run` answers any other id with "unknown fact", exit 1.
+- **Failure scenario:** `work.tickets = { kind = "none" }`: `backlog-health --fact backlog.stale` prints nothing, exit 1 (`unknown fact 'backlog.stale'. Known: backlog.open`). The same for `okr-scorecard --fact okr.breached` / `okr.O2-KR2.score` with `okrs` none, and `ai-adoption --fact ai.under-used` / `ai.codemate.use-pct` with `tools.ai-adoption` none. Every one of those ids is cited in a sample report's Figures table, so a report written on such a config can't carry "no data for <key>" with a Check that runs — the HB-318 fault in three more scripts. ai-adoption's own docstring says "every fact is 'no data for tools.ai-adoption'".
+- **Should:** every fact id the script prints with data (and any per-item id under its prefix: `backlog.`, `okr.`, `ai.`) prints `no data for <key>`, exit 0.
+- **Rule broken:** `CLAUDE.md:57-58`; `scripts/fact_tool.py:12-14`; `scripts/ai-adoption.py:22`; HB-318's ruling.
+- **Kind:** non-functional (operability: exit 1, empty output) and functional (a report can't state "no data").
+- **Fix:** give each script one tuple of its fixed fact ids and fill them all with the no-data text; for per-item ids, let `compute()` return a `no_data_prefix` (e.g. `"okr."`) and have `fact_tool.run` answer any id with that prefix with the no-data text (HB-318 did the same for `ci.*`). Why it works: the fact ids exist on every config, so a Check line runs either way.
+- **Ruling needed:** no (HB-318 applies). **Owner decision:** no.
+- **Greps:** `unknown fact`, `no_data_text`, `okr.krs`, `backlog.open`, `ai.tools`; git log `no data`, `okr`, `backlog`, `ai-adoption`.
+
+### HB-329 · ci-usage: a matrix workflow costs every run at the first usage row's SKU, and the per-workflow table keeps only one row
+
+- **Anchor:** `scripts/repo_rules.py:58-63` (`rate_for` returns the first usage row for the repo/workflow, ignoring `runner_os`); `scripts/ci-usage.py:61-62` (`by_workflow` keyed by repo/workflow, so a second row overwrites the first).
+- **What the code does:** to cost a run, it takes the rate of the first usage row with the same repo and workflow. The run's own `runner_os` is used only when no row matches.
+- **Failure scenario:** give growth-web/ci.yml a macOS matrix leg: a usage row `{growth-web, ci.yml, macos-3core, 30 min, $2.40}` before its linux-4core row. Every wasted growth-web run is a linux run, so no waste figure should move. Instead `ci.waste-cost` goes **1.33 → 5.17** and `ci.cost-saved` **2.05 → 5.63** (the linux runs are costed at the macOS rate, 5x), and the per-workflow table sums to 485 minutes against a 515-minute total (the macOS row is gone). A build matrix across OSes is a common CI shape; finops-review quotes both figures.
+- **Should:** a run is costed at the rate of the usage row for its repo/workflow whose SKU matches its `runner_os` (`linux-*` for linux), else the OS's 2-core rate; the per-workflow table has one row per repo/workflow/SKU, and its minutes sum to the total. Here: waste cost 1.33, cost saved 2.05.
+- **Rule broken:** `docs/SOURCES.md:243-245` (`usage[]` rows are per `runner_sku`; `runs[]` carry `runner_os`); `rate_for`'s docstring assumes one row per workflow.
+- **Kind:** functional (wrong numbers).
+- **Fix:** in `rate_for`, prefer a row whose `runner_sku` starts with `f"{runner_os}-"`; fall back to the first matching row, then to `{runner_os}-2core`. In ci-usage, key `by_workflow` by repo/workflow/SKU (or keep a list of rows per workflow) so no row is overwritten; check the other callers of `rate_for` still pass. Why it works: each run gets the rate of the runner it ran on.
+- **Ruling needed:** no. **Owner decision:** no (no fixture has a matrix workflow; the planted 106 minutes / $1.33 are unchanged).
+- **Greps:** `rate_for`, `by_workflow`, `matrix`, `runner_sku`, `runner_os`; git log `ci-usage`, `matrix`, `rate`.
+
+### Areas swept, nothing found
+
+- **decision-status on the fixture:** NOI-003 stale at 112 days (`>= 90`, so a record idle exactly 90 days is flagged, as E12 asks), NOI-002 at 8 days, DEC-004 breaks P3, PR links listed as no data, no-owner 0.
+- **principles-gate / charter-check on their samples:** both pass; the planted hidden break (DEC-004) fails with `decisions` present; a stance outside upholds / breaks / n/a, an unknown principle id, a Breaks line that disagrees with the table, a missing T1 line, `{ }` and `-` answers, a `{role}` owner and a missing milestone (with `--initiative`) all fail as they should.
+- **release-readiness:** the auth-v2-cutover go/no-go GAP (cross-team) and rollback GAP; the mobile-4.2.0 monitoring GAP; growth's 4 and mobile's 1 no-evidence steps; skipped steps with reasons; freeze window edges (inclusive at both ends; the mock freeze 09-14 → 09-27 holds checkout-2026.09.22 only); stuck (> 10 days) and not-started holds; rollout auth-v2-cutover 0/3 tickets, 0/2 test steps, 9 days.
+- **backlog-health:** every rule count and bucket on the fixture re-derived (stale 6, no-owner 15, owner-off-team LED-125, missing-ac 8, planned-no-activity 3, auto-close 5 / revalidate 5 / keep 15 = 25 backlog), the GRW-315 → GRW-316 merge direction, splits, the score order and its ties.
+- **okr-scorecard:** progress and hold scoring in both directions, gaps, source lines. **ai-adoption:** use %, idle seats, seat cut, the stage map. **code-pain-match:** the hot / pain / match cells and verdict bands on a hand-built map; an unknown module or cluster is refused; none keys give "no data" for every fact.
+
+### Leads (not proven, or not lane C)
+
+- okr-scorecard rounds a score with Python's `round` (62.5 → 62), while `fact_tool.pct` rounds halves up; no KR in the fixture lands on a half. Needs a ruling on the scorecard's rounding.
+- ai-adoption's seat cut keeps at least one seat (`max(1, ...)`), but its docstring says `seats_to = ceil(active / 0.85)` (0 for a tool nobody uses); and a tool with more active users than seats gives negative idle seats, which lower `ai.idle-seats`. No fixture case.
+- code-pain-match `--map A=c,A=c` counts cluster c twice for module A (12 tickets read as 24, so "pain"). Input validation on the skill-built map.
+- backlog-health `--team plaform` (a typo) gives every count 0, exit 0, instead of "unknown team".
+- release-readiness `--freeze` with END before START gives an empty window and no message.
+- decision-status: a notice whose only links are PRs is STALE (no ticket), as its docstring says, but that reads "no PR data" as "no activity". Tied to ROADMAP's missing PR-activity key.

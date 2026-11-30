@@ -202,7 +202,7 @@ The leak check for a report about to be shared: finds people's and customers' na
 
 Fields skills rely on:
 - Input: the report path, as the last argument
-- Exit code: 0 when the report is clean, 1 on any hit
+- Exit code: 0 when the report is clean, 1 on any hit, any other non-zero when it can't check (e.g. `people.names` unreadable); share-check fails on any non-zero
 - Output: each hit with its line number
 
 ### `commitments.todo`

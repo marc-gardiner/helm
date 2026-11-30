@@ -103,7 +103,6 @@ class TestHB102(GateTest):
 class TestHB103(GateTest):
     TEXT = HEADER + "Sources: `okrs`\n\n## Summary\n- Priya Raman (priya-raman) owns it.\n"
 
-    @bughunt
     def test_names_it_cannot_read_never_pass(self):  # HB-103: person records with no readable name are skipped silently
         for label, data in (
             ("records", {"people": {"priya-raman": {"name": "Priya Raman"}}, "customers": ["Northwind Traders"]}),
@@ -114,7 +113,6 @@ class TestHB103(GateTest):
                 self.assertNotEqual(code, 0, f"{label}: leak-check passed a report naming Priya Raman\n{out}{err}")
                 self.assertNotIn("Traceback", out + err)
 
-    @bughunt
     def test_a_list_of_names_is_a_message_not_a_traceback(self):  # HB-103: a top-level JSON list crashes on names.get
         cfg = self.names_config([{"id": "priya-raman", "name": "Priya Raman"}], "toplist")
         code, out, err = self.leak(self.report(self.TEXT), cfg)

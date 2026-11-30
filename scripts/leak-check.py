@@ -13,7 +13,8 @@ other spelling of it in Unicode: decomposed or dropped accents (`Tomas` for
 `Tomás`), curly apostrophes and dashes. Each hit prints with its line number.
 
 Exit code 0 when there is no hit, 1 on any hit, 2 when the names can't be read
-(no data for people.names), so a share step fails closed. Read-only.
+(no data for people.names, a shape other than the one above, or any person or
+customer entry without a readable name), so a share step fails closed. Read-only.
 Standard library only.
 """
 
@@ -63,6 +64,36 @@ def name_pattern(name):
     whitespace (line breaks too) between them."""
     words = fold(name).split()
     return re.compile(r"(?<!\w)" + r"\s+".join(re.escape(w) for w in words) + r"(?!\w)")
+
+
+def unreadable(names):
+    """Why `names` can't be fully checked, or "" when every entry has a readable name.
+
+    The shape is {"people": {id: "Display Name"} or [{"id", "name"}], "customers":
+    ["Name"]}. Anything else, or any entry without a non-empty string name, makes the
+    whole check unreadable, so nobody is skipped silently."""
+    if not isinstance(names, dict):
+        return f"expected an object with people and customers, got a {type(names).__name__}"
+    people = names.get("people") or {}
+    customers = names.get("customers") or []
+    if isinstance(people, list):
+        bad = [p.get("id") if isinstance(p, dict) else p for p in people
+               if not (isinstance(p, dict) and isinstance(p.get("id"), str) and p["id"].strip()
+                       and isinstance(p.get("name"), str) and p["name"].strip())]
+    elif isinstance(people, dict):
+        bad = [pid for pid, name in people.items() if not (isinstance(name, str) and name.strip())]
+    else:
+        return f"people is a {type(people).__name__}, not a map of id to name"
+    if not isinstance(customers, list):
+        return f"customers is a {type(customers).__name__}, not a list of names"
+    bad_customers = [c for c in customers if not (isinstance(c, str) and c.strip())]
+    if bad:
+        return f"{len(bad)} people entr{'y has' if len(bad) == 1 else 'ies have'} no display name (e.g. {bad[0]!r:.60})"
+    if bad_customers:
+        return f"{len(bad_customers)} customer entr{'y is' if len(bad_customers) == 1 else 'ies are'} not a name"
+    if not (people or customers):
+        return "no people and no customers"
+    return ""
 
 
 def patterns(names):
@@ -124,8 +155,12 @@ def main(argv=None):
     except ls.SourceError as e:
         print(f"leak-check: can't read people.names: {e}")
         return 2
-    if names.get("none") or not isinstance(names, dict) or not (names.get("people") or names.get("customers")):
+    if isinstance(names, dict) and names.get("none"):
         print("leak-check: no data for people.names - can't check, so the report can't be shared")
+        return 2
+    bad = unreadable(names)
+    if bad:  # fail closed: a name it can't read is a name it can't look for (HB-103)
+        print(f"leak-check: can't read people.names: {bad} - can't check, so the report can't be shared")
         return 2
     hits = find_leaks(text, names)
     print(f"leak-check: {report}")

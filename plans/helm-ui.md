@@ -382,7 +382,7 @@ Not used: `--bare` (it skips `CLAUDE.md` auto-discovery, and Helm needs `CLAUDE.
 | Tool | Why |
 |---|---|
 | `Read`, `Glob`, `Grep` | Skills read sources and templates. In `dontAsk` mode each must be listed (an unlisted `Glob` was denied) |
-| `Bash(python scripts/*)` | Figure scripts and the checks. Verified: `python scripts/x.py` runs, `python -c …` is denied |
+| `Bash(python scripts/<name>.py *)`, one per script in `scripts/` | Figure scripts and the checks. Built from the folder, sorted; a file name with any character outside `A-Za-z0-9_-` gets no rule. Not the wildcard `Bash(python scripts/*)`: a real run showed it lets `python scripts/../x.py` through (see "Verified"). The per-script rule matches `python scripts/x.py` with or without arguments and denied every escape tried |
 | `Bash(<run>)` for each `command` source the skill reads | Only when `check-config.py` shows no W1 for it; the loader refuses write words anyway (`load_source.run_command`) |
 | `Edit(/<output_dir>/**)` when `output_dir` is inside the repo; `Edit(//c/<path>/**)` when outside | The report. An `Edit(...)` rule covers the `Write` tool. Verified: `Write(out/**)` and `Write(./out/**)` match nothing; `Edit(/out/**)` allows `out/` and denies the project root; for an absolute folder `Edit(//c/Users/…/**)` and `Edit(C:/Users/…/**)` work, `Edit(//C:/Users/…/**)` does not |
 | `Skill` | Not listed: the skill launched without it |
@@ -399,6 +399,7 @@ Not used: `--bare` (it skips `CLAUDE.md` auto-discovery, and Helm needs `CLAUDE.
 | Which `--permission-mode` | `dontAsk`. Without it the user's default mode (`auto` on Marc's machine) approved a write outside the folder and an unlisted Bash command. User-level allow rules still apply in `dontAsk`, hence `--setting-sources project` |
 | Exit codes | Success: 0, `subtype: success`. Denied tool: 0, `subtype: success`, `permission_denials` lists each (`tool_name`, `tool_input`), the tool_result says "denied because Claude Code is running in don't ask mode". Budget reached: 1, `subtype: error_max_budget_usd`, `terminal_reason: budget_exhausted`; the cap is checked between turns, so a run can overshoot it (cap $0.0001, spent $0.0019). Not signed in: 1, `is_error: true`, `terminal_reason: api_error`, `result: "Not logged in · Please run /login"` |
 | Signed in? (before a run) | `claude auth status` prints JSON with `loggedIn`; exit 1 when signed out. No model call |
+| Can `Bash(python scripts/*)` reach a script outside `scripts/`? (2026-11-30, `ROADMAP.md` item 2) | **Yes, through one form.** Three Haiku runs in a scratch project outside the repo with `build_command`'s flags (only `--model haiku --max-budget-usd 0.10` changed), $0.011 in all. Outcomes were read from marker files the scripts wrote, not from what the model said. With `Bash(python scripts/*)`, `python scripts/../x.py` **ran**; denied were `scripts\..\x.py`, `./scripts/../x.py`, an absolute path (both slash styles), `;`, `&&`, a pipe, `$(…)` and `python -c`. With `Bash(python scripts/ok.py *)`, the rule `script_rules()` now builds, all of those were denied, including `scripts/../x.py` and `scripts/ok.py/../../x.py`; `python scripts/ok.py`, with or without arguments, ran |
 
 ### Run lifecycle
 
@@ -530,7 +531,7 @@ Four testing agents (security, numbers, runs, usability) found 71 problems; the 
 | Figure explorer | Ran every script on open | Scripts whose usage needs an argument don't run bare; `--fact` in the args box is refused (use the fact filter) |
 | Layout | Desktop only | Fits 390 px: tables scroll in their own box, the config badge truncates, the top bar isn't sticky on narrow screens; dark mode uses dark text on light fills (every text-on-fill pair at least 4.5:1, tested) |
 
-Left for later: the low findings the fixes didn't already cover, in `.untracked/ui-test/` (not committed; about 30). Untested: whether `Bash(python scripts/*)` lets a run reach `python scripts/../x.py`; it depends on how Claude Code matches the rule.
+Left for later: the low findings the fixes didn't already cover, in `.untracked/ui-test/` (not committed; about 30). The open question, whether `Bash(python scripts/*)` lets a run reach `python scripts/../x.py`, was settled the same day by three real Haiku runs: it did, so the command now lists one rule per script ("The command", "Verified at build time").
 
 ## Decisions (Marc, 2026-11-30)
 

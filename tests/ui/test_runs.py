@@ -150,7 +150,13 @@ class Planning(unittest.TestCase):
         for flag in ("--verbose", "--strict-mcp-config", "--session-id"):
             self.assertIn(flag, cmd)
         allowed = cmd[cmd.index("--allowedTools") + 1:cmd.index("--disallowedTools")]
-        self.assertIn("Bash(python scripts/*)", allowed)
+        # One Bash rule per script, never the wildcard: Bash(python scripts/*) let
+        # `python scripts/../x.py` run in a real Claude Code 2.1.332 run (ROADMAP item 2, 2026-11-30).
+        self.assertNotIn("Bash(python scripts/*)", allowed)
+        bash = [a for a in allowed if a.startswith("Bash(")]
+        names = sorted(p.name for p in (REPO / "scripts").glob("*.py"))
+        self.assertEqual(bash, [f"Bash(python scripts/{n} *)" for n in names])
+        self.assertTrue(all("*" not in a[:-3] for a in bash), "the only wildcard is the trailing ' *'")
         rule = [a for a in allowed if a.startswith("Edit(")]
         self.assertEqual(len(rule), 1)
         self.assertTrue(rule[0].startswith("Edit(//") and rule[0].endswith("/out/**)"), rule)
@@ -161,6 +167,14 @@ class Planning(unittest.TestCase):
         self.assertEqual(rules, runs.RUN_RULES)
         self.assertNotIn(str(REPO), rules)  # fixed text: no path, no data
         self.assertNotIn("--bare", cmd)
+
+    def test_script_rules_come_from_the_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("b-two.py", "a_one.py", "x) Bash(y.py", "with space.py", "notes.txt"):
+                (Path(d) / name).write_text("", encoding="utf-8")
+            (Path(d) / "sub.py").mkdir()
+            self.assertEqual(runs.script_rules(d),
+                             ["Bash(python scripts/a_one.py *)", "Bash(python scripts/b-two.py *)"])
 
     def test_edit_rule_inside_repo(self):
         set_mode("success")

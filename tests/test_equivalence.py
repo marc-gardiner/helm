@@ -78,7 +78,16 @@ ALLOWED_WIDENING = {
     # E21: the paydown check compares a package lead's level with the owning team's
     # engineers, and leaves the squad leads in org out of that comparison.
     "tech-debt": {"career.engineers", "org"},
+    # Roadmap item 3, the pull-request key: decision-log PR links resolve to merged /
+    # released; flow-audit's merge-to-release time and revert rate per team;
+    # ramp-tracker's time to the plan owner's first merged PR.
+    "architecture-decision": {"code.pull-requests"},
+    "ramp-tracker": {"code.pull-requests"},
+    # Roadmap item 4, the customer-impact loop (`support-triage impact`): releases and
+    # the PRs they shipped against weekly support tickets, CSAT and escalations.
+    "support-triage": {"support.trends", "release.checklists", "code.pull-requests", "incidents.escalations"},
 }
+ALLOWED_WIDENING["flow-audit"] = ALLOWED_WIDENING["flow-audit"] | {"code.pull-requests"}
 
 
 def key_files(keys, config):

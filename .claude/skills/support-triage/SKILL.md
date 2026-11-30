@@ -1,6 +1,6 @@
 ---
 name: support-triage
-argument-hint: "[squad|all] [--code-health]"
+argument-hint: "[squad|all] [--code-health] | impact"
 description: >
   Analyse the support ticket backlog to find the most impactful fixes: cluster tickets by root
   cause, score each cluster by impact (volume x severity x weighted customer tier x trend, adjusted
@@ -8,16 +8,22 @@ description: >
   quick wins and strategic fixes called out separately. Cross-references incidents, initiatives, and
   quality signals so fixes already in motion are not double-counted. With --code-health, also maps
   support clusters onto code hot spots (churn and defect fixes) under a match test fixed before the
-  data is read, and states whether the shapes match — the business case for paydown, either way. Reads the support tickets source
-  directly. Activate on "support triage", "/support-triage", "support backlog", "most impactful
+  data is read, and states whether the shapes match — the business case for paydown, either way.
+  impact = the customer-impact loop: lines up each shipped release (and the PRs it shipped) against
+  weekly support tickets, CSAT and escalations per product, under a test fixed before the data is
+  read; every pairing is labelled correlation, not cause, with what would confirm it. Reads the
+  support sources directly. Activate on "support triage", "/support-triage", "support backlog", "most impactful
   fixes", "what should we fix from support", "ticket analysis", "code health vs customer pain",
-  "do our hot spots match support pain", "business case for paydown". Produces a report in the configured output_dir.
+  "do our hot spots match support pain", "business case for paydown", "customer impact of releases",
+  "did that release hurt customers", "what shipped vs support trends". Produces a report in the configured output_dir.
 ---
 
 # support-triage
 
 Turns a support backlog into an engineering priority list ranked by customer
-impact per unit of effort. Saved to `<output_dir>/support-triage-<date>.md`.
+impact per unit of effort. Saved to `<output_dir>/support-triage-<date>.md`. The
+`impact` mode looks the other way, from what shipped to what customers felt, and is
+saved to `<output_dir>/support-triage-impact-<date>.md`.
 
 ## Does / does not
 
@@ -38,6 +44,15 @@ it hands Marc and the leads the ranked list to pull from.
 - [ ] **Code health vs customer pain** (`--code-health`): the match test written out *before* the result; the cluster→module map; the hot / pain / match table; the verdict stated whichever way it falls — every count from `scripts/code-pain-match.py` in the Figures table with its Check; `python scripts/claims-check.py <report>` passes.
 - [ ] Report written to `<output_dir>/support-triage-<date>.md`.
 
+### `impact` (the customer-impact loop)
+- [ ] Header from `templates/_header.md` (Tier: internal) and the Summary block; then the impact sections of `templates/support-triage.md`.
+- [ ] The **test** written out first, before any result: the windows, the thresholds and the caveats, as `scripts/release-impact.py` fixes them.
+- [ ] A **pairings table**: every shipped release × product it reaches, with tickets per week before → after and the change, CSAT before → after and the change, escalations before → after, the signal, the caveats, and the label **correlation, not cause** on every row.
+- [ ] For every pairing whose signal is worse or better: what would confirm it (a specific check: tickets naming the version, error or crash rate by version, the trend turning back after the revert) and what else could explain it (the caveats, read in words).
+- [ ] Releases not shipped yet listed as "nothing to line up".
+- [ ] Every figure from `python scripts/release-impact.py`, in the Figures table with its `--fact` Check; `python scripts/claims-check.py <report>` and `python scripts/drift-check.py <report>` pass.
+- [ ] Report written to `<output_dir>/support-triage-impact-<date>.md`.
+
 ## Data it reads
 
 - `support.tickets` — the clustered backlog, weights, per-cluster metadata
@@ -46,6 +61,10 @@ it hands Marc and the leads the ranked list to pull from.
 - `quality.quality-signals` — escaped-defect corroboration
 - `metrics.dora` — CFR context for regression-driven clusters
 - `code.activity` — code hot spots: 90-day churn and defect-fix commits per module, owning team (for `--code-health`)
+- `support.trends` — weekly tickets and CSAT per product, and which repos reach which product (for `impact`)
+- `release.checklists` — releases and their dates (for `impact`)
+- `code.pull-requests` — the PRs each release shipped, so the repos and products it touched, and which were reverted (for `impact`)
+- `incidents.escalations` — escalations per product, before and after each release (for `impact`)
 
 ## The impact score
 
@@ -68,8 +87,8 @@ raw impact (how much it hurts) and score ÷ effort (where the ROI is).
 ## Phases
 
 ### 0 — Scope
-Parse `$ARGUMENTS`. A squad name → clusters owned by that squad. `all` / none →
-whole backlog.
+Parse `$ARGUMENTS`. `impact` → run phase 5 only. A squad name → clusters owned by
+that squad. `all` / none → whole backlog.
 
 ### 1 — Score every cluster
 Apply the formula. Compute `tier_factor` from the per-tier counts and
@@ -127,6 +146,44 @@ Fill `templates/support-triage.md` under the `templates/_header.md` block. Save 
 `<output_dir>/support-triage-<date>.md`. End with the single fix to start this
 sprint and the one strategic initiative the backlog most justifies.
 
+### 5 — Customer impact (`impact`)
+The question: when something shipped, did the product's support load or
+satisfaction move? It is a correlation check. It can point at a release worth
+investigating; it cannot show the release caused the move. The test is fixed
+**before** the data is read, and is the one in `scripts/release-impact.py`:
+
+| Term | Definition |
+|---|---|
+| event | a release live on or before today: from `release.checklists`, plus every release a released PR names |
+| products | the products whose repos the release's PRs touched (by team when it has no PRs) |
+| before | up to 3 weeks before the release week (2 needed) |
+| after | the release week and up to 2 weeks after (1 needed) |
+| worse | tickets per week up 25%+, or CSAT down 5+ points |
+| better | tickets per week down 25%+, or CSAT up 5+ points |
+| caveats | already rising (before-weeks rose every week, or 20%+ first to last) · short after-window (under 2 weeks) · overlaps another release on the product · a PR it shipped was reverted later |
+
+1. **Write the test into the report first**, as the section's opening table.
+2. **Run** `python scripts/release-impact.py --json`. Take every number, signal and
+   caveat from it; never count by hand, and never move a threshold after seeing
+   the result.
+3. **Pairings table**, one row per release × product, each labelled
+   **correlation, not cause**.
+4. **Read each worse or better pairing** in words: what moved, by how much, and
+   the caveats as plain alternatives ("payments tickets were already rising for
+   three weeks; two other Ledger releases sit inside the same windows"). Then
+   **what would confirm it**: name the specific check (tickets that mention the
+   version or the changed feature, error or crash rate by version, the move
+   reversing once the revert ships). A reverted PR is a lead, not proof.
+5. **No clear move** rows are findings too: say the release left no mark the test
+   can see, which is not the same as no effect.
+6. If `support.trends` is none, write "no data for support.trends — the impact
+   loop can't be run" and stop. With `code.pull-requests` none, releases come from
+   `release.checklists` alone and products are matched by team: say so.
+7. Save to `<output_dir>/support-triage-impact-<date>.md`, end with the Figures
+   table, and run `python scripts/claims-check.py <report>` and
+   `python scripts/drift-check.py <report>`. End with the one pairing most worth
+   investigating and who should check it.
+
 ## House rules
 
 - Rank by impact per effort, but always show raw impact too — the biggest hurt and the best ROI are often different clusters.
@@ -134,3 +191,4 @@ sprint and the one strategic initiative the backlog most justifies.
 - A rising P3 that hits daily-active users can outrank a declining P1 that is already mitigated. Trend matters.
 - Name a suspected root cause for every top cluster, or say "needs investigation" — a cluster with no cause is not yet actionable.
 - The match test comes before the data. Never move a threshold after seeing the result; a "shapes differ" verdict is a finding too.
+- A release and a support move side by side is a correlation, never a cause. Every pairing says so, and every worse or better one says what would confirm it.

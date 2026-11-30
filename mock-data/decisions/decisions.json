@@ -27,7 +27,8 @@
       "owner_id": "tomas-guerrero",
       "links": [
         "PLT-205",
-        "pr:auth-service#418"
+        "pr:auth-service#418",
+        "pr:web-checkout#233"
       ],
       "source": "decisions/DEC-001.md:1"
     },
@@ -54,7 +55,8 @@
       "status": "proposed",
       "owner_id": "priya-raman",
       "links": [
-        "LED-132"
+        "LED-132",
+        "pr:payments-api#540"
       ],
       "source": "decisions/NOI-002.md:1"
     },
@@ -83,7 +85,8 @@
       "status": "proposed",
       "owner_id": "tomas-guerrero",
       "links": [
-        "PLT-208"
+        "PLT-208",
+        "pr:ci-pipeline#77"
       ],
       "source": "decisions/NOI-003.md:1"
     },

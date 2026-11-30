@@ -1545,6 +1545,138 @@ def check_code_activity(c):
                 c.check(f, f"co_change {label} <-> {cc['path']} is symmetric", cc["count"], back)
 
 
+PR_STATES = ("open", "merged", "closed")
+PR_REF = re.compile(r"^[a-z0-9-]+#\d+$")
+# Planted: a decision-log PR link the code host doesn't hold (mock-data/README.md).
+DECISION_PRS_NOT_IN_SOURCE = {"pr:payments-api#540"}
+
+
+def check_pull_requests(c):
+    f = "code/pull-requests.json"
+    data = c.json(f)
+    prs = data["pull_requests"]
+    repos = {r["repo"] for r in c.json("repos/settings.json")["repos"]}
+    people = person_ids(c)
+    roster = roster_ids(c)
+    released_on = {r["version"]: r["date"] for r in c.json("release/checklists.json")["releases"]}
+    window = data["window"]
+    p = Problems(c, f, "field list, dates and cross-references")
+    by_ref = {}
+    for x in prs:
+        ref = f"{x.get('repo')}#{x.get('number')}"
+        if not p.fields(ref, x, {"repo", "number", "title", "author_id", "team", "state", "opened", "merged", "updated",
+                                 "release", "released", "reverted_by", "source"}, {"reverts"}):
+            continue
+        p.need(ref not in by_ref, f"{ref}: listed twice")
+        by_ref[ref] = x
+        for k in ("opened", "updated", "merged", "released"):
+            if x[k] is not None:
+                p.date(f"{ref} {k}", x[k])
+        p.need(x["repo"] in repos, f"{ref}: repo not in repos.settings")
+        p.need(x["author_id"] in people, f"{ref}: author {x['author_id']} not in people.names")
+        p.need(x["state"] in PR_STATES, f"{ref}: state {x['state']!r}")
+        p.need((x["state"] == "merged") == (x["merged"] is not None), f"{ref}: state and merged disagree")
+        # team is the author's squad, or null for an author outside the squads
+        p.need(x["team"] == roster.get(x["author_id"]), f"{ref}: team {x['team']} is not the author's squad")
+        p.need(x["source"] == f"github:{x['repo']}/pull/{x['number']}", f"{ref}: source does not name the PR")
+        dates = [d for d in (x["opened"], x["merged"], x["released"]) if d]
+        p.need(dates == sorted(dates), f"{ref}: opened <= merged <= released does not hold")
+        p.need(x["updated"] == max(dates + [x["updated"]]), f"{ref}: updated is before another date on the PR")
+        p.need(x["released"] is None or (x["merged"] and x["release"]), f"{ref}: released with no merge or release")
+        if x["release"] in released_on and x["released"] is not None:
+            p.need(x["released"] == released_on[x["release"]], f"{ref}: released is not {x['release']}'s date")
+        if x["merged"]:
+            p.need(window["start"] <= x["merged"] <= window["end"], f"{ref}: merged outside the window")
+        else:
+            p.need(x["state"] == "open", f"{ref}: not merged and not open (the list holds merges and open PRs)")
+    # One date per release version; a revert points back at what it reverts.
+    when = {}
+    for ref, x in by_ref.items():
+        if x["released"]:
+            when.setdefault(x["release"], set()).add(x["released"])
+        if x["reverted_by"] is not None:
+            r = by_ref.get(x["reverted_by"])
+            p.need(r is not None and r.get("reverts") == ref, f"{ref}: reverted_by {x['reverted_by']} does not revert it")
+            p.need(r is None or (r["merged"] or "") >= (x["merged"] or ""), f"{ref}: reverted before it merged")
+        if "reverts" in x:
+            p.need(PR_REF.match(x["reverts"]) is not None and by_ref.get(x["reverts"], {}).get("reverted_by") == ref,
+                   f"{ref}: reverts {x['reverts']}, which does not name it as reverted_by")
+    for version, dates in when.items():
+        p.need(len(dates) == 1, f"release {version}: PRs give {len(dates)} release dates")
+    # The decision log's PR links resolve here, apart from the planted dangling one.
+    for d in c.json("decisions/decisions.json")["decisions"]:
+        for link in d.get("links", []):
+            if link.startswith("pr:") and link not in DECISION_PRS_NOT_IN_SOURCE:
+                p.need(link[3:] in by_ref, f"decisions {d['id']}: {link} not in code.pull-requests")
+            if link in DECISION_PRS_NOT_IN_SOURCE:
+                p.need(link[3:] not in by_ref, f"decisions {d['id']}: planted dangling {link} is in the source")
+    p.done()
+    # Planted figures (mock-data/README.md "Planted for tests").
+    team_merged = [x for x in by_ref.values() if x["merged"] and x["team"]]
+    for team, want in (("ledger", (8, 2)), ("platform", (7, 1)), ("growth", (9, 2)), ("mobile", (5, 1))):
+        changes = [x for x in team_merged if x["team"] == team and "reverts" not in x]
+        c.check(f, f"{team}: merged PRs (reverts left out) and how many were reverted",
+                (len(changes), sum(1 for x in changes if x["reverted_by"])), want)
+    unreleased_reverts = sorted(ref for ref, x in by_ref.items() if "reverts" in x and x["merged"] and not x["released"])
+    c.check(f, "reverts merged but not released", unreleased_reverts,
+            ["auth-service#416", "growth-web#667", "mobile-app#320"])
+    marc = sorted((x["merged"], ref) for ref, x in by_ref.items() if x["author_id"] == "marc" and x["merged"])
+    c.check(f, "the plan owner's first merged PR (plan.onboarding owner)", marc[:1], [("2026-07-15", "ci-pipeline#72")])
+
+
+def check_support_trends(c):
+    f = "support/trends.json"
+    data = c.json(f)
+    repos = {r["repo"] for r in c.json("repos/settings.json")["repos"]}
+    clusters = {x["id"]: x for x in c.json("support/tickets.json")["clusters"]}
+    esc_products = {e.get("product") for e in c.json("incidents/escalations.json")["escalations"] if e.get("product")}
+    p = Problems(c, f, "field list, weeks and cross-references")
+    products = {}
+    for x in data["products"]:
+        pid = x.get("id", "?")
+        if not p.fields(pid, x, {"id", "name", "repos", "teams", "clusters", "escalation_products", "source"}):
+            continue
+        products[pid] = x
+        for r in x["repos"]:
+            p.need(r in repos, f"{pid}: repo {r} not in repos.settings")
+        for t in x["teams"]:
+            p.need(t in SQUADS, f"{pid}: unknown team {t}")
+        for cl in x["clusters"]:
+            p.need(cl in clusters, f"{pid}: cluster {cl} not in support.tickets")
+    owned = [r for x in products.values() for r in x["repos"]]
+    p.need(len(owned) == len(set(owned)), "a repo reaches two products")
+    claimed = [cl for x in products.values() for cl in x["clusters"]]
+    p.need(len(claimed) == len(set(claimed)), "a support cluster sits in two products")
+    covered = {e for x in products.values() for e in x["escalation_products"]}
+    p.need(esc_products <= covered, f"escalation products with no support product: {sorted(esc_products - covered)}")
+    start, end = dt.date.fromisoformat(data["window"]["start"]), dt.date.fromisoformat(data["window"]["end"])
+    weeks = []
+    w = start
+    while w <= end:
+        weeks.append(w.isoformat())
+        w += dt.timedelta(weeks=1)
+    p.need(start.weekday() == 0 and end.weekday() == 6, "window must run Monday to Sunday")
+    series = {}
+    for r in data["weekly"]:
+        label = f"{r.get('product')} {r.get('week')}"
+        if not p.fields(label, r, {"product", "week", "tickets", "csat_pct", "csat_responses", "source"}):
+            continue
+        p.date(label, r["week"])
+        p.need(r["product"] in products, f"{label}: unknown product")
+        p.need(0 <= r["csat_pct"] <= 100, f"{label}: csat_pct out of 0-100")
+        p.need(r["tickets"] >= 0 and r["csat_responses"] >= 0, f"{label}: negative count")
+        series.setdefault(r["product"], []).append(r)
+    for pid in products:
+        p.need([r["week"] for r in series.get(pid, [])] == weeks, f"{pid}: weeks are not every Monday of the window, in order")
+    p.done()
+    # Derived: the August weeks hold the August clusters' tickets, product by product.
+    aug = [w for w in weeks if "2026-08-03" <= w <= "2026-08-24"]
+    for pid, x in products.items():
+        c.check(f, f"{pid}: tickets in the weeks of 2026-08-03 to 2026-08-24 = its support.tickets clusters' count",
+                sum(r["tickets"] for r in series.get(pid, []) if r["week"] in aug),
+                sum(clusters[cl]["count"] for cl in x["clusters"] if cl in clusters))
+
+
 def check_ai_adoption(c):
     f = "tools/ai-adoption.json"
     p = Problems(c, f, "field list")
@@ -1562,6 +1694,7 @@ OPS_CHECKS = [
     check_incident_policy, check_escalations, check_reviews, check_alerts, check_tickets, check_boards,
     check_repos, check_sonar, check_ci_usage, check_decisions, check_ownership_claims,
     check_release_checklists, check_security_findings, check_code_activity, check_ai_adoption,
+    check_pull_requests, check_support_trends,
 ]
 
 

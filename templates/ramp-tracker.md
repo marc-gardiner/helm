@@ -16,6 +16,12 @@
 |---|---|---|---|
 | {measure} | {date} | baselined / open / no evidence {(overdue)} | {item id (todo line)} or none |
 
+## First merged PR
+
+| PR (source) | Merged | Days from plan start | Phase | Merged since the start |
+|---|---|---|---|---|
+| {repo#n} ({github:...}) or none merged | {date} | {n} | {day 30 / 60 / 90} | {n} |
+
 ## Next actions
 
 | Goal | Action | By | Draft TODO line |
@@ -27,3 +33,4 @@
 | Fact id | Figure | Value | Source | Check |
 |---|---|---|---|---|
 | ramp.done | goals with evidence that they are done | {n} | `plan.onboarding`, `commitments.todo` | `python scripts/ramp-tracker.py --fact ramp.done` |
+| ramp.first-pr-days | days from plan start to the first merged PR | {n} or none merged | `plan.onboarding`, `code.pull-requests` | `python scripts/ramp-tracker.py --fact ramp.first-pr-days` |

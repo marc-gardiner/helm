@@ -260,6 +260,25 @@ Fields skills rely on:
 - `modules[].co_change[]`: `path` (written `<repo>/<path>`), `count` (commits that touched both)
 - `as_of`
 
+### `code.pull-requests`
+
+Mock: `mock-data/code/pull-requests.json`
+Tier: internal
+Drop fields: none
+
+Pull requests from the code host: every PR merged in a window, plus every PR still open. One record per PR, with when it merged, which release shipped it and whether it was reverted. `code.activity` holds commit counts per module, not PRs, so this is its own key. Internal, like `work.tickets` and `code.activity`: every engineer can already see who opened which PR. A figure per person (time to first PR) comes only from a skill that also reads a private key, so its report is private anyway; team figures stay internal.
+
+Fields skills rely on:
+- `pull_requests[]`: `repo` (a `repos.settings` repo), `number`, `title`, `author_id` (person id), `state` (open / merged / closed), `opened`, `updated` (last activity), `source`
+- `pull_requests[].team`: the author's squad; null for an author outside the squads (such a PR counts in no team figure)
+- `pull_requests[].merged`: the merge date, or null
+- `pull_requests[].release`: the version the PR ships in (a `release.checklists` version where one exists), or null when none is planned yet
+- `pull_requests[].released`: the date that version went live, or null while it has not
+- `pull_requests[].reverted_by`: the PR that reverted this one (`<repo>#<n>`), or null
+- `pull_requests[].reverts` (optional): on a revert PR, the PR it reverts (`<repo>#<n>`)
+- `window`: `start`, `end` of the merges the list covers
+- `as_of`
+
 ### `decisions`
 
 Mock: `mock-data/decisions/decisions.json`
@@ -272,7 +291,7 @@ Fields skills rely on:
 - `decisions[]`: `id`, `kind` (decision / notice), `date`, `title`, `question`, `options[]`, `status` (proposed / decided / superseded), `source`
 - `decisions[].decision` (when decided), `measure` (how we'll know), `open[]` (open questions), `owner_id`
 - `decisions[].principles[]`: `id` (a `principles` id), `stance` (upholds / breaks)
-- `decisions[].links[]` (optional): `work.tickets` keys or pull requests (`pr:<repo>#<n>`) that show activity
+- `decisions[].links[]` (optional): `work.tickets` keys or pull requests (`pr:<repo>#<n>`, looked up in `code.pull-requests`) that show activity
 - `as_of`
 
 ### `finops.cloud-spend`
@@ -930,6 +949,20 @@ Fields skills rely on:
 - `clusters[].csat_impact`, `suspected_cause`
 - `clusters[].est_fix_effort`: S / M / L
 - `clusters[].already_addressed`, `links[]`: the incident, initiative or ADR that covers it
+
+### `support.trends`
+
+Mock: `mock-data/support/trends.json`
+Tier: internal
+Drop fields: none
+
+Support volume and customer satisfaction (CSAT) per product, week by week, and which code reaches which product. `support.tickets` is one month's backlog in clusters with no time series, so the trend needs its own key. Internal: counts and shares only, no customer or person names.
+
+Fields skills rely on:
+- `products[]`: `id`, `name`, `repos[]` (`repos.settings` repos whose changes reach the product), `teams[]`, `clusters[]` (`support.tickets` cluster ids), `escalation_products[]` (`incidents.escalations` `product` values it covers), `source`
+- `weekly[]`: `product`, `week` (the Monday the week starts), `tickets` (opened that week), `csat_pct` (share of satisfaction ratings that were positive), `csat_responses` (ratings received), `source`
+- `window`: `start`, `end` of the weeks covered
+- `as_of`
 
 ### `tools.ai-adoption`
 

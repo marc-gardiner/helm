@@ -16,7 +16,9 @@ Reads, through the config (--config, else HELM_CONFIG, local, example):
 
 --transcript picks a file by its name or stem (an exact match wins), else by the
 start of its name (a date works); the default is the latest by `date`. A file
-that isn't UTF-8 is named, not read.
+that isn't UTF-8, or that numbers two lines the same (a restarted recording), is
+named, not read. A header fact citing a line the transcript doesn't have is named
+on stderr and left out of the facts and deadlines.
 
 Rules:
   - Decision: a line whose text contains "Decision:".
@@ -85,7 +87,7 @@ def parse(path):
     except UnicodeDecodeError as e:  # HB-202: a message, not a traceback
         raise ls.SourceError(f"{Path(path).name} is not UTF-8 text ({e.reason})") from None
     lines = text.splitlines()
-    header, facts, body = {}, [], {}
+    header, facts, body, repeated = {}, [], {}, []
     if lines and lines[0].strip() == "---":
         end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
         for raw in lines[1:end]:
@@ -99,8 +101,15 @@ def parse(path):
     for raw in lines:
         m = LINE.match(raw.strip())
         if m:
+            if int(m.group(1)) in body:  # HB-229: every citation points at a number, so it must be unique
+                repeated.append(m.group(1))
+                continue
             body[int(m.group(1))] = {"line": int(m.group(1)), "time": m.group(2), "speaker": m.group(3).strip(),
                                     "text": m.group(4).strip()}
+    if repeated:
+        why = [f"line {', '.join(dict.fromkeys(repeated))} appears twice (a restarted recording?): number the lines once"]
+        why += [f"fact cites line {f['ref']:03d}, which the transcript doesn't have" for f in facts if f["ref"] not in body]
+        raise ls.SourceError(f"{Path(path).name}: " + "; ".join(why))
     if "attendee_ids" in header:
         header["attendee_ids"] = [a.strip() for a in header["attendee_ids"].split(",") if a.strip()]
     return header, facts, body
@@ -142,6 +151,13 @@ def readable(paths):
 def digest(path, config=None):
     header, facts, body = parse(path)
     stem = Path(path).stem
+    # A header fact rests on the line it cites: one citing a line the transcript doesn't have is
+    # named and left out of the facts and the deadlines (HB-229; "No line, no fact").
+    uncited = [f for f in facts if f["ref"] not in body]
+    for f in uncited:
+        print(f"transcript-digest: {Path(path).name}: fact cites line {f['ref']:03d}, which the transcript "
+              f"doesn't have: left out ({f['text']})", file=sys.stderr)
+    facts = [f for f in facts if f["ref"] in body]
     decisions = [{"line": n, "speaker": b["speaker"], "text": b["text"]} for n, b in sorted(body.items())
                  if "decision:" in b["text"].lower()]
     actions = []
@@ -185,6 +201,7 @@ def digest(path, config=None):
     if no_data:  # no TODO list to compare with: the figure is unknown, not 0 (HB-203)
         del facts_out[f"digest.{stem}.disagreements"]
     return {"transcript": Path(path).name, "stem": stem, "header": header, "header_facts": facts,
+            "uncited_facts": uncited,
             "lines": [body[n] for n in sorted(body)], "decisions": decisions, "actions": actions,
             "deadlines": deadlines, "disagreements": disagreements, "no_data": no_data, "facts": facts_out}
 

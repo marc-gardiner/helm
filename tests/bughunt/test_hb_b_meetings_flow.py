@@ -113,7 +113,6 @@ class TestHB229(unittest.TestCase):
         (folder / "2026-09-02-two-part.md").write_text(TWO_PART, encoding="utf-8")
         return config(t, sources={"meetings.transcripts": "{ kind = \"file\", path = '" + (folder / "*.md").as_posix() + "' }"})
 
-    @bughunt
     def test_repeated_line_number_does_not_drop_a_decision(self):  # HB-229: a restarted numbering overwrites line 002, the decision vanishes
         with tempfile.TemporaryDirectory() as t:
             cfg = self.transcript_config(t)
@@ -123,7 +122,6 @@ class TestHB229(unittest.TestCase):
             # Either the decision on the first line 002 is counted, or the run stops and names the repeated number.
             self.assertTrue(refused or out.strip() == "1", (code, out, err[-300:]))
 
-    @bughunt
     def test_fact_citing_a_line_past_the_end_is_reported(self):  # HB-229: fact: 99 in a 5-line transcript passes silently
         with tempfile.TemporaryDirectory() as t:
             cfg = self.transcript_config(t)

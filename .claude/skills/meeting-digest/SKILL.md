@@ -54,7 +54,10 @@ None → the latest. `python scripts/transcript-digest.py --list` shows them.
 numbered lines, the header's noted facts, the decision lines ("Decision:"), the
 action lines ("Action on me:" / "Action for <id>:") with owner and date, every
 deadline date, and each open TODO item whose title best matches a deadline but
-whose due date differs. All counts in the report come from its facts.
+whose due date differs. All counts in the report come from its facts. It refuses
+a transcript that numbers two lines the same (a restarted recording): say so and
+stop, never renumber. A header fact citing a line the transcript doesn't have is
+left out (`uncited_facts`): don't use it.
 
 ### 2 — Facts
 Read the lines. Keep a fact only if it is new: not already the due date of a TODO

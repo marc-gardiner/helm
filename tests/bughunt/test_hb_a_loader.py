@@ -94,7 +94,6 @@ class TestHB108(unittest.TestCase):
 
 
 class TestHB109(unittest.TestCase):
-    @bughunt
     def test_a_broken_drop_fields_line_fails_closed(self):  # HB-109: drop_list reads "can't parse the line" as "drop nothing"
         sources = (REPO / "docs" / "SOURCES.md").read_text(encoding="utf-8")
         self.assertIn("Drop fields: `performance`\n", sources)

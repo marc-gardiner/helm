@@ -24,6 +24,7 @@ What it prints (JSON on stdout):
                      Refused (exit 1) if `run` has a write word, as check-config W1 sees it
     mcp              {"mcp": server, "notes": ..., "fields": {...}, "drop_fields": [...]}
     none / missing   {"none": true} and exit 0
+    A key whose docs/SOURCES.md `Drop fields:` line is missing or unreadable is refused (exit 1).
     A `file` path that matches more than one file is refused (exit 1): use `glob`.
 
 `--get` takes a dotted path (`systems.0.id`; a number indexes a list) and prints
@@ -74,9 +75,18 @@ def resolve(key, config=None):
 
 
 def drop_list(key, sources_doc=None):
-    """The fields docs/SOURCES.md says to drop for `key` ([] if none or the key isn't there)."""
-    entry = cc.load_source_meta(sources_doc).get(key) or {}
-    return list(entry.get("drop_fields") or [])
+    """The fields docs/SOURCES.md says to drop for `key` ([] if `none` or the key isn't there).
+
+    A key whose `Drop fields:` line is missing or can't be read is refused, never read
+    as "drop nothing" (HB-109; check-config E8 reports the same line)."""
+    entry = cc.load_source_meta(sources_doc).get(key)
+    if entry is None:
+        return []
+    if entry.get("drop_fields") is None:
+        why = "; ".join(e for e in entry.get("errors", []) if "Drop fields" in e) or "no readable 'Drop fields:' line"
+        raise SourceError(f"docs/SOURCES.md has no readable Drop fields line for {key} ({why}), "
+                          "so the loader can't tell what to remove (check-config E8)")
+    return list(entry["drop_fields"])
 
 
 # -- renames and drops -----------------------------------------------------
@@ -186,12 +196,12 @@ def load(key, config=None, sources_doc=None):
     src = resolve(key, cfg)
     kind = src.get("kind")
     fields = src.get("fields") or {}
-    names = drop_list(key, sources_doc)
     if kind == "none":
         out = {"none": True}
         if src.get("missing"):
             out["note"] = f"{key} is not set in the config"
         return out
+    names = drop_list(key, sources_doc)
     if kind in ("file", "glob", "docs"):
         files = cc.resolve_files(src)
         if not files:

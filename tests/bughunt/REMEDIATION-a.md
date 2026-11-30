@@ -186,6 +186,7 @@ skill or a shared report (HB-108, HB-109, HB-110, HB-114), one lets a planted wr
 - **Kind:** functional — privacy (fail-open).
 - **Fix:** in `drop_list`, when the key is in SOURCES.md and its `drop_fields` is `None`, raise `SourceError` naming the key and quoting its `errors`. Keep `[]` for `none`. (A key that isn't in SOURCES.md at all is E3's business; leave it.) Why it works: the loader only runs when it knows exactly what to remove.
 - **Needs a ruling:** no. **Owner decision:** no.
+- **Ruling (fixer):** none needed. The check sits after the `none` branch, so a `none` key still loads as `{"none": true}`; a key absent from SOURCES.md is still `[]` (E3's business).
 - **Greps run:** `malformed`, `drop_list`, `Drop fields`, `fail-open`, `E8` over the known sources; `git log ... --grep` for `drop`, `E8`. Hit: lane A's batch-1 lead (this bug; it said "E8 catches it", but E8 runs only when check-config does, and the loader never runs it). Not known.
 
 ### HB-110 · Command output that isn't UTF-8 is silently mangled, so an accented name in `people.names` stops being caught

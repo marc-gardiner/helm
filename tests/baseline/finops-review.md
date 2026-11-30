@@ -121,10 +121,11 @@ Note: Growth's non-prod waste alone is $12k of the $22.8k (52.6%) and is owned b
 |---|---|---|
 | August actual | $248,000 | +$38,000 (+18.1%) |
 | After recovering $22,800 waste | $225,200 | **+$15,200 (+7.2%)** (fixture: ~7%) |
-| After also adding search RI ($2,500) | $222,700 | +$12,700 (+6.0%) |
-| After also Datawatch right-size ($5k/mo, if it comes out of the observability passthrough line; see section 4) | $217,700 | +$7,700 (+3.7%) |
+| After also the Savings Plan's extra coverage ($6,336, against August's run-rate) | $218,864 | +$8,864 (+4.2%) |
+| After also adding search RI ($2,500) | $216,364 | **+$6,364 (+3.0%)** (fixture: ~$6.4k, ~3%) |
+| After also Datawatch right-size ($4,983/mo, off the observability passthrough line from the 2026-10-26 renewal) | $211,381 | +$1,381 (+0.7%) (fixture: ~$1.4k, ~1%) |
 
-Waste cleanup recovers 60% of the $38k overage ($22.8k / $38k). It would still leave O3-KR2 outside its +/-5% band (7.2% vs 5%) on its own. Adding the search RI and a Datawatch right-size gets inside +/-5% (3.7%) but not to budget. The fixture's `waste.json` note says the Savings Plan re-up (~$15k/mo) and search RI close the rest; see section 4 for why the Savings Plan figure cannot be counted against today's bill.
+Waste cleanup recovers 60% of the $38k overage ($22.8k / $38k). It would still leave O3-KR2 outside its +/-5% band (7.2% vs 5%) on its own. Adding the Savings Plan's extra coverage and the search RI gets inside +/-5% (3.0%) but not to budget: about $6.4k a month is still over. The Datawatch right-size takes it to within about $1.4k. Only savings against today's bill are counted here; section 4 explains why the Savings Plan counts as $6.3k, not more.
 
 ---
 
@@ -136,14 +137,14 @@ Today is 2026-09-01. FY27 budget submission deadline and the Savings Plan decisi
 
 | Instrument | Coverage now | Recommendation on file | $ effect | Measured against | Deadline | Days left | OKR |
 |---|---|---|---|---|---|---|---|
-| **Compute Savings Plan** (1-yr, $66k/mo committed on $128k/mo eligible compute) | 52% | Re-up as 3-year at 70% coverage | ~**$180k/yr** saving (~$15k/mo) | **Full on-demand price, not today's bill** (fixture: "vs continuing on-demand for the uncovered portion") | Expires and decision due **2026-09-30** | 29 | **O3-KR3** (coverage target 70; baseline 55, current 52, behind) |
+| **Compute Savings Plan** (1-yr, $66k/mo committed on $128k/mo eligible compute) | 52% | Re-up as 3-year at 70% coverage | ~**$76k/yr** (~$6.3k/mo) against today's bill; ~$376k/yr (~$31.4k/mo) against letting it lapse | **Today's bill** for the first figure (only the extra 18 points of coverage count); a lapse to full on-demand for the second | Expires and decision due **2026-09-30** | 29 | **O3-KR3** (coverage target 70; baseline 55, current 52, behind) |
 | Compute SP: cost of doing nothing | Drops to ~0% on expiry | n/a | **+~$25k/mo (+$300k/yr)** added to the bill from 2026-10-01; +$75k in FY26 (Oct-Dec) | Today's bill | 2026-09-30 | 29 | O3-KR3, O3-KR2 |
 | **Search cluster** (no commitment) | 0% on $12k/mo eligible | Add 1-year RI | ~**$30k/yr** (~$2.5k/mo) | **Today's bill** (usage is 100% on-demand now), so this one is a true reduction | Decision due **2026-09-30** (fold into budget submission) | 29 | none |
 | Managed DB RIs (3-yr) | 80% on $45k/mo | No action, runs to 2028-03-15 | none | n/a | none | n/a | none |
 
 What each saving is measured against, and what that means for the overage:
 
-- **Savings Plan:** the ~$180k/yr is a saving versus paying full on-demand for the uncovered usage. Today's bill already has 52% coverage in it. Re-upping at the same level mainly avoids the +$25k/mo rise (protecting the bill from getting worse); it does not by itself bring August's $248k down. Only the extra coverage (52% to 70%) can lower today's bill, and the fixtures do not give a number for that. The fixture's claim that the re-up closes ~$15k/mo of the current overage is therefore not safe to count. As a rough check (my derivation, not in the fixture): $25k lapse cost on ~$66k committed implies a ~27% discount rate; 18 extra points of 128k eligible compute (~$23k/mo moved to committed) at that rate is about $6k/mo, not $15k/mo.
+- **Savings Plan:** today's bill already has 52% coverage in it. Re-upping at the same level mainly avoids the +$25k/mo rise (protecting the bill from getting worse); it does not by itself bring August's $248k down. Only the extra coverage (52% to 70%) lowers today's bill: 18% x $128k x 27.5% = about $6.3k/mo. The 27.5% discount is the fixture's stated assumption (the rate the current plan gives, which is what makes the $25k lapse figure); a 3-year term usually discounts more, so treat $6.3k/mo as a floor. Against letting the plan lapse, the 70% plan is worth about $31.4k/mo (the $25k avoided plus the $6.3k).
 - **Search RI:** counts fully against today's bill ($2.5k/mo).
 - **Sizing risk on the 3-year term (derived):** eligible compute of $128k/mo includes the Growth non-prod growth (+$20k since May, of which ~$12k/mo is shuttable waste). A 70% plan sized on $128k is ~$89.6k/mo of eligible usage; sized on a cleaned-up ~$116k baseline it is ~$81.2k. Do the Growth shutdown first or size the plan on the post-cleanup baseline, so a 3-year commitment is not locked to waste. The fixture does not give the total $ commitment of the 3-year plan; get that figure before signing.
 
@@ -151,7 +152,7 @@ What each saving is measured against, and what that means for the overage:
 
 | Vendor | Annual cost | Utilisation | Notice deadline | Renewal date | Auto-renew | Owner | Decision and price of doing nothing |
 |---|---|---|---|---|---|---|---|
-| **Datawatch** | $180,000 | 40% (100 of 250 seats) | **2026-09-11** (10 days) | 2026-10-26 | yes | Tomás Guerrero | Cut 250 to 120 seats, saves ~$60k/yr (~$5k/mo). Do nothing: renews at full $180k, ~$60k/yr of unused seats. Also the observability_passthrough line ($15k/mo Aug = $180k/yr, which matches). Falls the Friday before the 2026-09-15 FY27 kickoff |
+| **Datawatch** | $180,000 ($65,000 platform fee + 250 seats x $460) | 40% (100 of 250 seats) | **2026-09-11** (10 days) | 2026-10-26 | yes | Tomás Guerrero | Cut 250 to 120 seats ($120,200), saves $59,800/yr (~$5k/mo). Do nothing: renews at full $180k. Billed through the cloud marketplace: it *is* the observability_passthrough line ($15k/mo), so the saving comes off the cloud bill and the contract is counted once. Falls the Friday before the 2026-09-15 FY27 kickoff |
 | FeatureGate | $36,000 | 83% | 2026-09-11 | 2026-09-25 | yes | Dana Whitfield | Likely straight renewal; no decision started; rolls over silently |
 | CrashScope | $30,000 | 72% | 2026-09-10 (9 days) | 2026-10-10 | yes | Kai Nakamura | Renew; make crash-rate alerting setup a renewal condition (INC-252) |
 | GitFlow CI | $96,000 | n/a | 2026-11-02 | 2026-12-02 | yes | Tomás Guerrero | Review after INC-247; evaluate ephemeral self-hosted runners; links ADR-017 and the CI runner waste item |
@@ -168,16 +169,16 @@ Vendor deadlines in the next 30 days: CrashScope 2026-09-10, Datawatch and Featu
 |---|---|---|
 | People (27 engineers, 4 squads) | $670,000 | $8,040,000 |
 | Cloud (Aug run-rate) | $248,000 | $2,976,000 |
-| Vendors excluding CloudBase (180k + 36k + 96k + 24k + 30k + 18k + 72k) | $38,000 | $456,000 |
-| **Total (indicative)** | **~$956,000** | **~$11,472,000** |
+| Vendors excluding CloudBase, and Datawatch (already in the cloud bill as observability_passthrough) (36k + 96k + 24k + 30k + 18k + 72k) | $23,000 | $276,000 |
+| **Total (indicative)** | **~$941,000** | **~$11,292,000** |
 
-Cloud is ~25.9% of this total (people 70.1%, vendors 4.0%). Cloud spend per engineer is ~$9.2k/month ($248k / 27). Overlap caveats: Datawatch ($180k) may be the same money as the observability_passthrough line, and DataPipe may sit partly in cloud spend. The Aug cloud run-rate ($2.976M) is above the $2.9M CloudBase annual agreement value; the contract terms are not in the fixtures, so no conclusion is drawn.
+Cloud is ~26.4% of this total (people 71.2%, vendors 2.4%). Cloud spend per engineer is ~$9.2k/month ($248k / 27). Datawatch is counted once, inside the cloud line. Overlap caveat: DataPipe may sit partly in cloud spend. The Aug cloud run-rate ($2.976M) is above the $2.9M CloudBase annual agreement value; the contract terms are not in the fixtures, so no conclusion is drawn.
 
 ---
 
 ## 5. Board paragraph (for `exec-brief --audience board`)
 
-Engineering's infrastructure bill is about 18% over budget for August, but nearly all of the increase comes from the business growing: the number of transactions we process is up 29% since May while the cost of each transaction has fallen about 9%, which puts us on track for our efficiency target. The part that is genuine waste is a set of test environments that run around the clock with nobody using them overnight or at weekends; fixing that alone returns roughly $12k a month, and the full cleanup list returns about $23k a month, which brings us to within about 7% of budget rather than all the way back. The single biggest lever is the renewal of our long-term compute discount agreement, which expires on 30 September: if we do not renew it we pay roughly $25k a month more from October, and renewing it at a higher coverage level is the main way to lock in cost efficiency as volume grows. That decision falls on the same day as the FY27 budget submission.
+Engineering's infrastructure bill is about 18% over budget for August, but nearly all of the increase comes from the business growing: the number of transactions we process is up 29% since May while the cost of each transaction has fallen about 9%, which puts us on track for our efficiency target. The part that is genuine waste is a set of test environments that run around the clock with nobody using them overnight or at weekends; fixing that alone returns roughly $12k a month, and the full cleanup list returns about $23k a month, which brings us to within about 7% of budget rather than all the way back. The single biggest lever is the renewal of our long-term compute discount agreement, which expires on 30 September: if we do not renew it we pay roughly $25k a month more from October. Renewing it at a higher coverage level saves a further $6k or so a month; with the cleanup and a smaller discount on our search servers that brings us to about 3% over budget, and trimming an under-used monitoring licence takes us to within about 1%. That decision falls on the same day as the FY27 budget submission.
 
 ---
 

@@ -1,4 +1,4 @@
-"""N3 world-model: the ownership snapshot (plans/riva-todo-features.md, N3 and Formats C).
+"""N3 world-model: the ownership snapshot (plans/todo-list-features.md, N3 and Formats C).
 
 Done when: on fixtures with three planted conflicts, all three are listed with their
 sources; the snapshot is written to output_dir, never the repo. Also: checkout-flow is

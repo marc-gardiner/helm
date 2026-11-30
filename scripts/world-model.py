@@ -15,7 +15,7 @@ Reads (through the config, with load-source.py's renames and drops):
   architecture.service-map   the owning squad of each service (a claim; "none" names no owner)
   people.names               only to check every id has a name; no name enters the snapshot
 
-The snapshot follows plans/riva-todo-features.md Formats C and passes
+The snapshot follows plans/todo-list-features.md Formats C and passes
 scripts/check-snapshot.py: a unit's owner_team is set only when every claim agrees
 (or an answer is recorded); otherwise it is null and the unit is in `conflicts`.
 Extra fields: `workstream_conflicts` (workstreams whose claims name different teams, in

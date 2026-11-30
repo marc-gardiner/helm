@@ -1,6 +1,6 @@
-"""E20, risk-scan: Riva-style risk sources and a leads version with no names.
+"""E20, risk-scan: company-style risk sources and a leads version with no names.
 
-Done when (plans/riva-todo-features.md): the leads version passes the leak check.
+Done when (plans/todo-list-features.md): the leads version passes the leak check.
 The sample leads run is tests/baseline/risk-scan-leads.md.
 """
 

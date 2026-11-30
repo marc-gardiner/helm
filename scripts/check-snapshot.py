@@ -3,7 +3,7 @@
 
     python scripts/check-snapshot.py <world-model.json>
 
-The snapshot (plans/riva-todo-features.md, Formats C) is what other skills read
+The snapshot (plans/todo-list-features.md, Formats C) is what other skills read
 instead of rebuilding ownership themselves, so its shape is checked here:
 
   as_of, sources[{id, path, as_of}], teams[{id, name, alias, type, lead_id}],

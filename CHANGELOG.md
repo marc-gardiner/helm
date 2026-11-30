@@ -2,14 +2,52 @@
 
 ## [Unreleased]
 
-Built `plans/riva-todo-features.md` on mock data: 8 new skills, 21 skill extensions,
+### Roadmap build, 2026-11-30
+
+Every item on the build list decided on 2026-11-30 is done except the UI, which now has a spec. The mock department's numbers add up: debt paydown is counted once, the Savings Plan saving is measured against today's bill, and Datawatch is counted once. Helm can also read pull requests and flaky tests, line releases up against customer pain, and gather review evidence with no rating. The employer's name is gone from the repo.
+
+#### Added
+
+- **`code.pull-requests`** — a source key (internal) with a 38-PR fictional fixture: each PR's merge, release and revert. `architecture-decision reconcile` says whether each linked PR exists, is merged and is released, and PR activity counts as decision activity. `flow-audit` reports merge-to-release time and revert rate per team (team level only), including reverts merged but not yet released; both are in the dated baseline. `ramp-tracker` reports time to the plan owner's first merged PR.
+- **`support-triage impact`**, the customer-impact loop — shipped releases and their PRs lined up against weekly tickets, CSAT and escalations per product, under a test fixed before the data is read (`scripts/release-impact.py`). Every pairing is labelled correlation, not cause, with what would confirm it. A new key, `support.trends` (internal), holds weekly tickets and CSAT per product.
+- **`quality.flaky-tests`** — a source key (internal) with a fictional fixture and `scripts/flaky-tests.py`: flake rate per team and repo, the worst tests, quarantined and long-running flaky tests, and tests with no owner or owned by another team. `quality-review` gains a flaky-test section and a `flaky` mode. `tech-debt` prices flaky tests on the 1–5 interest scale (above 5% = 4, 2–5% = 3, under 2% = 2; never 5 on flakes alone).
+- **`growth-plan evidence <person>`** — a private evidence pack for a performance review: sourced, dated items per ladder dimension, and the dimensions with no evidence in the review period. It gives no rating, score, readiness, promotion call or review prose. `scripts/evidence-pack.py` gathers the items, and `--check` fails a pack that breaks those rules.
+- **`leads-note all-hands`** — all-hands prep: themes, the numbers worth saying (each a script fact) and likely questions with suggested answers, from shareable keys only. It passes the share check for the leads and the manager, and is a draft only.
+- **`vendor-renewals portfolio`** — the whole tool estate: cost per engineer per category, overlapping tools, utilisation and trend, with Datawatch counted once (`scripts/vendor-portfolio.py`).
+- **Manager README template** (`templates/manager-readme.md`), with a fictional filled-in example in `docs/manager-readme-example.md`.
+- **On-call cover names the freeze** — `escalation-stats.py` adds `oncall.freeze-window` and `oncall.freeze-weeks`; `release-readiness.py` adds `freeze.window`.
+- **`check-fixtures.py`** checks the lead readiness rule and its overrides, Datawatch pricing and the passthrough link, the Savings Plan savings and the gap left in the waste note, the count of platform-shaped capabilities, the paydown total against the reservation, `squad_split` sums and the binding squad, the headcount-ask rationale, the freeze event, and the new keys' fields.
+- **`plans/helm-ui.md`** — the spec for a local Helm UI (a read-only phase, then running skills), with open questions for Marc.
+
+#### Changed
+
+- **The release freeze is a dated event in `calendar.business-events`.** `release-readiness` reads it by default (`--freeze` still overrides), `capacity-plan`'s hours view falls back to it, and `incident-review` reads it for on-call cover. With no data the window is "unknown", never guessed. `people.leave` no longer carries `freeze_window`, and the leads' 14-day "Coming up" now shows the freeze (20 items, was 19).
+- **`capacity-plan`** uses each candidate's `squad_split` (an even split only when it is missing, and it says so). It reconciles feature demand against debt-adjusted capacity, and paydown against the debt reservation, separately per squad.
+- **`finops-review` and `vendor-renewals`** count a vendor billed through the cloud bill once. `finops-review` states commitment savings against today's bill.
+- **`growth-plan`** checks each readiness label against the ladder rule, and reports a marked override as an override.
+- **The FY27 headcount-ask rationale** rests on Platform's gap (21 sprints of demand against 15 net), not on a department-wide ratio.
+- **Employer name removed.** The TODO-list plan is now `plans/todo-list-features.md` (renamed), and the employer's name, internal tool names and the priority-level name are replaced with generic terms in docs, skills, tests and bug-hunt write-ups. Git history still holds the old text.
+
+#### Fixed
+
+- **Debt paydown is no longer counted as feature demand.** It is 62 vs 67, with the debt reservation over by 2 (was "~1.2x").
+- **The Savings Plan saving is stated against August's run-rate** (~$6.3k/month, was ~$15k), and `waste.json` no longer claims that waste plus commitments get back to budget (~$6.4k/month, about 3%, is left).
+- **Three platform-shaped capabilities sit in stream teams, not two.**
+- **Lead readiness labels follow the ladder rule**, and Dana's is a marked override. Kai is on the retention watch list, which clears the last check-fixtures warning.
+- **Datawatch's right-size saving adds up**: a $65k platform fee plus $460 a seat, so cutting 130 seats saves $59.8k.
+- **The finops-review sample no longer counts Datawatch twice** in total cost (vendors $456k → $276k a year).
+- **`decision-status.py --fact`** on a per-record id whose source has no data no longer crashes after printing the no-data text.
+
+### TODO-list features and bug loops, 2026-11
+
+Built `plans/todo-list-features.md` on mock data: 8 new skills, 21 skill extensions,
 27 new source keys, and a trust layer that every report goes through. Helm can now
 read the kinds of records a department's TODO list, 1:1 files, calendar, escalation
 tickets, repo settings and decision logs hold, and every report says how widely it
 can be shared, checks its own numbers, and refuses to be shared if it carries private
 sources or names. Real data still connects only through a git-ignored local config.
 
-### Added
+#### Added
 
 - **Trust layer.** `templates/_header.md` opens every report (config, as-of date, sharing tier, sources read) with a findings summary and ends with a Figures table whose fact ids and check commands `scripts/claims-check.py` re-runs. `scripts/drift-check.py` flags a fact that contradicts an earlier report. `scripts/share-check.py --share leads|manager` refuses a report built from a private source or one that names a person or customer (`scripts/leak-check.py`, reading `people.names`). (F2, F3)
 - **`scripts/load-source.py`** — reads a key through the config, applies the source's `fields` rename map and the key's `Drop fields` (e.g. `performance` on `career.engineers`), loads UTF-8 with or without a byte-order mark, refuses a command with a write word. (change C)
@@ -19,7 +57,7 @@ sources or names. Real data still connects only through a git-ignored local conf
 - **One script per computed number** (`escalation-stats`, `flow-stats`, `timeline-check`, `capacity-hours`, `bus-factor`, `paydown-check`, `goal-check`, `rhythm-stats`, `ops-dates`, `agenda-items`, `transcript-digest`, `leads-note-inputs`, `world-model`, `org-move`, `repo-standards`, `sonar-baseline`, `ci-usage`, `decision-status`, `principles-gate`, `release-readiness`, `charter-check`, `risk-signals`, `security-findings`, `backlog-health`, `ramp-tracker`, `manager-insights`, `okr-scorecard`, `ai-adoption`, `code-pain-match`). Each prints a table, `--json`, or one `--fact` value.
 - **Tests:** `tests/features/` (one file per feature id, run by `run-tests.py`) and a short sample report per new mode in `tests/baseline/`, each passing the claims and drift checks, and the share check where the plan asks for it.
 
-### Changed
+#### Changed
 
 - **`check-config.py`** — E8: a key in `docs/SOURCES.md` without a valid `Tier:` or `Drop fields:` line (change B); E9: a config that reads real data (the local config, a command or MCP source, or a path outside `mock-data/` and `tests/`) with an `output_dir` inside the repo, even a git-ignored one (change A); E1 now also covers a malformed `fields` map.
 - **`CLAUDE.md` resolution rule** — keys with a `fields` map or drop list are read through the loader; every report uses the header, summary and Figures table; `--share` runs the share check; high-stakes reports get a challenge step.
@@ -28,7 +66,7 @@ sources or names. Real data still connects only through a git-ignored local conf
 - **`tests/test_equivalence.py`** — keys added after the config change are allowed widenings; files of new keys no longer count as "dropped" by an old folder glob.
 - **Fixtures** — `career.engineers` records carry `performance` (dropped by the loader); `planning.capacity` has an `hours_view`; `quality.tech-debt` has paydown packages; `release.checklists` and `work.tickets` carry the freeze-window release.
 
-### Fixed
+#### Fixed
 
 Bug loop round 2 (2026-11-29/30): 101 bugs proven by failing tests and fixed, across the shared checks, the loader and the new skills' scripts. Each has a regression test in `tests/bughunt/` and a write-up in `tests/bughunt/REMEDIATION*.md`.
 
@@ -59,7 +97,7 @@ The four items parked for an owner decision, settled 2026-11-30:
 - **The share check finds a source key however the report writes it (HB-116, HB-117).** A key on the `Sources:` line without backticks, a Figures table with its Source column headed `Sources` or left out, and a Check that runs `load-source.py career.engineers` were all invisible to `share-check.py`, so a report built from a private source was "safe to share". Every known key on the Sources line now counts with or without backticks, every cell of the header and the Figures table is scanned for known keys (whole words; a dotless key like `meetings` only in backticks), and a Figures table with no Source column fails the share.
 - **A key defined twice in `docs/SOURCES.md` is an error, not the last copy (HB-118).** A copied section whose heading wasn't renamed silently replaced the first section's `Tier:` and `Drop fields:`, so `career.engineers` could become internal with nothing dropped and `performance` reached the skill. check-config now fails E8 naming the key, and the loader and share-check refuse the key instead of picking a copy.
 - **A `fields` map can give one source field two Helm names (HB-119).** `{ squad = "team", owning_team = "team" }` passed check-config but the loader delivered only the last name, so `knowledge-map` saw no `squad` for any system. Each Helm name now gets a copy of the field.
-- **check-config sees a real config however it is disguised (HB-120, HB-121, HB-122).** A folder link inside `mock-data/` to real exports counted as test data, a `context` file outside the repo didn't count as real data, and a real config saved in the repo under another name (`riva.config.toml`) passed while `git add .` would commit it. E9 now follows links and counts `context` files, and E7 fails a config in force that reads real data, sits in the repo outside `tests/` and `mock-data/`, and isn't git-ignored (or is tracked).
+- **check-config sees a real config however it is disguised (HB-120, HB-121, HB-122).** A folder link inside `mock-data/` to real exports counted as test data, a `context` file outside the repo didn't count as real data, and a real config saved in the repo under another name (`company.config.toml`) passed while `git add .` would commit it. E9 now follows links and counts `context` files, and E7 fails a config in force that reads real data, sits in the repo outside `tests/` and `mock-data/`, and isn't git-ignored (or is tracked).
 - **check-fixtures looks for `performance` in Markdown fixtures too, and the data dictionary's counts match the data (HB-123, HB-124).** A `performance:` line in a lead profile's header passed, because only JSON fixtures were read; it now fails. `mock-data/README.md` said 30 person ids and 4 releases where the fixtures hold 31 and 5 (`jo-reyes` and `checkout-2026.09.22` are deliberate plants); the README is corrected and check-fixtures pins both counts.
 - `agenda-items.py --meeting`, `escalation-stats.py` and `flow-stats.py` read a `today` written as an unquoted TOML date instead of crashing with a traceback (HB-200).
 - `transcript-digest.py` names a transcript that isn't UTF-8 instead of crashing; `--list` and the default pick skip it and still show the others (HB-202).
@@ -121,7 +159,7 @@ The four items parked for an owner decision, settled 2026-11-30:
 - `check-config.py` E7 now also fails when `helm.config.local.toml` is git-ignored but already tracked by git (the ignore rule alone doesn't stop it being committed). (HB-001)
 - `check-config.py` W1 now finds write words inside names (`create_issue`, `updateCard`), knows more of them (`post`, `merge`, `rm`, `commit`, `apply`, `close`, ...), and checks `mcp` sources' `server` and `notes`, not just `command` sources. (HB-002, HB-003, HB-004)
 
-### Removed
+#### Removed
 
 Roadmap items dropped in the 2026-11-30 review with Marc:
 

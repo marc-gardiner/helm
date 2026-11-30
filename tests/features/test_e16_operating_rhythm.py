@@ -1,6 +1,6 @@
 """E16, operating-rhythm: personal fragmentation, a proposed weekly layout, who books what.
 
-Done when (plans/riva-todo-features.md): on a fixture calendar, focus hours before
+Done when (plans/todo-list-features.md): on a fixture calendar, focus hours before
 and after the proposed layout are computed by script; the layout moves no meeting
 that has other attendees unless it is marked "needs their OK".
 """

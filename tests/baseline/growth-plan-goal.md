@@ -10,7 +10,7 @@ Sources: `career.lead-ladder`, `career.lead-levels`, `leads.profiles`, `knowledg
 - **Open questions:** none.
 
 Current level: **TL1** · Target: **TL2** · Last promotion: 2026-06 (into the lead role)
-Promotion readiness: **not yet** (matches the ladder rule: two dimensions short)
+Promotion readiness: **not yet** (matches the ladder rule: only two dimensions are short, but three months into TL1 the current level is not yet consistently solid)
 
 ## Where they are (against the ladder)
 

@@ -1,6 +1,6 @@
 """E19 support-triage: code health vs customer pain.
 
-Done when (plans/riva-todo-features.md): with a fixture, the match test is defined before
+Done when (plans/todo-list-features.md): with a fixture, the match test is defined before
 the data is read, and the result is stated either way. The skill and the script state
 the same thresholds; the sample report prints the test before the result.
 """

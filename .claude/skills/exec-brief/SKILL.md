@@ -136,7 +136,7 @@ few bullets, each ending in an ask or "no action needed".
    from `commitments.todo`, each citing its source line, mapped to the brief section
    that answers it. It is Marc's prep, never sent; nothing from it is copied into the
    brief.
-9. **Deck.** A branded deck is made from the Riva workspace with its brand skill,
+9. **Deck.** A branded deck is made from the company workspace with its brand skill,
    from this Markdown; Helm does not make it. Say so at the end of the brief.
 
 ### 4 — Jargon pass

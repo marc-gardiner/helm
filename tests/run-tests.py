@@ -11,7 +11,7 @@
 4. tests/test_equivalence.py: every skill reads the same files as before the
    config change
 5. tests/bughunt/ regression tests, and tests/features/ (one file per feature
-   of plans/riva-todo-features.md: the loader, sharing, the trust layer, ...)
+   of plans/todo-list-features.md: the loader, sharing, the trust layer, ...)
 
 The skill-run tests (baseline vs after, `none`, `docs`, output_dir) need a model
 to run the skills; see tests/README.md. Exit code 0 only if everything passes.

@@ -21,6 +21,7 @@ private = []                  # paths that may be read but never sent to an exte
 "checks.leak"                 = { kind = "command", run = "python scripts/leak-check.py", notes = "Pass the report path last. Names come from people.names; prints each hit with its line number, exit 1 on any hit." }
 "ci.usage"                    = { kind = "file", path = "mock-data/ci/usage.json" }
 "code.activity"               = { kind = "file", path = "mock-data/code/activity.json" }
+"code.pull-requests"          = { kind = "file", path = "mock-data/code/pull-requests.json" }
 "commitments.todo"            = { kind = "file", path = "mock-data/commitments/todo.json" }
 "credentials.expiry"          = { kind = "file", path = "mock-data/credentials/expiry.json" }
 "decisions"                   = { kind = "file", path = "mock-data/decisions/decisions.json" }
@@ -54,6 +55,7 @@ private = []                  # paths that may be read but never sent to an exte
 "policies.incident"           = { kind = "file", path = "mock-data/policies/incident.json" }
 "principles"                  = { kind = "file", path = "mock-data/principles.json" }
 "quality.adr-log"             = { kind = "file", path = "mock-data/quality/adr-log.json" }
+"quality.flaky-tests"         = { kind = "file", path = "mock-data/quality/flaky-tests.json" }
 "quality.quality-signals"     = { kind = "file", path = "mock-data/quality/quality-signals.json" }
 "quality.shift-left"          = { kind = "file", path = "mock-data/quality/shift-left.json" }
 "quality.sonar"               = { kind = "file", path = "mock-data/quality/sonar.json" }
@@ -66,6 +68,7 @@ private = []                  # paths that may be read but never sent to an exte
 "security.findings"           = { kind = "file", path = "mock-data/security/findings.json" }
 "security.posture"            = { kind = "file", path = "mock-data/security/posture.json" }
 "support.tickets"             = { kind = "file", path = "mock-data/support/tickets.json" }
+"support.trends"              = { kind = "file", path = "mock-data/support/trends.json" }
 "tools.ai-adoption"           = { kind = "file", path = "mock-data/tools/ai-adoption.json" }
 "vendors.usage-history"       = { kind = "file", path = "mock-data/vendors/usage-history.json" }
 "vendors.vendors"             = { kind = "file", path = "mock-data/vendors/vendors.json" }

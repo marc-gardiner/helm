@@ -147,12 +147,12 @@ class TestHB111(unittest.TestCase):
                 self.assertEqual(written, [], "the loader ran a command that wrote a baseline file")
                 self.assertEqual(code, 1, out + err)
 
-        for run in ("riva-jira tickets --json | tee tickets.json", "riva-jira tickets --json >> tickets.json",
-                    "python scripts/world-model.py --write", "riva-jira export --save tickets.json"):
+        for run in ("work-jira tickets --json | tee tickets.json", "work-jira tickets --json >> tickets.json",
+                    "python scripts/world-model.py --write", "work-jira export --save tickets.json"):
             with self.subTest(run):
                 self.assertIsNotNone(ls.cc.command_write_word(run), f"W1 and the loader see no write in: {run}")
-        for run in ("riva-jira tickets --json 2>/dev/null", "riva-jira tickets --json 2>nul",
-                    "riva-jira tickets --json 2>&1", "curl -s --write-out '%{http_code}' https://x",
+        for run in ("work-jira tickets --json 2>/dev/null", "work-jira tickets --json 2>nul",
+                    "work-jira tickets --json 2>&1", "curl -s --write-out '%{http_code}' https://x",
                     'python -c "print(1>0)"', "python scripts/flow-stats.py --json"):
             with self.subTest(guard=run):  # false-alarm guards: these write nothing
                 self.assertIsNone(ls.cc.command_write_word(run), run)

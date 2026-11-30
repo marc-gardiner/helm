@@ -45,6 +45,7 @@ order and the case for each item.
 - `planning.capacity` — the debt allocation target and per-squad actuals
 - `planning.roadmap-candidates` — initiatives that fund a debt item (in the mock data: ledger-reliability, ci-overhaul, warehouse-migration)
 - `quality.quality-signals` + `finops.waste` — corroborating cost of the interest
+- `quality.flaky-tests` — flaky tests per team, priced as interest (through `python scripts/flaky-tests.py`)
 - `metrics.dora` — where debt interest shows up as a delivery metric
 
 ## Phases
@@ -53,7 +54,8 @@ order and the case for each item.
 1. **Investment ratio** — actual vs target, by squad. Name the gap squad (e.g., in the mock data, Growth at 5%) and explain the compounding: high BAU from flaky tests → no time for debt → more BAU.
 2. **Score the register** — per item: principal (fix cost), interest (the ongoing cost — quote the real number: CFR points, $/month, broken builds, support tickets), risk if unaddressed.
 3. **Rank** — interest ÷ principal. Interest in the register is prose, so score it 1–5 first and show the score: 5 = customer-visible harm now (incidents, rising support cluster, CFR above 15%); 4 = compliance / outage exposure or a large recurring capacity drain; 3 = a recurring dollar cost or a flat support cluster; 2 = developer friction with no external effect; 1 = cosmetic. An item with high interest and zero principal (already being paid down by an initiative) comes off the "new work" list but stays visible as value delivered.
-4. **Capacity tie-in** — which items fit the FY27 debt reservation (the `debt_allocation_target_pct` of net), which are too big and must be a funded initiative. Name them (in the mock data: ledger-reliability, ci-overhaul, warehouse-migration).
+   **Flaky tests as interest.** Run `python scripts/flaky-tests.py`. Each team's flaky tests earn a score on the same scale from the team's flake rate (flaky failures ÷ runs over the source's window): **4** above 5% (a large recurring capacity drain: reruns, red builds, nobody trusts CI); **3** from 2% to 5% (a recurring cost in retried runs and CI minutes); **2** above 0 and under 2% (developer friction, no effect outside the team); **1** no flaky failures. Flaky tests alone never score 5: that needs harm a customer sees, which flake counts can't show. The register item that covers a team's test suite (in the mock data: TD-06 for Growth, TD-01 for Ledger) takes the higher of its own score and the team's flaky score, and quotes the flaky failures as its concrete interest. A team scoring 3 or more with no register item for its tests gets a proposed new item (in the mock data, Mobile). Copy the score from the script's `interest` figure; don't rescore by hand. If `quality.flaky-tests` has no data, write "no data for quality.flaky-tests" and score from the register's prose alone.
+4. **Capacity tie-in** — which items fit the FY27 debt reservation (the `debt_allocation_target_pct` of net), which are too big and must be a funded initiative. Name them (in the mock data: ledger-reliability, ci-overhaul, warehouse-migration). A paydown initiative still draws on the debt reservation, not on feature capacity: total them against the reservation and say if they overrun it (the mock data's three overrun it by 2 sprints).
 5. **Paydown plan check** — run `python scripts/paydown-check.py --json` (add
    `--squad` for one squad). For each package it gives the owning team of the
    domain (snapshot, else claims; the item's squad when the claims disagree or
@@ -64,7 +66,8 @@ order and the case for each item.
    "no paydown plan in `quality.tech-debt`" and skip this step.
 6. **Write** — header from `templates/_header.md` (Config, As of, Tier, Sources,
    Summary), then the report, then the Figures table (Check:
-   `python scripts/paydown-check.py --fact <id>`). End with the single highest-leverage debt item (in the mock data, Growth's flaky suite — 3 sprints breaks the BAU spiral) and the one that must become a funded initiative.
+   `python scripts/paydown-check.py --fact <id>`, or
+   `python scripts/flaky-tests.py --fact <id>` for the flaky-test interest). End with the single highest-leverage debt item (in the mock data, Growth's flaky suite — 3 sprints breaks the BAU spiral) and the one that must become a funded initiative.
 
 ## House rules
 

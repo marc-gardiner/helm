@@ -1,6 +1,6 @@
 """E2, incident-review: escalations treated as incidents (scripts/escalation-stats.py).
 
-Done when (plans/riva-todo-features.md): on fixtures, the done / open / stale counts
+Done when (plans/todo-list-features.md): on fixtures, the done / open / stale counts
 match a script; one planted unrouted alert and one planted pickup breach are
 reported. The expected values are the ones mock-data/README.md "Planted for tests"
 states. tests/baseline/incident-review-escalations.md is a skill run of

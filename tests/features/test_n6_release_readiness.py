@@ -1,6 +1,6 @@
 """N6, release-readiness: checklists with evidence, go/no-go owners, freeze and rollout.
 
-Done when (plans/riva-todo-features.md): on a fixture release, a missing go/no-go
+Done when (plans/todo-list-features.md): on a fixture release, a missing go/no-go
 owner and a missing rollback step are both flagged. Planted: auth-v2-cutover
 (Ledger + Platform, Platform checklist with no go/no-go owner and has_rollback
 false). Freeze window in the mock world: 2026-09-14 to 2026-09-27.

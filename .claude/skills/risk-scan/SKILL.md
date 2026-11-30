@@ -87,7 +87,8 @@ Walk these deliberately. Examples in brackets are from the mock data:
    escalations, on or next to a critical path (`python scripts/risk-signals.py`).
 9. **Freeze readiness.** Work due to land inside a freeze that is not started or
    stuck, and releases with no go/no-go owner or no rollback step
-   (`python scripts/release-readiness.py --freeze <start> <end>`).
+   (`python scripts/release-readiness.py`: the window is the release freeze in
+   `calendar.business-events`; `--freeze <start> <end>` overrides it).
 
 ## Phases
 

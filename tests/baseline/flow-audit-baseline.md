@@ -1,15 +1,15 @@
 # Flow Audit — Metrics Baseline — 2026-09-01
 
 Config: example · As of: 2026-09-01 · Tier: private
-Sources: `work.tickets`, `work.boards`, `incidents.escalations`, `metrics.dora`, `metrics.flow`, `org`, `career.engineers`
+Sources: `work.tickets`, `work.boards`, `incidents.escalations`, `metrics.dora`, `metrics.flow`, `org`, `code.pull-requests`, `career.engineers`
 
 ## Summary
 - **Main finding:** Since the 2026-08-18 baseline, 19 team metrics got worse and 8 better. Escalations ate 63% of Mobile's done points in S18, and every team finished under half of what it committed in S18.
-- **Headline numbers:** Mobile escalation share S18 — 63% (`work.tickets`); Growth commit/done S18 — 20% (`work.tickets`); stuck tickets — 4 (`work.tickets`); Ledger CFR — up 6 points to 22% (`metrics.dora`).
-- **Decisions asked for:** Growth's board order (by creation date) — the Growth lead decides whether to switch to rank, by the S19 planning.
-- **Open questions:** merge-to-release time and revert rate — which system can give per-PR merge and release times? — Platform lead.
+- **Headline numbers:** Mobile escalation share S18 — 63% (`work.tickets`); Growth commit/done S18 — 20% (`work.tickets`); stuck tickets — 4 (`work.tickets`); Ledger CFR — up 6 points to 22% (`metrics.dora`); Platform merge to release — 9.5 days, the slowest team (`code.pull-requests`); Ledger revert rate — 25% (`code.pull-requests`).
+- **Decisions asked for:** Growth's board order (by creation date) — the Growth lead decides whether to switch to rank, by the S19 planning. Platform's revert `auth-service#416` has waited 20 days for the auth-v2-cutover release — the Platform lead decides whether to ship it on its own this week.
+- **Open questions:** Growth's revert `growth-web#667` has no release planned: when does it ship? — Growth lead.
 
-Scope: `--baseline` (phases 4–8). Figures from `python scripts/flow-stats.py`; the new baseline is written to `<output_dir>/flow-baseline-2026-09-01.json`. For this test run the earlier baseline is the fixture `tests/fixtures/flow/flow-baseline-2026-08-18.json` (`--against`). Team-level only: no figure is per person. The full report is private because the outside-team check reads `career.engineers`.
+Scope: `--baseline` (phases 4–8a). Figures from `python scripts/flow-stats.py`; the new baseline is written to `<output_dir>/flow-baseline-2026-09-01.json`. For this test run the earlier baseline is the fixture `tests/fixtures/flow/flow-baseline-2026-08-18.json` (`--against`). Team-level only: no figure is per person. The full report is private because the outside-team check reads `career.engineers`.
 
 ## Commit vs done (story points)
 
@@ -51,7 +51,30 @@ One ticket is worked from outside its team: LED-125 (a Ledger ticket, assignee o
 | mobile commit/done (%) | 100 | 42 | -58 | worse |
 | mobile escalation time to resolve (h) | 46.0 | 36.0 | -10.0 | better |
 
-The largest moves only; 19 worse, 8 better, the rest held (full table from the script). No data for merge-to-release time and revert rate: no source key holds per-PR merge, release or revert records.
+The largest moves only; 19 worse, 8 better, the rest held (full table from the script). Merge-to-release days and revert rate are new in this baseline (the 2026-08-18 one had no pull-request source), so they have no change yet; the next run compares them.
+
+## Merge to release and reverts
+
+PRs merged 2026-07-06 to 2026-08-31, from `code.pull-requests`. Team-level only: PRs by number, never by author. A change is a merged PR that is not itself a revert.
+
+| Team | Merged | Released | Awaiting release | Merge to release (median days) | Changes | Reverted | Revert rate |
+|---|---|---|---|---|---|---|---|
+| ledger | 10 | 8 | 2 | 4 | 8 | 2 | 25% |
+| platform | 8 | 6 | 2 | 9.5 | 7 | 1 | 14% |
+| growth | 11 | 9 | 2 | 5 | 9 | 2 | 22% |
+| mobile | 6 | 5 | 1 | 8 | 5 | 1 | 20% |
+
+Platform is the slowest from merge to release, more than twice Ledger. Its code is not slow to write; it waits for the next batch, the same story as its 120h lead time and under one deploy a week in `metrics.dora`. Ledger reverts the most (two of eight changes), next to the highest CFR (22%): the two read the same way.
+
+Reverts merged but not released — until one ships, the change it reverts may still be live:
+
+| Revert | Reverts | Team | Days waiting | Waits for |
+|---|---|---|---|---|
+| auth-service#416 | auth-service#412 (shorter refresh-token lifetime) | platform | 20 | the auth-v2-cutover release, 2026-09-10 |
+| growth-web#667 | growth-web#661 (dashboard referral banner) | growth | 5 | no release planned |
+| mobile-app#320 | mobile-app#314 (analytics SDK 3.0) | mobile | 4 | no release planned; users were rolled back to 4.1.3 in the store (INC-252) |
+
+Platform's revert is the batching problem at its sharpest: a change judged bad on 2026-08-12 stays live until the next batch. The refresh-token change sits in the login code behind the rising login-loop support cluster; that pairing is worth checking, not assuming.
 
 ## Board order
 
@@ -64,7 +87,7 @@ The largest moves only; 19 worse, 8 better, the rest held (full table from the s
 
 Growth's backlog is ordered by creation date, so the next item pulled is the oldest, not the most valuable: one reason its WIP runs at 17 against a limit of 8.
 
-Biggest flow problem: Growth's overcommitment (20% done, WIP twice the limit). Most at risk: Mobile's sprint capacity, two-thirds gone to escalations. To do this week: switch Growth's board to rank order.
+Biggest flow problem: Growth's overcommitment (20% done, WIP twice the limit). Most at risk: Mobile's sprint capacity, two-thirds gone to escalations. To do this week: switch Growth's board to rank order, and ship Platform's waiting revert.
 
 ## Figures
 
@@ -140,4 +163,34 @@ Biggest flow problem: Growth's overcommitment (20% done, WIP twice the limit). M
 | flow.before.mobile.escalation-share-pct | mobile.escalation-share-pct at the 2026-08-18 baseline | 12 | `work.tickets` | `python scripts/flow-stats.py --against tests/fixtures/flow/flow-baseline-2026-08-18.json --fact flow.before.mobile.escalation-share-pct` |
 | flow.before.growth.commit-done-pct | growth.commit-done-pct at the 2026-08-18 baseline | 55 | `work.tickets` | `python scripts/flow-stats.py --against tests/fixtures/flow/flow-baseline-2026-08-18.json --fact flow.before.growth.commit-done-pct` |
 | flow.before.mobile.commit-done-pct | mobile.commit-done-pct at the 2026-08-18 baseline | 100 | `work.tickets` | `python scripts/flow-stats.py --against tests/fixtures/flow/flow-baseline-2026-08-18.json --fact flow.before.mobile.commit-done-pct` |
+| flow.pr.window | PRs merged in | 2026-07-06 to 2026-08-31 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.window` |
+| flow.pr.ledger.merged | Ledger PRs merged | 10 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.ledger.merged` |
+| flow.pr.ledger.released | Ledger PRs released | 8 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.ledger.released` |
+| flow.pr.ledger.awaiting-release | Ledger PRs awaiting release | 2 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.ledger.awaiting-release` |
+| flow.pr.ledger.changes | Ledger changes (merged, not reverts) | 8 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.ledger.changes` |
+| flow.pr.ledger.reverted | Ledger changes reverted | 2 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.ledger.reverted` |
+| flow.pr.platform.merged | Platform PRs merged | 8 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.platform.merged` |
+| flow.pr.platform.released | Platform PRs released | 6 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.platform.released` |
+| flow.pr.platform.awaiting-release | Platform PRs awaiting release | 2 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.platform.awaiting-release` |
+| flow.pr.platform.changes | Platform changes | 7 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.platform.changes` |
+| flow.pr.platform.reverted | Platform changes reverted | 1 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.platform.reverted` |
+| flow.pr.growth.merged | Growth PRs merged | 11 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.growth.merged` |
+| flow.pr.growth.released | Growth PRs released | 9 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.growth.released` |
+| flow.pr.growth.awaiting-release | Growth PRs awaiting release | 2 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.growth.awaiting-release` |
+| flow.pr.growth.changes | Growth changes | 9 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.growth.changes` |
+| flow.pr.growth.reverted | Growth changes reverted | 2 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.growth.reverted` |
+| flow.pr.mobile.merged | Mobile PRs merged | 6 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.mobile.merged` |
+| flow.pr.mobile.released | Mobile PRs released | 5 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.mobile.released` |
+| flow.pr.mobile.awaiting-release | Mobile PRs awaiting release | 1 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.mobile.awaiting-release` |
+| flow.pr.mobile.changes | Mobile changes | 5 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.mobile.changes` |
+| flow.pr.mobile.reverted | Mobile changes reverted | 1 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.mobile.reverted` |
+| flow.baseline.ledger.merge-to-release-days | Ledger merge to release, median days | 4 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.baseline.ledger.merge-to-release-days` |
+| flow.baseline.platform.merge-to-release-days | Platform merge to release, median days | 9.5 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.baseline.platform.merge-to-release-days` |
+| flow.baseline.growth.merge-to-release-days | Growth merge to release, median days | 5 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.baseline.growth.merge-to-release-days` |
+| flow.baseline.mobile.merge-to-release-days | Mobile merge to release, median days | 8 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.baseline.mobile.merge-to-release-days` |
+| flow.baseline.ledger.revert-rate-pct | Ledger revert rate (%) | 25 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.baseline.ledger.revert-rate-pct` |
+| flow.baseline.platform.revert-rate-pct | Platform revert rate (%) | 14 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.baseline.platform.revert-rate-pct` |
+| flow.baseline.growth.revert-rate-pct | Growth revert rate (%) | 22 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.baseline.growth.revert-rate-pct` |
+| flow.baseline.mobile.revert-rate-pct | Mobile revert rate (%) | 20 | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.baseline.mobile.revert-rate-pct` |
+| flow.pr.unreleased-reverts | Reverts merged but not released | auth-service#416 (20 days), growth-web#667 (5 days), mobile-app#320 (4 days) | `code.pull-requests` | `python scripts/flow-stats.py --fact flow.pr.unreleased-reverts` |
 | flow.before.mobile.escalation-resolve-hours | mobile.escalation-resolve-hours at the 2026-08-18 baseline | 46.0 | `incidents.escalations` | `python scripts/flow-stats.py --against tests/fixtures/flow/flow-baseline-2026-08-18.json --fact flow.before.mobile.escalation-resolve-hours` |

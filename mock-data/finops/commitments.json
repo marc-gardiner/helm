@@ -11,8 +11,15 @@
       "committed_monthly_usd": 66000,
       "expires": "2026-09-30",
       "decision_due": "2026-09-30",
-      "recommendation": "Re-up as a 3-year Compute Savings Plan at 70% coverage. Estimated saving ~$180k/year vs continuing on-demand for the uncovered portion. 3-year term is justified because compute baseline is stable and growing.",
-      "risk_if_no_action": "Coverage drops to ~0% on expiry; the uncovered ~$128k/month reverts to on-demand, roughly +$25k/month.",
+      "discount_vs_on_demand_pct": 27.5,
+      "discount_basis": "Stated assumption: the discount the current 1-year plan gives against on-demand. It is the rate behind the +$25k/month lapse figure ($66k committed would cost $66k / (1 - 0.275) = ~$91k on-demand). A 3-year term usually discounts more, so the savings below are a floor.",
+      "target_coverage_pct": 70,
+      "lapse_cost_monthly_usd": 25034,
+      "saving_vs_run_rate_monthly_usd": 6336,
+      "saving_vs_on_demand_monthly_usd": 31370,
+      "saving_basis": "August's $128k compute bill already includes the 52% coverage. Against August's run-rate only the extra 18 points save money: 18% x $128k x 27.5% = ~$6.3k/month. Against letting the plan lapse (all eligible compute on-demand), the 70% plan is worth the lapse cost avoided plus that: ~$31.4k/month.",
+      "recommendation": "Re-up as a 3-year Compute Savings Plan at 70% coverage. Estimated saving ~$76k/year against August's run-rate (only the extra coverage counts), or ~$376k/year against letting the plan lapse to on-demand. 3-year term is justified because compute baseline is stable and growing.",
+      "risk_if_no_action": "Coverage drops to ~0% on expiry; the covered usage reverts to on-demand, roughly +$25k/month on the bill.",
       "blocks_okr": "O3-KR3"
     },
     {

@@ -1,6 +1,6 @@
 """E15, ops-calendar: real events, TODO due dates, credential expiry, people dates, shout-out draft.
 
-Done when (plans/riva-todo-features.md): the 90-day view includes a planted token
+Done when (plans/todo-list-features.md): the 90-day view includes a planted token
 expiry and a planted anniversary; the shout-out is a draft file only. Planted
 (mock-data/README.md): CRED-02 expires 2026-10-19; lee-park's 5-year anniversary on
 2026-09-21; sam-okafor opted out (anniversary and birthday in the window) and must

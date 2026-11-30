@@ -1,6 +1,6 @@
 """N1, meeting-digest (new skill).
 
-Done when (plans/riva-todo-features.md): on a fixture transcript, every extracted
+Done when (plans/todo-list-features.md): on a fixture transcript, every extracted
 fact cites a line; nothing is written outside the report. Planted
 (mock-data/README.md): the 2026-08-31 sync has a decision at line 12, actions at
 lines 14 and 16, and line 18 contradicts T-004's due date in commitments.todo.

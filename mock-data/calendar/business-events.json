@@ -1,5 +1,5 @@
 {
-  "description": "Major business events on the engineering department's horizon. type is one of: governance, planning, financial, delivery, people, vendor. prep is what Helm needs to have ready.",
+  "description": "Major business events on the engineering department's horizon. type is one of: governance, planning, financial, delivery, people, vendor. prep is what Helm needs to have ready. A multi-day event has an end (inclusive); the release freeze is the event with freeze: true, running from date to end.",
   "as_of": "2026-09-01",
   "horizon_days": 90,
   "events": [
@@ -36,6 +36,16 @@
       "prep": "Calibration prep for 4 leads + 23 engineers. Growth-feedback drafts. Calibration session with VP the following week."
     },
     {
+      "id": "release-freeze-2026-09",
+      "date": "2026-09-14",
+      "end": "2026-09-27",
+      "freeze": true,
+      "title": "Release freeze",
+      "type": "delivery",
+      "owner": "Marc Gardiner",
+      "prep": "Only the Unified Checkout launch ships inside it. Settle the unassigned on-call week (2026-09-15), the Platform capacity gap and what lands in the checkout release before 2026-09-14."
+    },
+    {
       "id": "fy27-planning-kickoff",
       "date": "2026-09-15",
       "title": "FY27 planning kickoff",
@@ -65,7 +75,7 @@
       "title": "CloudBase compute Savings Plan re-up decision",
       "type": "financial",
       "owner": "Marc Gardiner",
-      "prep": "Recommendation on file: 3-year plan at 70% coverage, saves ~$180k/yr vs on-demand. Coincides with the budget deadline."
+      "prep": "Recommendation on file: 3-year plan at 70% coverage, saves ~$76k/yr against August's run-rate (~$376k/yr against letting it lapse). Coincides with the budget deadline."
     },
     {
       "id": "q4-qbr",

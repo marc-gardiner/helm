@@ -65,5 +65,5 @@
   ],
   "total_monthly_waste_usd": 32000,
   "recoverable_monthly_usd": 22800,
-  "note": "Recovering the identified waste ($22.8k/month) brings August spend from ~18% to ~7% over budget. Waste alone does not get back to budget; the Savings Plan re-up (~$15k/month) and the search-cluster RI (~$2.5k/month) close the rest."
+  "note": "Recovering the identified waste ($22.8k/month) brings August spend from ~18% to ~7% over budget. Waste alone does not get back to budget, and neither do the commitments. Against August's run-rate the Savings Plan re-up saves only its extra coverage (~$6.3k/month; the ~$25k/month it also protects is a rise avoided, not a cut), and the search-cluster RI saves ~$2.5k/month. Together with the waste that leaves ~$6.4k/month (~3%) over budget. The Datawatch right-size (~$5.0k/month off the observability passthrough line, from the 2026-10-26 renewal) would leave ~$1.4k/month (~1%) over."
 }

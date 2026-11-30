@@ -6,9 +6,10 @@ description: >
   that shows it is done (from the TODO list and the calendar), with the source of that evidence,
   and a status of done / open / no evidence; for each measure, whether its baseline exists. First
   for the director's own onboarding plan, then for any new joiner whose plan has the same shape
-  (from hiring-kit onboarding). Statuses come from scripts/ramp-tracker.py. Activate on "ramp
+  (from hiring-kit onboarding). Also the time from the plan's start to the owner's first merged
+  pull request. Statuses come from scripts/ramp-tracker.py. Activate on "ramp
   tracker", "/ramp-tracker", "how is my onboarding going", "30/60/90 check", "onboarding plan
-  status", "am I on track for day 60". Produces a private report in the configured output_dir.
+  status", "am I on track for day 60", "time to first PR". Produces a private report in the configured output_dir.
 ---
 
 # ramp-tracker
@@ -33,6 +34,7 @@ sources don't cover, the fix is to record it (a Done item), not to override the 
 - [ ] Goals table: every goal with its evidence rule, the evidence found **with its source** (a TODO line, a calendar event id) or "none", status done / open / no evidence, deadline and days left.
 - [ ] Every status, count and progress figure from `scripts/ramp-tracker.py`, in the Figures table with its `--fact` Check; `python scripts/claims-check.py <report>` passes.
 - [ ] Measures table: measure, baseline by, status (baselined / open / no evidence), overdue flagged.
+- [ ] **First merged PR**: the plan owner's first PR merged since the plan started, its merge date, the days from the start and which phase it landed in, with its source; or "none merged" with the days since the start; or "no data for `code.pull-requests`".
 - [ ] Next actions: for each open or no-evidence goal due within 30 days, the one step that would produce its evidence, with a date.
 - [ ] Report written to `<output_dir>/ramp-tracker-<owner>-<date>.md`.
 
@@ -41,6 +43,7 @@ sources don't cover, the fix is to record it (a Done item), not to override the 
 - `plan.onboarding` — the goals (phase, deadline, evidence rule, linked TODO items) and the measures
 - `commitments.todo` — the evidence: items in the `Done` section are done; open items are evidence in progress
 - `calendar.events` — recurring meetings, for a goal whose evidence rule accepts a calendar series
+- `code.pull-requests` — the plan owner's merged PRs, for the time to the first one
 
 ## How a status is decided (fixed in the script)
 
@@ -75,6 +78,14 @@ evidence" goal, say plainly that nothing in the sources shows it, and what would
 ### 3 — Measures
 From the script's measures list: baselined, open or no evidence, and overdue when
 the baseline date has passed. A measure with no linked item has no evidence.
+
+### 3a — First merged PR
+From the script's first-PR figures: the PR, when it merged, the days from the
+plan start and the phase it landed in. For an engineer, a first merged PR in the
+first weeks is the usual sign that access, environment and review all work; a long
+wait points at one of those, not at the person. For a plan with no PR goal (a
+director's), report it as context and say so. "None merged" is a fact about the
+source, not a verdict: say how many days the plan has run.
 
 ### 4 — Next actions
 For goals due in the next 30 days that are open or have no evidence, one action each:

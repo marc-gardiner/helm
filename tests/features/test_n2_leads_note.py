@@ -1,6 +1,6 @@
 """N2, leads-note (new skill): the weekly note to the leads, drafts only.
 
-Done when (plans/riva-todo-features.md): a draft built from fixture sources passes
+Done when (plans/todo-list-features.md): a draft built from fixture sources passes
 the leak check at the leads tier (`share-check.py --share leads`: no private
 source, no name from `people.names`). One page at most.
 """

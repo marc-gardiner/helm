@@ -1,6 +1,6 @@
 """E5, one-on-one-kit: manager, skip-level, peer and meeting-prep modes.
 
-Done when (plans/riva-todo-features.md): each mode produces an agenda whose every
+Done when (plans/todo-list-features.md): each mode produces an agenda whose every
 topic cites a source line; private sources keep the output private. Open topics
 come from the 1:1 files, not the whole logs, and performance / framework notes
 never appear (mock-data/README.md "Planted for tests").

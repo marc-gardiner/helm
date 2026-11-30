@@ -1,6 +1,6 @@
 """F2, sharing tiers: share-check.py and leak-check.py.
 
-Done when (plans/riva-todo-features.md): a report built from a private source fails
+Done when (plans/todo-list-features.md): a report built from a private source fails
 the share step; a test fixture with a planted name is caught. Names come from a
 test-only people.names (tests/fixtures/people-names.json) through a test config.
 """

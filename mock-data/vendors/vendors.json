@@ -16,7 +16,10 @@
       "notice_deadline": "2026-09-11",
       "auto_renew": true,
       "owner": "Tomás Guerrero",
-      "notes": "40% seat utilization. Right-sizing to 120 seats saves ~$60k/yr. Also a top-5 cloud-cost passthrough line. Notice deadline is the Friday before the FY27 planning kickoff (2026-09-15), so the decision has to be made during kickoff prep."
+      "pricing": { "platform_fee_usd": 65000, "per_seat_usd": 460 },
+      "right_size": { "to_seats": 120, "annual_cost_usd": 120200, "annual_saving_usd": 59800 },
+      "billed_via": { "source": "finops.cloud-spend", "line": "observability_passthrough" },
+      "notes": "40% seat utilization. Priced at a $65,000 platform fee plus $460 a seat, so 250 seats = $180,000. Right-sizing to 120 seats ($120,200) saves $59,800/yr (~$60k). Billed through the cloud marketplace: the observability_passthrough line in finops/cloud-spend.json ($15,000/month) is this contract, not a second cost, so count it once. Notice deadline is the Friday before the FY27 planning kickoff (2026-09-15), so the decision has to be made during kickoff prep."
     },
     {
       "id": "featuregate",
@@ -96,6 +99,7 @@
       "notice_deadline": "2026-11-16",
       "auto_renew": true,
       "owner": "Shared with Design",
+      "engineering_share_pct": 50,
       "notes": "Cost shared 50/50 with Design. No action needed."
     },
     {

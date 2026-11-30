@@ -1,7 +1,10 @@
 """N8 ramp-tracker: each goal shows done / open / no evidence, with the evidence's source.
 
-Done when (plans/riva-todo-features.md): each goal shows done / open / no evidence, with
+Done when (plans/todo-list-features.md): each goal shows done / open / no evidence, with
 the source of the evidence. The planted G60-3 has no evidence. The report is private.
+Item 3 (a pull-request source key): time to the plan owner's first merged PR, from
+`code.pull-requests`. Planted: ci-pipeline#72, merged 2026-07-15, 9 days after the
+2026-07-06 start (inside day 30).
 """
 
 import json
@@ -60,6 +63,34 @@ class TestStatuses(unittest.TestCase):
             res = result("--config", cfg)
         self.assertEqual(res["no_data"], ["commitments.todo"])
         self.assertEqual(res["facts"]["ramp.done"], 0)
+
+    def test_time_to_first_merged_pr(self):
+        f = result()["facts"]
+        self.assertEqual((f["ramp.first-pr"], f["ramp.first-pr-merged"], f["ramp.first-pr-days"],
+                          f["ramp.first-pr-phase"], f["ramp.prs-merged"]),
+                         ("ci-pipeline#72", "2026-07-15", 9, "day 30", 1))
+
+    def test_same_plan_shape_for_a_new_engineer(self):
+        # Point plan.onboarding at a joiner's plan: nothing else changes.
+        plan = json.loads((REPO / "mock-data/plan/onboarding.json").read_text(encoding="utf-8-sig"))
+        plan.update({"owner_id": "pris-vahl", "plan_start": "2026-07-13"})
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "plan.json"
+            p.write_text(json.dumps(plan), encoding="utf-8")
+            cfg = write_config(t, {"plan.onboarding": f"{{ kind = \"file\", path = {toml_path(p)} }}"})
+            f = result("--config", cfg)["facts"]
+            self.assertEqual((f["ramp.first-pr"], f["ramp.first-pr-days"]), ("auth-service#409", 7))
+            # someone with no PR merged since the start: "none merged", never 0
+            plan.update({"owner_id": "vp-morgan"})
+            p.write_text(json.dumps(plan), encoding="utf-8")
+            f = result("--config", cfg)["facts"]
+            self.assertEqual((f["ramp.first-pr-days"], f["ramp.prs-merged"]), ("none merged", 0))
+
+    def test_no_pull_request_source_says_no_data(self):
+        with tempfile.TemporaryDirectory() as t:
+            cfg = write_config(t, {"code.pull-requests": '{ kind = "none" }'})
+            code, out, err = run_script("ramp-tracker", "--config", cfg, "--fact", "ramp.first-pr-days")
+        self.assertEqual(out.strip(), "no data for code.pull-requests")
 
     def test_no_plan_says_no_data(self):
         with tempfile.TemporaryDirectory() as t:

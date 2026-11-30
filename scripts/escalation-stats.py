@@ -24,6 +24,10 @@ scripts/load-source.py:
                          (a rota name it doesn't know is shown as "unmatched", never
                          as the name; with it `none`, the leave-clash and short-pool
                          figures are left out)
+  calendar.business-events  the release freeze (the event with `freeze: true`), so
+                         holiday and freeze cover are read together; with no data,
+                         no freeze event, or a bad one, the window is "unknown"
+                         (oncall.freeze-* left out), never guessed
 
 A key that is `none` or missing, or one the script can't read as JSON (a `docs`
 source, a Markdown file, an `mcp` source), is reported as "no data for <key>" and the
@@ -49,6 +53,7 @@ Rules (the same ones mock-data/README.md "Planted for tests" states):
   noisy alert     fires_30d >= 50 and actioned_30d <= 2
   leave clash     a rota week's primary or secondary has leave on any day of
                   that week (week_of to week_of + 6 days)
+  freeze week     a rota week with any day (week_of to week_of + 6) inside the freeze
 """
 
 import argparse
@@ -72,7 +77,10 @@ NOISY_FIRES = 50
 NOISY_ACTIONED = 2
 HEALTHY_POOL = 4
 KEYS = ("incidents.escalations", "policies.incident", "incidents.reviews", "work.tickets",
-        "alerts.rules", "org.ownership-claims", "incidents.oncall-rota", "people.leave", "people.names")
+        "alerts.rules", "org.ownership-claims", "incidents.oncall-rota", "people.leave", "people.names",
+        "calendar.business-events")
+sys.path.insert(0, str(REPO / "scripts"))
+import fact_tool as ft  # noqa: E402  (the freeze event rule, shared with release-readiness and capacity-hours)
 
 
 # -- helpers ---------------------------------------------------------------
@@ -368,6 +376,22 @@ def cover_rows(rota, leave, names):
     return weeks, clashes, short
 
 
+def freeze_of(cal, today):
+    """(window, note): the release freeze from calendar.business-events, or None and why it is
+    unknown. A bad freeze record is a note too (this script's other figures still print), never a
+    guessed window."""
+    if cal is None:
+        return None, "no data for calendar.business-events: freeze window unknown"
+    try:
+        fz = ft.freeze_from_events(cal.get("events"), today)
+    except ValueError as e:
+        return None, f"freeze window unknown: {e}"
+    if fz is None:
+        return None, f"no release freeze in calendar.business-events from {today.isoformat()}"
+    return {"start": fz["start"].isoformat(), "end": fz["end"].isoformat(),
+            "source": f"calendar.business-events:{fz['id']}"}, None
+
+
 # -- everything ------------------------------------------------------------
 
 def compute(cfg):
@@ -458,8 +482,17 @@ def compute(cfg):
     rota = data["incidents.oncall-rota"]
     if rota is not None and data["people.leave"] is not None:
         weeks, clashes, short = cover_rows(rota, data["people.leave"], data["people.names"])
-        res["oncall"] = {"weeks": weeks, "leave_clashes": clashes, "short_pools": short,
-                         "freeze_window": data["people.leave"].get("freeze_window")}
+        freeze, freeze_note = freeze_of(data["calendar.business-events"], today)
+        res["oncall"] = {"weeks": weeks, "leave_clashes": clashes, "short_pools": short, "freeze_window": freeze}
+        if freeze:
+            for w in weeks:  # a rota week (week_of to week_of + 6) with any day inside the freeze
+                ws = dt.date.fromisoformat(w["week_of"])
+                w["in_freeze"] = (ws <= dt.date.fromisoformat(freeze["end"])
+                                  and ws + dt.timedelta(days=6) >= dt.date.fromisoformat(freeze["start"]))
+            facts["oncall.freeze-window"] = f"{freeze['start']} to {freeze['end']}"
+            facts["oncall.freeze-weeks"] = ", ".join(w["week_of"] for w in weeks if w["in_freeze"]) or "none"
+        else:
+            res["oncall"]["freeze_note"] = freeze_note
         facts["oncall.weeks"] = len(weeks)
         facts["oncall.unassigned-weeks"] = ", ".join(w["week_of"] for w in weeks if w["unassigned"]) or "none"
         unmatched = sum(1 for w in weeks for r in ("primary", "secondary") if w[r] == UNMATCHED)
@@ -550,6 +583,10 @@ def human(res):
             [[w["week_of"], *[f"{p['available']}/{p['size']}" for p in w["pools"]]] for w in oc["weeks"]])]
         if oc.get("note"):
             out.append(oc["note"])
+        fz = oc["freeze_window"]
+        out.append(f"Release freeze {fz['start']} to {fz['end']} ({fz['source']}); rota weeks inside it: "
+                   + (", ".join(w["week_of"] for w in oc["weeks"] if w.get("in_freeze")) or "none")
+                   if fz else oc.get("freeze_note", ""))
     out += ["", "Facts (use with --fact)"]
     out += [f"  {k} = {v}" for k, v in res["facts"].items()]
     return "\n".join(out)

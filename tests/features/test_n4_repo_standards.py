@@ -1,4 +1,4 @@
-"""N4 repo-standards: the per-repo scorecard (plans/riva-todo-features.md, N4).
+"""N4 repo-standards: the per-repo scorecard (plans/todo-list-features.md, N4).
 
 Done when: on fixture settings every planted gap is found; a second run shows what
 changed since the last one. Planted gaps are listed in mock-data/README.md

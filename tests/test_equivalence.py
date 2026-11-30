@@ -13,7 +13,7 @@ The two sets must be identical, apart from the files of allowed keys. A skill ma
 read all of a key that is listed for it in ALLOWED_WIDENING below (each entry must
 actually widen the skill, so the list can't rot), or of a plan key: a key defined
 in docs/SOURCES.md now that did not exist at PLAN_BASE (57efcc6, before
-plans/riva-todo-features.md), which no old skill text can have meant. Because the
+plans/todo-list-features.md), which no old skill text can have meant. Because the
 allowances are keys, not files, a new fixture file under an allowed key is not a
 widening. Dropping an input is still a failure, and so is an old single-file read
 that now pulls in a whole multi-file key not allowed for that skill.
@@ -38,7 +38,7 @@ cc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cc)
 
 BASE = "49b3387"
-PLAN_BASE = "57efcc6"  # the last commit before plans/riva-todo-features.md added keys
+PLAN_BASE = "57efcc6"  # the last commit before plans/todo-list-features.md added keys
 
 # Inputs the old text named in words the path regex can't see.
 BEFORE_EXTRA = {
@@ -57,19 +57,26 @@ ALLOWED_WIDENING = {
     # Was INC-247.md only; now all of `incidents.postmortems`. `initiatives` is a glob
     # key that holds one file today, so only the key-level check can see it widen.
     "security-posture": {"incidents.postmortems", "initiatives"},
-    # E3 (plans/riva-todo-features.md): flow-audit reads each assignee's team from
+    # E3 (plans/todo-list-features.md): flow-audit reads each assignee's team from
     # `career.engineers` to flag work done outside the ticket's team (team-level only).
     "flow-audit": {"career.engineers"},
-    # plans/riva-todo-features.md E16: "who books which meetings" splits calendar
+    # plans/todo-list-features.md E16: "who books which meetings" splits calendar
     # organizers into engineering (squad leads in `org`, engineers in
     # `career.engineers`) vs outside engineering.
     "operating-rhythm": {"org", "career.engineers", "initiatives"},
-    # plans/riva-todo-features.md E13: manager mode's 30-day insights read the support
+    # plans/todo-list-features.md E13: manager mode's 30-day insights read the support
     # backlog (an old key exec-brief never read before) for themes and quick wins.
     "exec-brief": {"support.tickets"},
-    # plans/riva-todo-features.md E4: the hours mode needs the roster (person moves)
+    # plans/todo-list-features.md E4: the hours mode needs the roster (person moves)
     # and the on-call rota (on-call hours inside the window).
-    "capacity-plan": {"career.engineers", "incidents.oncall-rota"},
+    # ROADMAP item 2: the hours window falls back to the release freeze event in
+    # `calendar.business-events` when neither the arguments nor the hours view give one.
+    "capacity-plan": {"career.engineers", "incidents.oncall-rota", "calendar.business-events"},
+    # ROADMAP item 2: on-call cover names the release freeze from `calendar.business-events`
+    # (it used to sit in private `people.leave`).
+    "incident-review": {"calendar.business-events"},
+    # ROADMAP item 5: flake rate per team and repo, worst tests, quarantine.
+    "quality-review": {"quality.flaky-tests"},
     # E8: the requisition business case cites the capacity-in-hours figures, whose
     # script reads the on-call rota and the team roster in org.
     "hiring-kit": {"incidents.oncall-rota", "org"},
@@ -77,8 +84,24 @@ ALLOWED_WIDENING = {
     "knowledge-map": {"org"},
     # E21: the paydown check compares a package lead's level with the owning team's
     # engineers, and leaves the squad leads in org out of that comparison.
-    "tech-debt": {"career.engineers", "org"},
+    # ROADMAP item 5: flaky tests priced as interest on the 1-5 scale.
+    "tech-debt": {"career.engineers", "org", "quality.flaky-tests"},
+    # ROADMAP item 6: growth-plan's evidence mode cites ADRs the person proposed and
+    # retro actions they own (the plan keys it also reads are allowed without a line).
+    "growth-plan": {"quality.adr-log", "retros"},
+    # Roadmap item 7: vendor-renewals portfolio states cost per engineer, from the
+    # engineering headcount in org (internal, not the private career.engineers).
+    "vendor-renewals": {"org"},
+    # Roadmap item 3, the pull-request key: decision-log PR links resolve to merged /
+    # released; flow-audit's merge-to-release time and revert rate per team;
+    # ramp-tracker's time to the plan owner's first merged PR.
+    "architecture-decision": {"code.pull-requests"},
+    "ramp-tracker": {"code.pull-requests"},
+    # Roadmap item 4, the customer-impact loop (`support-triage impact`): releases and
+    # the PRs they shipped against weekly support tickets, CSAT and escalations.
+    "support-triage": {"support.trends", "release.checklists", "code.pull-requests", "incidents.escalations"},
 }
+ALLOWED_WIDENING["flow-audit"] = ALLOWED_WIDENING["flow-audit"] | {"code.pull-requests"}
 
 
 def key_files(keys, config):

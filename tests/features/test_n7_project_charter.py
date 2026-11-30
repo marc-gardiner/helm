@@ -1,6 +1,6 @@
 """N7, project-charter: the charter passes the principles gate and owns every milestone.
 
-Done when (plans/riva-todo-features.md): a fixture charter passes the principles
+Done when (plans/todo-list-features.md): a fixture charter passes the principles
 gate (E12) and has an owner for every milestone. The fixture charter is the
 skill's sample run on the Unified Checkout initiative.
 """

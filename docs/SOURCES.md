@@ -32,7 +32,7 @@ A skill reference ending in `.*` (for example `finops.*`) means every key with t
 |---|---|
 | `finops.*` | `finops.cloud-spend`, `finops.commitments`, `finops.unit-economics`, `finops.waste` |
 | `metrics.*` | `metrics.dora`, `metrics.flow`, `metrics.standards` |
-| `quality.*` | `quality.adr-log`, `quality.quality-signals`, `quality.shift-left`, `quality.sonar`, `quality.tech-debt` |
+| `quality.*` | `quality.adr-log`, `quality.flaky-tests`, `quality.quality-signals`, `quality.shift-left`, `quality.sonar`, `quality.tech-debt` |
 | `incidents.*` | `incidents.escalations`, `incidents.oncall-rota`, `incidents.postmortems`, `incidents.reviews` |
 
 ## Item references
@@ -84,6 +84,8 @@ Fields skills rely on:
 - `events[]`: `id`, `date`, `title`, `owner`
 - `events[].type`: governance / planning / financial / delivery / people / vendor
 - `events[].prep`: what has to be ready before the date
+- `events[].end` (optional): the last day of a multi-day event, inclusive
+- `events[].freeze` (optional): `true` on the release freeze; it runs from `date` to `end`. `release-readiness`, `capacity-plan` (hours) and `incident-review` (on-call cover) take the freeze window from here: the one in force today, else the next. A freeze event with no valid `end` stops the script; with no freeze event the window is "unknown", never guessed
 - `horizon_days`: how far ahead the list reaches
 - `as_of`
 
@@ -158,7 +160,10 @@ Fields skills rely on:
 - `dimensions[]`: the five dimension names, in order
 - `leads.<lead-id>.current_level`, `target_level`, `last_promotion`
 - `leads.<lead-id>.scores`: a 1-3 score per dimension
-- `leads.<lead-id>.promotion_readiness`: ready now / 1-2 quarters / not yet
+- `short_when_score`: the score at which a dimension counts as short (1)
+- `leads.<lead-id>.current_level_solid`: false when the lead is not yet consistently solid at the current level
+- `leads.<lead-id>.promotion_readiness`: ready now / 1-2 quarters / not yet, by the ladder's rule (dimensions short, current level solid)
+- `leads.<lead-id>.readiness_override` (optional): `rule_gives` and `reason`, when the label deliberately departs from the rule
 - `leads.<lead-id>.gap_to_target`: what is blocking the next level
 - `leads.<lead-id>.retention_risk`: low / medium / high, with a reason
 - `leads.<lead-id>.notes`
@@ -260,6 +265,25 @@ Fields skills rely on:
 - `modules[].co_change[]`: `path` (written `<repo>/<path>`), `count` (commits that touched both)
 - `as_of`
 
+### `code.pull-requests`
+
+Mock: `mock-data/code/pull-requests.json`
+Tier: internal
+Drop fields: none
+
+Pull requests from the code host: every PR merged in a window, plus every PR still open. One record per PR, with when it merged, which release shipped it and whether it was reverted. `code.activity` holds commit counts per module, not PRs, so this is its own key. Internal, like `work.tickets` and `code.activity`: every engineer can already see who opened which PR. A figure per person (time to first PR) comes only from a skill that also reads a private key, so its report is private anyway; team figures stay internal.
+
+Fields skills rely on:
+- `pull_requests[]`: `repo` (a `repos.settings` repo), `number`, `title`, `author_id` (person id), `state` (open / merged / closed), `opened`, `updated` (last activity), `source`
+- `pull_requests[].team`: the author's squad; null for an author outside the squads (such a PR counts in no team figure)
+- `pull_requests[].merged`: the merge date, or null
+- `pull_requests[].release`: the version the PR ships in (a `release.checklists` version where one exists), or null when none is planned yet
+- `pull_requests[].released`: the date that version went live, or null while it has not
+- `pull_requests[].reverted_by`: the PR that reverted this one (`<repo>#<n>`), or null
+- `pull_requests[].reverts` (optional): on a revert PR, the PR it reverts (`<repo>#<n>`)
+- `window`: `start`, `end` of the merges the list covers
+- `as_of`
+
 ### `decisions`
 
 Mock: `mock-data/decisions/decisions.json`
@@ -272,7 +296,7 @@ Fields skills rely on:
 - `decisions[]`: `id`, `kind` (decision / notice), `date`, `title`, `question`, `options[]`, `status` (proposed / decided / superseded), `source`
 - `decisions[].decision` (when decided), `measure` (how we'll know), `open[]` (open questions), `owner_id`
 - `decisions[].principles[]`: `id` (a `principles` id), `stance` (upholds / breaks)
-- `decisions[].links[]` (optional): `work.tickets` keys or pull requests (`pr:<repo>#<n>`) that show activity
+- `decisions[].links[]` (optional): `work.tickets` keys or pull requests (`pr:<repo>#<n>`, looked up in `code.pull-requests`) that show activity
 - `as_of`
 
 ### `finops.cloud-spend`
@@ -289,6 +313,7 @@ Fields skills rely on:
 - `months[].by_squad`, `by_service`: spend split, each summing to the month total
 - `ytd`: `period`, `actual_usd`, `budget_usd`, `variance_pct`, `note`
 - `drivers[]`: written-down causes of the movement
+- `passthrough_lines.<service>` (optional): `vendor_id`, `note` — a `by_service` line that is a vendor contract billed through the cloud bill (the same money as that vendor's `annual_cost_usd`; count it once)
 - `as_of`
 
 ### `finops.commitments`
@@ -305,6 +330,8 @@ Fields skills rely on:
 - `expires`, `decision_due`: the dates that drive the decision
 - `recommendation`, `risk_if_no_action`
 - `blocks_okr`: the key result this affects (optional)
+- `discount_vs_on_demand_pct`, `discount_basis` (optional): the discount the savings are computed from, and where it comes from
+- `target_coverage_pct`, `lapse_cost_monthly_usd`, `saving_vs_run_rate_monthly_usd`, `saving_vs_on_demand_monthly_usd`, `saving_basis` (optional): what the recommendation saves, each against a named baseline. A saving against today's run-rate counts only coverage the bill doesn't already have
 
 ### `finops.unit-economics`
 
@@ -605,7 +632,7 @@ Booked leave per person, for capacity over a window and on-call cover.
 Fields skills rely on:
 - `leave[]`: `person_id`, `team` (squad id), `start`, `end` (both inclusive), `kind` (vacation / personal / training, ...), `source`
 - Only weekdays count as working days lost
-- `freeze_window` (optional): `start`, `end` of the release freeze
+- The release freeze window is not here: it is an event in `calendar.business-events`
 - `as_of`
 
 ### `people.names`
@@ -698,9 +725,11 @@ Fields skills rely on:
 - `candidates[].priority`: must-do / should-do / nice-to-have
 - `candidates[].size_sprints`
 - `candidates[].squads[]`: who would do the work
+- `candidates[].squad_split` (optional): sprints per squad, summing to `size_sprints`; set on each multi-squad candidate. Without it, a skill splits evenly and says so
+- `candidates[].debt_paydown` (optional): true when the candidate is tech-debt paydown, funded from the debt reservation rather than counted as feature demand
 - `candidates[].depends_on[]`
 - `candidates[].business_value`
-- `demand_summary`: sprints per priority, `total_sprints`, `binding_constraint`
+- `demand_summary`: sprints per priority, `total_sprints`, `debt_paydown_sprints`, `feature_demand_sprints`, `binding_constraint`, `note`
 
 ### `principles`
 
@@ -740,6 +769,22 @@ Fields skills rely on:
 - `adrs[].superseded_by`: the replacing ADR (superseded entries)
 - `adrs[].proposed_by`, `decision_needed_by`, `blocks[]`: open decisions and what waits on them
 - `coverage_gaps[]`: decisions that were made but never written down
+
+### `quality.flaky-tests`
+
+Mock: `mock-data/quality/flaky-tests.json`
+Tier: internal
+Drop fields: none
+
+Flaky tests from the CI test results: each test that failed and then passed on retry at least once in the window.
+
+Fields skills rely on:
+- `tests[]`: `id`, `test` (its name), `repo` (a repo in `repos.settings`), `team` (the team whose repo runs it), `owner_team` (who owns fixing it; null when nobody does), `source`
+- `tests[].runs`: times the test ran in the window; `flaky_failures`: runs that failed and passed on retry
+- `tests[].first_seen`: the first day it flaked
+- `tests[].quarantined`: true when it was moved out of the merge gate into a non-blocking job (it still runs and still counts)
+- `window_days`, `as_of`
+- The flake rate is flaky failures ÷ runs (per test run). It is not the same unit as `flaky_test_rate_pct` in `quality.quality-signals` (percent of CI runs with a flaky failure)
 
 ### `quality.quality-signals`
 
@@ -931,6 +976,20 @@ Fields skills rely on:
 - `clusters[].est_fix_effort`: S / M / L
 - `clusters[].already_addressed`, `links[]`: the incident, initiative or ADR that covers it
 
+### `support.trends`
+
+Mock: `mock-data/support/trends.json`
+Tier: internal
+Drop fields: none
+
+Support volume and customer satisfaction (CSAT) per product, week by week, and which code reaches which product. `support.tickets` is one month's backlog in clusters with no time series, so the trend needs its own key. Internal: counts and shares only, no customer or person names.
+
+Fields skills rely on:
+- `products[]`: `id`, `name`, `repos[]` (`repos.settings` repos whose changes reach the product), `teams[]`, `clusters[]` (`support.tickets` cluster ids), `escalation_products[]` (`incidents.escalations` `product` values it covers), `source`
+- `weekly[]`: `product`, `week` (the Monday the week starts), `tickets` (opened that week), `csat_pct` (share of satisfaction ratings that were positive), `csat_responses` (ratings received), `source`
+- `window`: `start`, `end` of the weeks covered
+- `as_of`
+
 ### `tools.ai-adoption`
 
 Mock: `mock-data/tools/ai-adoption.json`
@@ -971,6 +1030,10 @@ The vendor agreements and SaaS licenses, with renewal and notice dates.
 Fields skills rely on:
 - `vendors[]`: `id`, `name`, `category`, `type`, `owner`
 - `annual_cost_usd`
+- `pricing` (optional): `platform_fee_usd`, `per_seat_usd` — `annual_cost_usd` = fee + seats x seat price
+- `right_size` (optional): `to_seats`, `annual_cost_usd`, `annual_saving_usd`
+- `billed_via` (optional): `source`, `line` — the vendor is billed through another bill (a cloud marketplace line); that line is the same money, counted once
+- `engineering_share_pct` (optional, default 100): engineering's share of a cost split with another department
 - `seats_licensed`, `seats_active`, `utilization_pct`
 - `renewal_date`, `notice_period_days`, `notice_deadline`: the dates that drive the decision
 - `auto_renew`

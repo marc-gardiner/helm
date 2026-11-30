@@ -11,7 +11,8 @@
 Reads, through the config (--config, else HELM_CONFIG, local, example) and
 scripts/load-source.py: `work.tickets`, `work.boards`, `incidents.escalations`
 (which tickets are escalation work; time to resolve), `metrics.dora`, `org`
-(sprint dates, leads) and `career.engineers` (each assignee's team, read
+(sprint dates, leads), `code.pull-requests` (merge, release and revert per PR)
+and `career.engineers` (each assignee's team, read
 through the loader so dropped fields never arrive). `career.engineers` is
 private-tier: --no-private leaves it out (and the outside-team check with it)
 so the figures can go in an internal report.
@@ -32,8 +33,20 @@ What it computes (rules as in mock-data/README.md "Planted for tests"):
                    share (latest finished sprint: the last in `org` whose end
                    is before today; a sprint under way is listed in the
                    commit-vs-done table, marked, but never the baseline's),
-                   stuck tickets. Merge-to-release and
-                   revert rate have no source key: listed as no data.
+                   stuck tickets, merge-to-release days and revert rate
+  pull requests    per team, over the PRs merged in the source's `window`
+                   (and on or before today): merged = every merged PR;
+                   changes = merged PRs that are not themselves reverts;
+                   reverted = changes with a `reverted_by`; revert rate =
+                   reverted / changes;
+                   merge-to-release = median days from merge to `released`
+                   over every merged PR that is released (reverts too);
+                   released + awaiting release (`released` null or
+                   after today) = merged. A PR with no
+                   team (an author outside the squads) counts in no team.
+                   Reverts merged but not released are listed with the
+                   days they have waited: until one ships, the change it
+                   reverts may still be live.
 
 Workload is team-level only: no figure is ever grouped by person, and no
 output names an assignee.
@@ -65,7 +78,8 @@ _spec.loader.exec_module(ls)
 
 STUCK_DAYS = 10
 GOOD_ORDER = {"rank", "priority"}
-KEYS = ("work.tickets", "work.boards", "incidents.escalations", "metrics.dora", "org", "career.engineers")
+KEYS = ("work.tickets", "work.boards", "incidents.escalations", "metrics.dora", "org", "code.pull-requests",
+        "career.engineers")
 PRIVATE_KEYS = {"career.engineers"}  # the only private key; --no-private leaves it out
 BASELINE = re.compile(r"^flow-baseline-(\d{4}-\d{2}-\d{2})\.json$")
 # metric slug -> (label, metrics.dora field or None, lower is better)
@@ -76,11 +90,17 @@ DORA = {
     "mttr-hours": ("MTTR (h)", "mttr_hours", True),
 }
 LOWER_IS_BETTER = {"escalation-resolve-hours": True, "commit-done-pct": False,
-                   "escalation-share-pct": True, "stuck-tickets": True}
-NO_SOURCE = {
-    "merge-to-release-hours": "no data: no source key holds merge and release times per pull request",
-    "revert-rate-pct": "no data: no source key holds reverts per pull request",
-}
+                   "escalation-share-pct": True, "stuck-tickets": True,
+                   "merge-to-release-days": True, "revert-rate-pct": True}
+PR_METRICS = ("merge-to-release-days", "revert-rate-pct")
+
+
+def no_source(data):
+    """{metric slug: why} for the baseline metrics with no source this run (none when PRs are read)."""
+    if data.get("code.pull-requests") is not None:
+        return {}
+    why = "no data for code.pull-requests"
+    return {"merge-to-release-days": why, "revert-rate-pct": why}
 
 
 def today_of(cfg):
@@ -200,9 +220,43 @@ def board_rows(boards):
     return rows
 
 
+# -- pull requests ---------------------------------------------------------
+
+def whole(x):
+    """A median as an int when it is whole (4.0 -> 4), else rounded to 1 place."""
+    return int(x) if float(x).is_integer() else round(x, 1)
+
+
+def pr_stats(prs_data, teams, today):
+    """Per-team merge, release and revert figures, and the reverts not yet released. Team-level only:
+    no figure is grouped by author."""
+    window = prs_data.get("window") or {}
+    lo, hi = window.get("start"), min(window.get("end") or today.isoformat(), today.isoformat())
+    merged = [p for p in prs_data.get("pull_requests") or []
+              if p.get("merged") and (lo is None or lo <= p["merged"]) and p["merged"] <= hi]
+    rows = []
+    for team in teams:
+        mine = [p for p in merged if p.get("team") == team]
+        changes = [p for p in mine if not p.get("reverts")]
+        reverted = [p for p in changes if p.get("reverted_by")]
+        released = [p for p in mine if p.get("released") and p["released"] <= today.isoformat()]
+        days = [(dt.date.fromisoformat(p["released"]) - dt.date.fromisoformat(p["merged"])).days for p in released]
+        rows.append({"team": team, "merged": len(mine), "changes": len(changes), "reverted": len(reverted),
+                     "revert_rate_pct": pct(len(reverted), len(changes)), "released": len(released),
+                     "merge_to_release_days": whole(statistics.median(days)) if days else None,
+                     "awaiting_release": len(mine) - len(released),
+                     "reverted_prs": [f"{p['repo']}#{p['number']}" for p in reverted]})
+    waiting = [{"pr": f"{p['repo']}#{p['number']}", "reverts": p["reverts"], "team": p.get("team"),
+                "merged": p["merged"], "days_waiting": (today - dt.date.fromisoformat(p["merged"])).days,
+                "release": p.get("release")}
+               for p in merged if p.get("reverts") and not (p.get("released") and p["released"] <= today.isoformat())]
+    waiting.sort(key=lambda w: -w["days_waiting"])
+    return {"window": {"start": lo, "end": hi}, "teams": rows, "unreleased_reverts": waiting}
+
+
 # -- the baseline ----------------------------------------------------------
 
-def baseline_metrics(data, cd_rows, stuck, teams):
+def baseline_metrics(data, cd_rows, stuck, teams, prs=None):
     """{metric id: value or None}, team-level only. Ids are `<team>.<slug>`."""
     m = {}
     dora = (data["metrics.dora"] or {}).get("squads") or {}
@@ -223,8 +277,9 @@ def baseline_metrics(data, cd_rows, stuck, teams):
         m[f"{team}.commit-done-pct"] = latest["commit_done_pct"] if latest else None
         m[f"{team}.escalation-share-pct"] = latest["escalation_share_pct"] if latest else None
         m[f"{team}.stuck-tickets"] = sum(1 for s in stuck if s["team"] == team)
-    for slug in NO_SOURCE:
-        m[f"dept.{slug}"] = None
+        row = next((r for r in (prs or {}).get("teams") or [] if r["team"] == team), None)
+        m[f"{team}.merge-to-release-days"] = row["merge_to_release_days"] if row else None
+        m[f"{team}.revert-rate-pct"] = row["revert_rate_pct"] if row else None
     return m
 
 
@@ -341,8 +396,26 @@ def compute(cfg, against=None, no_private=False):
             for b in res["boards"]:
                 facts[f"flow.board-order.{b['team']}"] = b["order_by"]
             facts["flow.board-order-flagged"] = ", ".join(b["team"] for b in res["boards"] if b["order_flag"]) or "none"
-    metrics = baseline_metrics(data, cd_rows, stuck, teams)
-    res["baseline"] = {"as_of": today.isoformat(), "metrics": metrics, "no_source": NO_SOURCE,
+    prs = None
+    if data["code.pull-requests"] is not None:
+        prs = pr_stats(data["code.pull-requests"], teams, today)
+        res["pull_requests"] = prs
+        facts["flow.pr.window"] = f"{prs['window']['start']} to {prs['window']['end']}"
+        for r in prs["teams"]:
+            base = f"flow.pr.{r['team']}"
+            facts[f"{base}.merged"] = r["merged"]
+            facts[f"{base}.changes"] = r["changes"]
+            facts[f"{base}.reverted"] = r["reverted"]
+            facts[f"{base}.revert-rate-pct"] = r["revert_rate_pct"] if r["revert_rate_pct"] is not None else "none merged"
+            facts[f"{base}.reverted-prs"] = ", ".join(r["reverted_prs"]) or "none"
+            facts[f"{base}.released"] = r["released"]
+            facts[f"{base}.merge-to-release-days"] = (r["merge_to_release_days"]
+                                                      if r["merge_to_release_days"] is not None else "none released")
+            facts[f"{base}.awaiting-release"] = r["awaiting_release"]
+        facts["flow.pr.unreleased-reverts"] = ", ".join(
+            f"{w['pr']} ({w['days_waiting']} days)" for w in prs["unreleased_reverts"]) or "none"
+    metrics = baseline_metrics(data, cd_rows, stuck, teams, prs)
+    res["baseline"] = {"as_of": today.isoformat(), "metrics": metrics, "no_source": no_source(data),
                        "note": "team-level only; no figure is grouped by person"}
     for k, v in metrics.items():
         if v is not None:
@@ -405,9 +478,22 @@ def human(res):
             [[b["board"], b["team"], b["order_by"], "not rank/priority" if b["order_flag"] else "",
               ", ".join(f"{c} {n}" for c, n in b["wip_limits"].items()), " > ".join(b["columns"])]
              for b in res["boards"]])]
+    if "pull_requests" in res:
+        pr = res["pull_requests"]
+        out += ["", f"Pull requests merged {pr['window']['start']} to {pr['window']['end']} (team-level)", table(
+            ["team", "merged", "released", "awaiting release", "merge-to-release days (median)", "changes",
+             "reverted", "revert %"],
+            [[r["team"], r["merged"], r["released"], r["awaiting_release"], r["merge_to_release_days"], r["changes"],
+              r["reverted"], r["revert_rate_pct"]] for r in pr["teams"]])]
+        out += ["  changes = merged PRs that are not reverts; revert % = reverted changes / changes"]
+        if pr["unreleased_reverts"]:
+            out += ["", "Reverts merged but not released (until one ships, the change it reverts may still be live)", table(
+                ["revert", "reverts", "team", "merged", "days waiting", "waits for"],
+                [[w["pr"], w["reverts"], w["team"], w["merged"], w["days_waiting"], w["release"] or "no release planned"]
+                 for w in pr["unreleased_reverts"]])]
     m = res["baseline"]["metrics"]
     out += ["", "Baseline metrics", table(["metric", "value"], [[k, v] for k, v in m.items()])]
-    out += [f"  {k}: {v}" for k, v in NO_SOURCE.items()]
+    out += [f"  {k}: {v}" for k, v in res["baseline"]["no_source"].items()]
     if res.get("compared_with"):
         cw = res["compared_with"]
         out += ["", f"Change since the baseline of {cw['as_of']} ({cw['path']})", table(

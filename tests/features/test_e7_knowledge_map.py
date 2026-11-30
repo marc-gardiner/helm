@@ -1,6 +1,6 @@
 """E7 knowledge-map: bus-factor data through the loader, teaching pairs as the transfer plan.
 
-Done when (plans/riva-todo-features.md): the pilot finds the same at-risk systems
+Done when (plans/todo-list-features.md): the pilot finds the same at-risk systems
 as the hand-run report, or explains each difference. The real-data pilot runs from
 the department's own workspace; here the mode is tested on mock data:
 scripts/bus-factor.py reproduces the hand-run report's effective bus factors

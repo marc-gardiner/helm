@@ -146,6 +146,35 @@ def check_org(c):
     monthly = sum(s["monthly_people_cost_usd"] for s in squads)
     c.check(f, "totals.monthly_people_cost_usd", t["monthly_people_cost_usd"], monthly)
     c.check(f, "totals.annualised_people_cost_usd", t["annualised_people_cost_usd"], monthly * 12)
+    check_misplaced_platform(c)
+
+
+NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+
+
+def check_misplaced_platform(c):
+    """How many platform-shaped capabilities sit in stream teams, and how many of those are
+    on the Unified Checkout critical path, as the org notes and the service map state it
+    (the same rule as scripts/org-move.py: a platform-capability owned by a non-platform squad)."""
+    org = c.json("org.json")
+    sm = c.json("architecture/service-map.json")
+    types = {s["id"]: s.get("type") for s in org["squads"]}
+    misplaced = [s for s in sm["services"] if s["shape"] == "platform-capability"
+                 and s.get("owning_squad") in types and types[s["owning_squad"]] != "platform"]
+    on_path = [s for s in misplaced if "unified-checkout" in s.get("on_critical_path", [])]
+    words = "|".join(NUMBER_WORDS)
+    for where, texts in (("org.json notes", org["notes"]), ("architecture/service-map.json observations", sm["observations"])):
+        for text in texts:
+            m = re.search(rf"\b({words}) platform-shaped capabilities", text, re.I)
+            if not m:
+                continue
+            c.check(where, "platform-shaped capabilities in stream teams", NUMBER_WORDS[m.group(1).lower()], len(misplaced))
+            for s in misplaced:
+                c.check(where, f"names {s['id']}", s["id"] in text, True)
+            m2 = re.search(rf"\b({words}) of them\b[^.]*critical path", text, re.I)
+            c.check(where, "states how many are on the Unified Checkout critical path", bool(m2), True)
+            if m2:
+                c.check(where, "of those, on the Unified Checkout critical path", NUMBER_WORDS[m2.group(1).lower()], len(on_path))
 
 
 def check_dependency_edges(c):
@@ -258,6 +287,42 @@ def check_leads(c):
     files = lead_ids(c)
     c.check("career/lead-levels.json vs leads/", "lead ids", sorted(levels), files)
     c.check("org.json vs leads/", "squad leads", sorted(s["lead"] for s in org["squads"]), files)
+    check_lead_readiness(c)
+
+
+def readiness_by_rule(scores, short_score, current_solid):
+    """The lead ladder's readiness rule (career/lead-ladder.md): ready now when all five
+    are solid (3); not yet when more than two dimensions are short or the current level
+    is not yet consistently solid; otherwise 1-2 quarters."""
+    if all(v == 3 for v in scores.values()):
+        return "ready now"
+    short = sum(1 for v in scores.values() if v <= short_score)
+    if short > 2 or not current_solid:
+        return "not yet"
+    return "1-2 quarters"
+
+
+def check_lead_readiness(c):
+    """Each promotion_readiness label follows the ladder rule, or is a marked override
+    that names the label the rule gives and a reason."""
+    data = c.json("career/lead-levels.json")
+    f = "career/lead-levels.json"
+    short_score = data.get("short_when_score")
+    c.check(f, "short_when_score is stated (a dimension is short when it scores this)", short_score, 1)
+    for lid, lv in data["leads"].items():
+        c.check(f, f"{lid} scores every dimension", sorted(lv["scores"]), sorted(data["dimensions"]))
+        solid = lv.get("current_level_solid")
+        c.check(f, f"{lid} current_level_solid is true or false", isinstance(solid, bool), True)
+        rule = readiness_by_rule(lv["scores"], short_score or 1, solid is not False)
+        label = lv["promotion_readiness"].replace("–", "-")
+        ov = lv.get("readiness_override")
+        if ov:
+            c.check(f, f"{lid} readiness_override.rule_gives = the rule's label", ov.get("rule_gives"), rule)
+            c.check(f, f"{lid} readiness_override has a reason", bool(str(ov.get("reason", "")).strip()), True)
+            c.check(f, f"{lid} readiness_override differs from the rule (else it is not an override)",
+                    label != rule, True)
+        else:
+            c.check(f, f"{lid} promotion_readiness follows the ladder rule", label, rule)
 
 
 def check_capacity_and_demand(c):
@@ -295,13 +360,112 @@ def check_capacity_and_demand(c):
     m = re.search(r"(\d+)\)", tot["note"])
     if m:
         c.check(f"{f} totals.note", "quoted demand", int(m.group(1)), total)
-    ratio = rnd(total / debt_adj, 1)
-    for where, text in ((f"{f2} demand_summary.note", ds["note"]),
-                        ("hiring/pipeline.json fy27_headcount_ask.rationale",
-                         c.json("hiring/pipeline.json")["fy27_headcount_ask"]["rationale"])):
-        m = re.search(r"(\d+(?:\.\d+)?)x", text)
+    check_demand_split(c, cap, rc, total_net, debt_adj)
+
+
+RATIO = re.compile(r"\d(?:\.\d+)?x\b")
+
+
+def check_demand_split(c, cap, rc, total_net, debt_adj):
+    """Debt paydown is counted once, against the debt reservation, never as feature demand.
+    Each multi-squad candidate splits its size by squad; the binding constraint is the squad
+    whose demand (feature share + debt paydown) is furthest over its net sprints."""
+    f2 = "planning/roadmap-candidates.json"
+    ds = rc["demand_summary"]
+    cands = rc["candidates"]
+    target = cap["debt_allocation_target_pct"] / 100
+    # Paydown candidates are the ones the tech-debt register links to.
+    linked = set()
+    for item in c.json("quality/tech-debt.json")["items"]:
+        for ref in item.get("linked", []):
+            if ref.startswith("initiative-candidate:"):
+                linked.add(ref.split(":", 1)[1])
+    marked = {x["id"] for x in cands if x.get("debt_paydown")}
+    c.check(f"{f2} vs quality/tech-debt.json", "debt_paydown candidates = candidates the debt register links",
+            sorted(marked), sorted(linked))
+    paydown = sum(x["size_sprints"] for x in cands if x.get("debt_paydown"))
+    total = sum(x["size_sprints"] for x in cands)
+    feature = total - paydown
+    reserve = total_net - rnd(debt_adj)
+    c.check(f2, "demand_summary.debt_paydown_sprints", ds.get("debt_paydown_sprints"), paydown)
+    c.check(f2, "demand_summary.feature_demand_sprints = total - debt paydown", ds.get("feature_demand_sprints"), feature)
+    note = ds["note"]
+    c.check(f2, "demand_summary.note has no demand / capacity ratio (paydown is not feature demand)",
+            RATIO.search(note) is None, True)
+    m = re.search(r"Feature demand is (\d+) .*?against (\d+) debt-adjusted", note)
+    c.check(f2, "demand_summary.note states feature demand vs debt-adjusted capacity", bool(m), True)
+    if m:
+        c.check(f2, "note: feature demand", int(m.group(1)), feature)
+        c.check(f2, "note: debt-adjusted capacity", int(m.group(2)), rnd(debt_adj))
+    m = re.search(r"reservation is (\d+) \((\d+) net - (\d+)\), so the paydown is over it by (\d+)", note)
+    c.check(f2, "demand_summary.note states the debt reservation and the overrun", bool(m), True)
+    if m:
+        c.check(f2, "note: debt reservation", int(m.group(1)), reserve)
+        c.check(f2, "note: net capacity", int(m.group(2)), total_net)
+        c.check(f2, "note: debt-adjusted capacity (reservation line)", int(m.group(3)), rnd(debt_adj))
+        c.check(f2, "note: paydown over the reservation by", int(m.group(4)), paydown - reserve)
+
+    # Per-squad demand from squad_split (a single-squad candidate is all that squad's).
+    squads = cap["squads"]
+    feat = {s: 0 for s in squads}
+    debt = {s: 0 for s in squads}
+    must = {s: 0 for s in squads}
+    for x in cands:
+        split = x.get("squad_split")
+        if len(x["squads"]) > 1:
+            c.check(f2, f"{x['id']} has a squad_split (it spans {len(x['squads'])} squads)", split is not None, True)
+        if split is None:
+            split = {x["squads"][0]: x["size_sprints"]} if len(x["squads"]) == 1 else {}
+        else:
+            c.check(f2, f"{x['id']} squad_split sums to size_sprints", sum(split.values()), x["size_sprints"])
+            c.check(f2, f"{x['id']} squad_split names its squads", sorted(split), sorted(x["squads"]))
+        for s, n in split.items():
+            (debt if x.get("debt_paydown") else feat)[s] += n
+            if x["priority"] == "must-do":
+                must[s] += n
+    over = {s: feat[s] + debt[s] - squads[s]["net_feature_sprints"] for s in squads}
+    binding = max(over, key=over.get)
+    b = ds["binding_constraint"]
+    c.check(f2, "binding_constraint names the squad furthest over its net sprints", b.split()[0].lower(), binding)
+    net = squads[binding]["net_feature_sprints"]
+    feat_cap = rnd(net * (1 - target))
+    for rx, want, what in (
+        (r"^\w+ — (\d+) net feature sprints", net, "net feature sprints"),
+        (r"\((\d+) for features once its \d+-sprint debt share", feat_cap, "feature sprints after the debt share"),
+        (r"\(\d+ for features once its (\d+)-sprint debt share", net - feat_cap, "debt share"),
+        (r"(\d+) sprints of demand", feat[binding] + debt[binding], "demand (feature share + debt paydown)"),
+        (r"must-do share alone \((\d+)\)", must[binding], "must-do share"),
+        (r"over its (\d+) feature sprints", feat_cap, "feature sprints (must-do comparison)"),
+    ):
+        m = re.search(rx, b)
+        c.check(f2, f"binding_constraint states {what}", bool(m), True)
         if m:
-            c.check(where, "demand / debt-adjusted capacity ratio", float(m.group(1)), ratio)
+            c.check(f2, f"binding_constraint: {binding} {what}", int(m.group(1)), want)
+    for s in squads:
+        if s != binding:
+            fits = feat[s] <= squads[s]["net_feature_sprints"] * (1 - target)
+            c.check(f2, f"{s} feature share ({feat[s]}) fits its debt-adjusted capacity", fits, True)
+
+    # The headcount ask rests on the binding squad, not on the department total.
+    ask = c.json("hiring/pipeline.json")["fy27_headcount_ask"]["rationale"]
+    fh = "hiring/pipeline.json fy27_headcount_ask.rationale"
+    c.check(fh, "no demand / capacity ratio", RATIO.search(ask) is None, True)
+    m = re.search(r"feature demand \((\d+)\) fits debt-adjusted capacity \((\d+)\)", ask)
+    c.check(fh, "states that department feature demand fits", bool(m), True)
+    if m:
+        c.check(fh, "feature demand", int(m.group(1)), feature)
+        c.check(fh, "debt-adjusted capacity", int(m.group(2)), rnd(debt_adj))
+    m = re.search(r"(\w+)'s share is (\d+) sprints against (\d+) net, (\d+) over: (\d+) engineers at "
+                  r"\w+'s (\d+) net sprints per engineer", ask)
+    c.check(fh, "states the binding squad's gap in sprints and engineers", bool(m), True)
+    if m:
+        per_eng = rnd(net / squads[binding]["engineers"])
+        c.check(fh, "squad", m.group(1).lower(), binding)
+        c.check(fh, f"{binding} demand", int(m.group(2)), feat[binding] + debt[binding])
+        c.check(fh, f"{binding} net", int(m.group(3)), net)
+        c.check(fh, f"{binding} over by", int(m.group(4)), over[binding])
+        c.check(fh, f"{binding} net sprints per engineer", int(m.group(6)), per_eng)
+        c.check(fh, f"{binding} engineers to close the gap", int(m.group(5)), -(-over[binding] // per_eng))
 
 
 def check_tech_debt(c):
@@ -381,6 +545,67 @@ def check_waste(c):
         c.check(f, "note: latest month % over budget before cleanup", int(m.group(1)), latest["variance_pct"])
         after = pct(latest["actual_usd"] - rec - latest["budget_usd"], latest["budget_usd"])
         c.check(f, "note: % over budget after recovering the waste", int(m.group(2)), rnd(after))
+
+    # What waste plus the commitments leave against the budget, on August's run-rate:
+    # the Savings Plan counts only its extra coverage, the search RI its whole saving.
+    sp = check_savings_plan(c)
+    commits = {x["id"]: x for x in c.json("finops/commitments.json")["commitments"]}
+    ri = commits.get("search-cluster-ondemand")
+    m_ri = re.search(r"~\$(\d+)k/year", ri["recommendation"]) if ri else None
+    if sp is None or not m_ri:
+        return
+    ri_monthly = int(m_ri.group(1)) * 1000 / 12
+    gap = latest["actual_usd"] - rec - sp - ri_monthly - latest["budget_usd"]
+    m = re.search(r"Savings Plan re-up saves only its extra coverage \(~\$(\d+\.\d)k/month", w["note"])
+    if m:
+        c.check(f, "note: Savings Plan saving against August's run-rate ($k/month)", float(m.group(1)), rnd(sp / 1000, 1))
+    m = re.search(r"leaves ~\$(\d+\.\d)k/month \(~(\d+)%\) over budget", w["note"])
+    if m:
+        c.check(f, "note: gap left after waste + Savings Plan + search RI ($k/month)", float(m.group(1)), rnd(gap / 1000, 1))
+        c.check(f, "note: gap left after waste + Savings Plan + search RI (% of budget)", int(m.group(2)),
+                rnd(pct(gap, latest["budget_usd"])))
+    dw = next((x for x in c.json("vendors/vendors.json")["vendors"] if x.get("billed_via")), None)
+    m = re.search(r"right-size \(~\$(\d+\.\d)k/month.*?would leave ~\$(\d+\.\d)k/month \(~(\d+)%\) over", w["note"])
+    if m and dw and dw.get("right_size"):
+        dw_monthly = dw["right_size"]["annual_saving_usd"] / 12
+        c.check(f, "note: Datawatch right-size ($k/month)", float(m.group(1)), rnd(dw_monthly / 1000, 1))
+        c.check(f, "note: gap left after the Datawatch right-size too ($k/month)", float(m.group(2)),
+                rnd((gap - dw_monthly) / 1000, 1))
+        c.check(f, "note: gap left after the Datawatch right-size too (% of budget)", int(m.group(3)),
+                rnd(pct(gap - dw_monthly, latest["budget_usd"])))
+
+
+def check_savings_plan(c):
+    """compute-sp-1yr: coverage, the lapse cost, and the saving against August's run-rate
+    and against on-demand, all from the stated discount. Returns the run-rate saving
+    ($/month), or None when the plan carries no discount."""
+    f = "finops/commitments.json"
+    sp = next((x for x in c.json(f)["commitments"] if x["id"] == "compute-sp-1yr"), None)
+    if not sp or "discount_vs_on_demand_pct" not in sp:
+        return None
+    d = sp["discount_vs_on_demand_pct"] / 100
+    eligible, committed = sp["eligible_compute_monthly_usd"], sp["committed_monthly_usd"]
+    c.check(f, "compute-sp-1yr coverage_pct = committed / eligible", sp["coverage_pct"], rnd(pct(committed, eligible)))
+    lapse = committed * d / (1 - d)
+    run_rate = (sp["target_coverage_pct"] - sp["coverage_pct"]) / 100 * eligible * d
+    c.check(f, "compute-sp-1yr lapse_cost_monthly_usd = committed x d / (1 - d)", sp["lapse_cost_monthly_usd"], lapse, tol=1)
+    c.check(f, "compute-sp-1yr saving_vs_run_rate_monthly_usd = extra coverage x eligible x d",
+            sp["saving_vs_run_rate_monthly_usd"], run_rate, tol=1)
+    c.check(f, "compute-sp-1yr saving_vs_on_demand_monthly_usd = lapse cost + run-rate saving",
+            sp["saving_vs_on_demand_monthly_usd"], lapse + run_rate, tol=1)
+    m = re.search(r"~\$(\d+)k/year against August's run-rate", sp["recommendation"])
+    c.check(f, "compute-sp-1yr recommendation states the run-rate saving", bool(m), True)
+    if m:
+        c.check(f, "compute-sp-1yr recommendation: ~$Nk/year against August's run-rate", int(m.group(1)),
+                rnd(run_rate * 12 / 1000))
+    m = re.search(r"~\$(\d+)k/year against letting the plan lapse", sp["recommendation"])
+    if m:
+        c.check(f, "compute-sp-1yr recommendation: ~$Nk/year against a lapse", int(m.group(1)),
+                rnd((lapse + run_rate) * 12 / 1000))
+    m = re.search(r"\+\$(\d+)k/month", sp["risk_if_no_action"])
+    if m:
+        c.check(f, "compute-sp-1yr risk_if_no_action: +$Nk/month", int(m.group(1)), rnd(lapse / 1000))
+    return run_rate
 
 
 def check_okrs(c):
@@ -489,6 +714,7 @@ def check_vendors(c):
                 c.check(f"{f} vs vendors/usage-history.json", f"{x['id']} licensed seats",
                         x["seats_licensed"], h["licensed_seats"])
     by_id = {x["id"]: x for x in v}
+    check_vendor_pricing(c, v, hist)
     cal = c.json("calendar/business-events.json")["events"]
     for e in cal:
         if e["id"].endswith("-notice"):
@@ -496,6 +722,45 @@ def check_vendors(c):
             if vid in by_id:
                 c.check(f"calendar/business-events.json vs {f}", f"{e['id']} date",
                         e["date"], by_id[vid]["notice_deadline"])
+
+
+def check_vendor_pricing(c, vendors, hist):
+    """Structured pricing: the contract cost is the platform fee plus seats x seat price; a
+    right-size states its cost and saving, and every "~$Nk" saving in the notes rounds to it.
+    A vendor billed through the cloud bill names the line, the line names it back, and
+    the latest month x 12 is the contract cost (it is the same money: count it once)."""
+    f = "vendors/vendors.json"
+    cs = c.json("finops/cloud-spend.json")
+    lines = cs.get("passthrough_lines", {})
+    for x in vendors:
+        p = x.get("pricing")
+        if p:
+            c.check(f, f"{x['id']} annual_cost_usd = platform fee + seats x seat price", x["annual_cost_usd"],
+                    p["platform_fee_usd"] + p["per_seat_usd"] * x["seats_licensed"])
+            rs = x.get("right_size")
+            if rs:
+                after = p["platform_fee_usd"] + p["per_seat_usd"] * rs["to_seats"]
+                c.check(f, f"{x['id']} right_size.annual_cost_usd at {rs['to_seats']} seats", rs["annual_cost_usd"], after)
+                c.check(f, f"{x['id']} right_size.annual_saving_usd", rs["annual_saving_usd"], x["annual_cost_usd"] - after)
+                texts = [(f, x.get("notes", ""))]
+                h = hist.get(x["id"], {})
+                texts.append(("vendors/usage-history.json", h.get("recommendation", "")))
+                for where, text in texts:
+                    for m in re.finditer(r"~\$(\d+)k", text):
+                        c.check(where, f"{x['id']} '~${m.group(1)}k' saving matches the pricing",
+                                int(m.group(1)), rnd(rs["annual_saving_usd"] / 1000))
+        via = x.get("billed_via")
+        if via:
+            line = via["line"]
+            latest = cs["months"][-1]
+            c.check(f"{f} vs finops/cloud-spend.json", f"{x['id']} billed via cloud line '{line}' names it back",
+                    lines.get(line, {}).get("vendor_id"), x["id"])
+            c.check(f"{f} vs finops/cloud-spend.json", f"{x['id']} {latest['month']} {line} x 12 = annual cost",
+                    latest["by_service"].get(line, 0) * 12, x["annual_cost_usd"])
+    ids = {x["id"] for x in vendors}
+    for line, rec in lines.items():
+        c.check("finops/cloud-spend.json", f"passthrough line '{line}' names a vendor in vendors.json",
+                rec.get("vendor_id") in ids, True)
 
 
 def check_oncall(c):
@@ -632,7 +897,7 @@ def check_weekend_dates(c):
 
 
 # ----------------------------------------------------------------------
-# New source keys (plan riva-todo-features, Formats A): field lists and
+# New source keys (plan todo-list-features, Formats A): field lists and
 # the figures each fixture states. One function per key.
 # ----------------------------------------------------------------------
 HORIZON_DAYS = 90  # ops-calendar's forward view
@@ -891,9 +1156,8 @@ def check_people_leave(c):
         c.check(f, f"{label} person is in people/names.json", r["person_id"] in names, True)
         c.check(f, f"{label} team = the person's squad", r["team"], squads.get(r["person_id"]))
         c.check(f, f"{label} start <= end", r["start"] <= r["end"], True)
-    fw = doc["freeze_window"]
-    parse_date(c, f, "freeze_window start", fw["start"])
-    parse_date(c, f, "freeze_window end", fw["end"])
+    # The freeze window lives in calendar/business-events.json now (check_freeze_window); one source of truth.
+    c.check(f, "no freeze_window here (the freeze is a calendar.business-events event)", "freeze_window" in doc, False)
     # planted: exactly one on-call week where the on-call person is on leave (lee-park, week of 2026-09-08)
     names_to_id = {v: k for k, v in c.json("people/names.json")["people"].items()}
     clashes = []
@@ -1545,6 +1809,138 @@ def check_code_activity(c):
                 c.check(f, f"co_change {label} <-> {cc['path']} is symmetric", cc["count"], back)
 
 
+PR_STATES = ("open", "merged", "closed")
+PR_REF = re.compile(r"^[a-z0-9-]+#\d+$")
+# Planted: a decision-log PR link the code host doesn't hold (mock-data/README.md).
+DECISION_PRS_NOT_IN_SOURCE = {"pr:payments-api#540"}
+
+
+def check_pull_requests(c):
+    f = "code/pull-requests.json"
+    data = c.json(f)
+    prs = data["pull_requests"]
+    repos = {r["repo"] for r in c.json("repos/settings.json")["repos"]}
+    people = person_ids(c)
+    roster = roster_ids(c)
+    released_on = {r["version"]: r["date"] for r in c.json("release/checklists.json")["releases"]}
+    window = data["window"]
+    p = Problems(c, f, "field list, dates and cross-references")
+    by_ref = {}
+    for x in prs:
+        ref = f"{x.get('repo')}#{x.get('number')}"
+        if not p.fields(ref, x, {"repo", "number", "title", "author_id", "team", "state", "opened", "merged", "updated",
+                                 "release", "released", "reverted_by", "source"}, {"reverts"}):
+            continue
+        p.need(ref not in by_ref, f"{ref}: listed twice")
+        by_ref[ref] = x
+        for k in ("opened", "updated", "merged", "released"):
+            if x[k] is not None:
+                p.date(f"{ref} {k}", x[k])
+        p.need(x["repo"] in repos, f"{ref}: repo not in repos.settings")
+        p.need(x["author_id"] in people, f"{ref}: author {x['author_id']} not in people.names")
+        p.need(x["state"] in PR_STATES, f"{ref}: state {x['state']!r}")
+        p.need((x["state"] == "merged") == (x["merged"] is not None), f"{ref}: state and merged disagree")
+        # team is the author's squad, or null for an author outside the squads
+        p.need(x["team"] == roster.get(x["author_id"]), f"{ref}: team {x['team']} is not the author's squad")
+        p.need(x["source"] == f"github:{x['repo']}/pull/{x['number']}", f"{ref}: source does not name the PR")
+        dates = [d for d in (x["opened"], x["merged"], x["released"]) if d]
+        p.need(dates == sorted(dates), f"{ref}: opened <= merged <= released does not hold")
+        p.need(x["updated"] == max(dates + [x["updated"]]), f"{ref}: updated is before another date on the PR")
+        p.need(x["released"] is None or (x["merged"] and x["release"]), f"{ref}: released with no merge or release")
+        if x["release"] in released_on and x["released"] is not None:
+            p.need(x["released"] == released_on[x["release"]], f"{ref}: released is not {x['release']}'s date")
+        if x["merged"]:
+            p.need(window["start"] <= x["merged"] <= window["end"], f"{ref}: merged outside the window")
+        else:
+            p.need(x["state"] == "open", f"{ref}: not merged and not open (the list holds merges and open PRs)")
+    # One date per release version; a revert points back at what it reverts.
+    when = {}
+    for ref, x in by_ref.items():
+        if x["released"]:
+            when.setdefault(x["release"], set()).add(x["released"])
+        if x["reverted_by"] is not None:
+            r = by_ref.get(x["reverted_by"])
+            p.need(r is not None and r.get("reverts") == ref, f"{ref}: reverted_by {x['reverted_by']} does not revert it")
+            p.need(r is None or (r["merged"] or "") >= (x["merged"] or ""), f"{ref}: reverted before it merged")
+        if "reverts" in x:
+            p.need(PR_REF.match(x["reverts"]) is not None and by_ref.get(x["reverts"], {}).get("reverted_by") == ref,
+                   f"{ref}: reverts {x['reverts']}, which does not name it as reverted_by")
+    for version, dates in when.items():
+        p.need(len(dates) == 1, f"release {version}: PRs give {len(dates)} release dates")
+    # The decision log's PR links resolve here, apart from the planted dangling one.
+    for d in c.json("decisions/decisions.json")["decisions"]:
+        for link in d.get("links", []):
+            if link.startswith("pr:") and link not in DECISION_PRS_NOT_IN_SOURCE:
+                p.need(link[3:] in by_ref, f"decisions {d['id']}: {link} not in code.pull-requests")
+            if link in DECISION_PRS_NOT_IN_SOURCE:
+                p.need(link[3:] not in by_ref, f"decisions {d['id']}: planted dangling {link} is in the source")
+    p.done()
+    # Planted figures (mock-data/README.md "Planted for tests").
+    team_merged = [x for x in by_ref.values() if x["merged"] and x["team"]]
+    for team, want in (("ledger", (8, 2)), ("platform", (7, 1)), ("growth", (9, 2)), ("mobile", (5, 1))):
+        changes = [x for x in team_merged if x["team"] == team and "reverts" not in x]
+        c.check(f, f"{team}: merged PRs (reverts left out) and how many were reverted",
+                (len(changes), sum(1 for x in changes if x["reverted_by"])), want)
+    unreleased_reverts = sorted(ref for ref, x in by_ref.items() if "reverts" in x and x["merged"] and not x["released"])
+    c.check(f, "reverts merged but not released", unreleased_reverts,
+            ["auth-service#416", "growth-web#667", "mobile-app#320"])
+    marc = sorted((x["merged"], ref) for ref, x in by_ref.items() if x["author_id"] == "marc" and x["merged"])
+    c.check(f, "the plan owner's first merged PR (plan.onboarding owner)", marc[:1], [("2026-07-15", "ci-pipeline#72")])
+
+
+def check_support_trends(c):
+    f = "support/trends.json"
+    data = c.json(f)
+    repos = {r["repo"] for r in c.json("repos/settings.json")["repos"]}
+    clusters = {x["id"]: x for x in c.json("support/tickets.json")["clusters"]}
+    esc_products = {e.get("product") for e in c.json("incidents/escalations.json")["escalations"] if e.get("product")}
+    p = Problems(c, f, "field list, weeks and cross-references")
+    products = {}
+    for x in data["products"]:
+        pid = x.get("id", "?")
+        if not p.fields(pid, x, {"id", "name", "repos", "teams", "clusters", "escalation_products", "source"}):
+            continue
+        products[pid] = x
+        for r in x["repos"]:
+            p.need(r in repos, f"{pid}: repo {r} not in repos.settings")
+        for t in x["teams"]:
+            p.need(t in SQUADS, f"{pid}: unknown team {t}")
+        for cl in x["clusters"]:
+            p.need(cl in clusters, f"{pid}: cluster {cl} not in support.tickets")
+    owned = [r for x in products.values() for r in x["repos"]]
+    p.need(len(owned) == len(set(owned)), "a repo reaches two products")
+    claimed = [cl for x in products.values() for cl in x["clusters"]]
+    p.need(len(claimed) == len(set(claimed)), "a support cluster sits in two products")
+    covered = {e for x in products.values() for e in x["escalation_products"]}
+    p.need(esc_products <= covered, f"escalation products with no support product: {sorted(esc_products - covered)}")
+    start, end = dt.date.fromisoformat(data["window"]["start"]), dt.date.fromisoformat(data["window"]["end"])
+    weeks = []
+    w = start
+    while w <= end:
+        weeks.append(w.isoformat())
+        w += dt.timedelta(weeks=1)
+    p.need(start.weekday() == 0 and end.weekday() == 6, "window must run Monday to Sunday")
+    series = {}
+    for r in data["weekly"]:
+        label = f"{r.get('product')} {r.get('week')}"
+        if not p.fields(label, r, {"product", "week", "tickets", "csat_pct", "csat_responses", "source"}):
+            continue
+        p.date(label, r["week"])
+        p.need(r["product"] in products, f"{label}: unknown product")
+        p.need(0 <= r["csat_pct"] <= 100, f"{label}: csat_pct out of 0-100")
+        p.need(r["tickets"] >= 0 and r["csat_responses"] >= 0, f"{label}: negative count")
+        series.setdefault(r["product"], []).append(r)
+    for pid in products:
+        p.need([r["week"] for r in series.get(pid, [])] == weeks, f"{pid}: weeks are not every Monday of the window, in order")
+    p.done()
+    # Derived: the August weeks hold the August clusters' tickets, product by product.
+    aug = [w for w in weeks if "2026-08-03" <= w <= "2026-08-24"]
+    for pid, x in products.items():
+        c.check(f, f"{pid}: tickets in the weeks of 2026-08-03 to 2026-08-24 = its support.tickets clusters' count",
+                sum(r["tickets"] for r in series.get(pid, []) if r["week"] in aug),
+                sum(clusters[cl]["count"] for cl in x["clusters"] if cl in clusters))
+
+
 def check_ai_adoption(c):
     f = "tools/ai-adoption.json"
     p = Problems(c, f, "field list")
@@ -1558,10 +1954,98 @@ def check_ai_adoption(c):
     p.done()
 
 
+def check_freeze_window(c):
+    """The release freeze is one dated event in calendar.business-events (`freeze: true`, `date` to
+    `end`), and the fixtures that plan around it agree with it."""
+    f = "calendar/business-events.json"
+    freezes = [e for e in c.json(f)["events"] if e.get("freeze") is True]
+    c.check(f, "exactly one release freeze event", [e.get("id") for e in freezes], ["release-freeze-2026-09"])
+    if len(freezes) != 1:
+        return
+    e = freezes[0]
+    start, end = parse_date(c, f, "freeze date", e.get("date")), parse_date(c, f, "freeze end", e.get("end"))
+    if not (start and end):
+        return
+    c.check(f, "freeze starts on or before it ends", start <= end, True)
+    win = c.json("planning/capacity.json")["hours_view"]["window"]
+    c.check(f"{f} vs planning/capacity.json", "hours_view window = the freeze", (win["start"], win["end"]),
+            (e["date"], e["end"]))
+    # planted: exactly one release dated inside the freeze
+    inside = [r["version"] for r in c.json("release/checklists.json")["releases"]
+              if start <= dt.date.fromisoformat(r["date"]) <= end]
+    c.check(f"{f} vs release/checklists.json", "releases dated inside the freeze", inside, ["checkout-2026.09.22"])
+    # planted: working days of leave inside the freeze, per team (mock-data/README.md)
+    lost = {}
+    for r in c.json("people/leave.json")["leave"]:
+        d, last = max(dt.date.fromisoformat(r["start"]), start), min(dt.date.fromisoformat(r["end"]), end)
+        while d <= last:
+            if d.weekday() < 5:
+                lost[r["team"]] = lost.get(r["team"], 0) + 1
+            d += dt.timedelta(days=1)
+    c.check(f"{f} vs people/leave.json", "leave weekdays inside the freeze per team", lost,
+            {"growth": 10, "mobile": 7, "ledger": 6, "platform": 2})
+
+
+def check_flaky_tests(c):
+    """quality.flaky-tests: field list, cross-references to repos.settings and org, counts that
+    make sense, and the planted results in mock-data/README.md."""
+    f = "quality/flaky-tests.json"
+    data = c.json(f)
+    repos = {r["repo"]: r for r in c.json("repos/settings.json")["repos"]}
+    p = Problems(c, f, "field list, dates and cross-references")
+    p.need(isinstance(data.get("window_days"), int) and data["window_days"] > 0, "window_days is not a positive whole number")
+    p.date("as_of", data.get("as_of"))
+    tests = data["tests"]
+    for t in tests:
+        name = t.get("id", "?")
+        if not p.fields(name, t, {"id", "test", "repo", "team", "owner_team", "runs", "flaky_failures", "first_seen",
+                                  "quarantined", "source"}):
+            continue
+        p.date(f"{name} first_seen", t["first_seen"])
+        p.need(str(t["first_seen"]) <= data["as_of"], f"{name}: first seen after as_of")
+        p.need(t["repo"] in repos, f"{name}: repo {t['repo']} not in repos.settings")
+        if t["repo"] in repos:
+            p.need(t["team"] in repos[t["repo"]]["teams"], f"{name}: team {t['team']} does not own {t['repo']}")
+        p.need(t["owner_team"] is None or t["owner_team"] in SQUADS, f"{name}: unknown owner_team {t['owner_team']!r}")
+        p.need(isinstance(t["quarantined"], bool), f"{name}: quarantined is not true/false")
+        ok = all(isinstance(t[k], int) and not isinstance(t[k], bool) and t[k] >= 0 for k in ("runs", "flaky_failures"))
+        p.need(ok, f"{name}: runs and flaky_failures must be whole numbers")
+        p.need(not ok or 0 < t["flaky_failures"] <= t["runs"], f"{name}: flaky_failures must be 1..runs")
+    p.done()
+    ids = [t.get("id") for t in tests]
+    c.check(f, "test ids are unique", len(ids), len(set(ids)))
+    # The teams rank the same way as flaky_test_rate_pct in quality-signals (latest sprint), though the units differ.
+    runs, fails = {}, {}
+    for t in tests:
+        runs[t["team"]] = runs.get(t["team"], 0) + t["runs"]
+        fails[t["team"]] = fails.get(t["team"], 0) + t["flaky_failures"]
+    mine = sorted(runs, key=lambda s: -fails[s] / runs[s])
+    qs = c.json("quality/quality-signals.json")["squads"]
+    theirs = sorted(qs, key=lambda s: -qs[s][-1]["flaky_test_rate_pct"])
+    c.check(f"{f} vs quality/quality-signals.json", "teams rank the same by flake rate", mine, theirs)
+    # planted (mock-data/README.md "Planted for tests")
+    as_of = dt.date.fromisoformat(data["as_of"])
+    c.check(f, "planted: totals (tests, runs, flaky failures)", (len(tests), sum(runs.values()), sum(fails.values())),
+            (15, 5830, 221))
+    c.check(f, "planted: flaky failures per team", fails, {"growth": 143, "ledger": 46, "mobile": 23, "platform": 9})
+    c.check(f, "planted: quarantined", [t["id"] for t in tests if t["quarantined"]], ["FT-02", "FT-05", "FT-08", "FT-11"])
+    c.check(f, "planted: no owner team", [t["id"] for t in tests if not t["owner_team"]], ["FT-05"])
+    c.check(f, "planted: owned by another team", [t["id"] for t in tests if t["owner_team"] and t["owner_team"] != t["team"]],
+            ["FT-06", "FT-13"])
+    c.check(f, "planted: first seen 90+ days before as_of",
+            [t["id"] for t in tests if (as_of - dt.date.fromisoformat(t["first_seen"])).days >= 90],
+            ["FT-01", "FT-02", "FT-05", "FT-11"])
+    c.check(f, "planted: FT-13 is the analytics SDK test in the disputed mobile-app/sdk/analytics/ path",
+            any(cl.get("unit_id") == "mobile-app/sdk/analytics/" for cl in c.json("org/ownership-claims.json")["claims"]),
+            True)
+
+
 OPS_CHECKS = [
     check_incident_policy, check_escalations, check_reviews, check_alerts, check_tickets, check_boards,
     check_repos, check_sonar, check_ci_usage, check_decisions, check_ownership_claims,
     check_release_checklists, check_security_findings, check_code_activity, check_ai_adoption,
+    check_freeze_window, check_flaky_tests,
+    check_pull_requests, check_support_trends,
 ]
 
 
@@ -1571,7 +2055,7 @@ CHECKS = [
     check_support, check_risks, check_knowledge, check_vendors, check_oncall, check_quality,
     check_hiring, check_meetings, check_initiative, check_weekend_dates,
 ]
-CHECKS += F_DATA1_CHECKS  # new source keys (riva-todo-features)
+CHECKS += F_DATA1_CHECKS  # new source keys (todo-list-features)
 CHECKS += OPS_CHECKS
 
 

@@ -1,7 +1,7 @@
 # Release readiness — all — 2026-09-01
 
 Config: example · As of: 2026-09-01 · Tier: internal
-Sources: `release.checklists`, `work.tickets`
+Sources: `release.checklists`, `work.tickets`, `calendar.business-events`
 
 ## Summary
 - **Main finding:** auth-v2-cutover (Ledger and Platform, 2026-09-10) has no go/no-go owner and no rollback step, and none of its three tickets is done nine days out. It is the least ready release, and the checkout launch inside the freeze sits behind it.
@@ -56,6 +56,8 @@ Shipped releases, gaps only:
 
 ## Freeze readiness — 2026-09-14 → 2026-09-27
 
+The window is the release freeze event in `calendar.business-events`.
+
 | Item | Team | Release | Status | Risk | Hold? |
 |---|---|---|---|---|---|
 | LED-123 | ledger | checkout-2026.09.22 | Done | - | - |
@@ -87,9 +89,10 @@ Who calls go/no-go on auth-v2-cutover, and what the rollback is. Platform and Le
 | release.skipped | steps skipped with a reason | 2 | `release.checklists` | `python scripts/release-readiness.py --fact release.skipped` |
 | release.growth-2026.08.3.no-evidence | growth-2026.08.3 required steps with no evidence | 4 | `release.checklists` | `python scripts/release-readiness.py --fact release.growth-2026.08.3.no-evidence` |
 | release.mobile-4.2.0.no-evidence | mobile-4.2.0 required steps with no evidence | 1 | `release.checklists` | `python scripts/release-readiness.py --fact release.mobile-4.2.0.no-evidence` |
-| freeze.items | tickets due to land in the freeze | 4 | `work.tickets` | `python scripts/release-readiness.py --freeze 2026-09-14 2026-09-27 --fact freeze.items` |
-| freeze.risky | of those, risky | 1 | `work.tickets` | `python scripts/release-readiness.py --freeze 2026-09-14 2026-09-27 --fact freeze.risky` |
-| freeze.risky-ids | the risky ones | MOB-418 | `work.tickets` | `python scripts/release-readiness.py --freeze 2026-09-14 2026-09-27 --fact freeze.risky-ids` |
+| freeze.window | the freeze window | 2026-09-14 to 2026-09-27 | `calendar.business-events` | `python scripts/release-readiness.py --fact freeze.window` |
+| freeze.items | tickets due to land in the freeze | 4 | `work.tickets` | `python scripts/release-readiness.py --fact freeze.items` |
+| freeze.risky | of those, risky | 1 | `work.tickets` | `python scripts/release-readiness.py --fact freeze.risky` |
+| freeze.risky-ids | the risky ones | MOB-418 | `work.tickets` | `python scripts/release-readiness.py --fact freeze.risky-ids` |
 | rollout.auth-v2-cutover.days-to-target | days to the cutover | 9 | `release.checklists` | `python scripts/release-readiness.py --rollout auth-v2-cutover --fact rollout.auth-v2-cutover.days-to-target` |
 | rollout.auth-v2-cutover.tickets-done | cutover tickets done | 0/3 | `work.tickets` | `python scripts/release-readiness.py --rollout auth-v2-cutover --fact rollout.auth-v2-cutover.tickets-done` |
 | rollout.auth-v2-cutover.test-steps-done | cutover test steps done | 0/2 | `release.checklists` | `python scripts/release-readiness.py --rollout auth-v2-cutover --fact rollout.auth-v2-cutover.test-steps-done` |

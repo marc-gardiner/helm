@@ -1,6 +1,6 @@
 """E18 vendor-renewals: AI tool adoption — seats vs evidence of use, SDLC-stage map.
 
-Done when (plans/riva-todo-features.md): the report states which tools have no usage
+Done when (plans/todo-list-features.md): the report states which tools have no usage
 data instead of guessing. The planted TestForge has no usage block.
 """
 

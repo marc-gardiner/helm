@@ -1,4 +1,4 @@
-"""Change B (plans/riva-todo-features.md): every source key has a sharing tier and a drop list.
+"""Change B (plans/todo-list-features.md): every source key has a sharing tier and a drop list.
 
 docs/SOURCES.md gives each key a `Tier:` line (private / internal / shareable) and a
 `Drop fields:` line. check-config.py reads them with load_source_meta() and fails with

@@ -36,7 +36,7 @@ In the last sprint (2026-S18), 27% of finished work went to escalations: Mobile 
 - The on-call week of 2026-09-15 has no team assigned.
 - The Growth on-call pool is too small to be healthy.
 
-A branded deck is made from this Markdown in the Riva workspace with its brand skill; Helm does not make it.
+A branded deck is made from this Markdown in the company workspace with its brand skill; Helm does not make it.
 
 ## Figures
 

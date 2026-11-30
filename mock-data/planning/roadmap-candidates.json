@@ -9,6 +9,7 @@
       "priority": "must-do",
       "size_sprints": 14,
       "squads": ["growth", "ledger"],
+      "squad_split": { "growth": 10, "ledger": 4 },
       "depends_on": ["Unified Checkout GA"],
       "business_value": "Directly targets O1-KR2 (checkout conversion +1.5pp). Revenue impact estimated at $1.2M ARR per point."
     },
@@ -19,6 +20,7 @@
       "priority": "must-do",
       "size_sprints": 22,
       "squads": ["ledger", "growth", "platform"],
+      "squad_split": { "ledger": 9, "growth": 6, "platform": 7 },
       "depends_on": ["Unified Checkout GA", "payment-intents-api"],
       "business_value": "Board-committed FY27 revenue initiative. Largest single bet."
     },
@@ -29,6 +31,7 @@
       "priority": "must-do",
       "size_sprints": 10,
       "squads": ["platform", "ledger"],
+      "squad_split": { "platform": 6, "ledger": 4 },
       "depends_on": [],
       "business_value": "Blocks 3 enterprise deals in the pipeline (~$800k ARR). Non-negotiable."
     },
@@ -39,6 +42,7 @@
       "priority": "should-do",
       "size_sprints": 8,
       "squads": ["platform"],
+      "debt_paydown": true,
       "depends_on": ["ADR-017 decision"],
       "business_value": "Removes the INC-247 class of outage; cuts Platform lead time; enables the GitFlow CI cost decision."
     },
@@ -59,6 +63,7 @@
       "priority": "should-do",
       "size_sprints": 6,
       "squads": ["ledger"],
+      "debt_paydown": true,
       "depends_on": [],
       "business_value": "Arrests the CFR trend; protects the pricing-revamp foundation. Pays down the largest debt item."
     },
@@ -69,6 +74,7 @@
       "priority": "nice-to-have",
       "size_sprints": 5,
       "squads": ["growth"],
+      "debt_paydown": true,
       "depends_on": [],
       "business_value": "Ends the double-write ($4k/month) and a DataPipe renewal ($72k/year)."
     }
@@ -78,7 +84,9 @@
     "should_do_sprints": 30,
     "nice_to_have_sprints": 5,
     "total_sprints": 81,
-    "note": "Must-do alone (46) consumes most of the debt-adjusted feature capacity (~67). Adding should-do (30 more) puts total demand at 81 against 84 gross / 67 debt-adjusted — roughly 1.2x once the debt reservation is honoured. Something gives: cut a should-do, thin the debt reservation, or hire.",
-    "binding_constraint": "Platform — 15 net feature sprints against demand for ci-overhaul (8) plus its share of pricing-revamp and SOC 2. Platform is oversubscribed before anything optional."
+    "debt_paydown_sprints": 19,
+    "feature_demand_sprints": 62,
+    "note": "Three candidates are debt paydown (ci-overhaul 8, ledger-reliability 6, warehouse-migration 5 = 19 sprints). They draw on the debt reservation, not on feature capacity, so they are not counted twice. Feature demand is 62 (must-do 46 + mobile-offline 16) against 67 debt-adjusted capacity: it fits in total. The debt reservation is 17 (84 net - 67), so the paydown is over it by 2. The department fits on paper; the shortfall is where the work lands. Something gives: cut or defer a paydown, move feature work off Platform, or hire for Platform.",
+    "binding_constraint": "Platform — 15 net feature sprints (12 for features once its 3-sprint debt share is reserved) against ci-overhaul (8, debt) plus its share of pricing-revamp (7) and SOC 2 (6): 21 sprints of demand. Its must-do share alone (13) is over its 12 feature sprints, so Platform is oversubscribed before anything optional. Every other squad's feature share fits."
   }
 }

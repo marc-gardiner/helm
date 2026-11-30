@@ -1,4 +1,4 @@
-"""Change A (plans/riva-todo-features.md): reports from real data go outside the repo.
+"""Change A (plans/todo-list-features.md): reports from real data go outside the repo.
 
 check-config.py fails with E9 when a config that reads real data has its output_dir
 inside the repo, even when that folder is git-ignored. Real = the file is named

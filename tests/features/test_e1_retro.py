@@ -1,7 +1,7 @@
 """E1, retro timeline mode: a sourced timeline from a transcript or a chat export.
 
-Done when (plans/riva-todo-features.md, a Phase 0 pilot on real data that runs from
-the Riva workspace): every timeline entry cites a line in the export. Here the mode
+Done when (plans/todo-list-features.md, a Phase 0 pilot on real data that runs from
+the company workspace): every timeline entry cites a line in the export. Here the mode
 is built and tested on mock data: tests/baseline/retro-timeline.md is a skill run
 of `retro timeline INC-252` (the chat thread pasted as INC-252) on the example
 config, and scripts/timeline-check.py proves each row's citation and time against

@@ -1,6 +1,6 @@
 """E11, security-posture: the findings list, private tier.
 
-Done when (plans/riva-todo-features.md): output carries the private tier; the share
+Done when (plans/todo-list-features.md): output carries the private tier; the share
 step refuses it. Planted: SF-03 has no ticket, SF-02 has no owner team.
 """
 

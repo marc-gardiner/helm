@@ -1,0 +1,527 @@
+#!/usr/bin/env python3
+"""Escalation, review-action, alert-routing and on-call-cover figures for incident-review.
+
+    python scripts/escalation-stats.py [--config PATH]            # human tables
+    python scripts/escalation-stats.py --json                     # every result
+    python scripts/escalation-stats.py --fact escalations.pickup-breaches   # one value
+    python scripts/escalation-stats.py --facts                    # every fact id and value
+
+Reads, through the config (--config, else HELM_CONFIG, local, example) and
+scripts/load-source.py:
+
+  incidents.escalations  top-priority escalations (treated as incidents)
+  policies.incident      pickup SLA, update interval, channel rule, severity triggers
+  incidents.reviews      PIR / RCA / retro pages and their actions
+  work.tickets           to match each review action to its ticket
+  alerts.rules           alert owner, route, fires and actions
+  org.ownership-claims   who owns each alert's service (and, when one is in
+                         output_dir, the world-model snapshot `world-model*.json`)
+  incidents.oncall-rota  who is on call each week, and the pools
+  people.leave           booked leave, against the rota
+  people.names           to turn the rota's display names into person ids
+
+A key that is `none` or missing is reported as "no data for <key>" and the
+figures that need it are left out (their --fact exits 1). Person ids only,
+never display names. Never reads the private-only `customer` / `customer_impact`
+fields. Read-only. Standard library only.
+
+Rules (the same ones mock-data/README.md "Planted for tests" states):
+  pickup breach   first_response - created > pickup_sla_hours[priority]
+  update gap      longest gap between first response, updates and resolved (or
+                  today 00:00Z for an open one) > update_interval_hours[priority]
+  no channel      priority in channel_required and no `channel`
+  trigger miss    pickup later than the severity trigger's within_minutes
+  action status   ticket done -> done; not done and not updated for 30+ days ->
+                  stale; other not-done -> open; no ticket -> never tracked;
+                  a ticket key that isn't in work.tickets -> ticket not found
+  unrouted alert  no owner_team and no route
+  noisy alert     fires_30d >= 50 and actioned_30d <= 2
+  leave clash     a rota week's primary or secondary has leave on any day of
+                  that week (week_of to week_of + 6 days)
+"""
+
+import argparse
+import datetime as dt
+import importlib.util
+import json
+import statistics
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location("load_source", REPO / "scripts" / "load-source.py")
+ls = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ls)
+
+STALE_DAYS = 30
+NOISY_FIRES = 50
+NOISY_ACTIONED = 2
+HEALTHY_POOL = 4
+KEYS = ("incidents.escalations", "policies.incident", "incidents.reviews", "work.tickets",
+        "alerts.rules", "org.ownership-claims", "incidents.oncall-rota", "people.leave", "people.names")
+
+
+# -- helpers ---------------------------------------------------------------
+
+def utc(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def hours(a, b):
+    return (b - a).total_seconds() / 3600
+
+
+def r2(x):
+    return None if x is None else round(x, 2)
+
+
+def median(xs):
+    xs = [x for x in xs if x is not None]
+    return r2(statistics.median(xs)) if xs else None
+
+
+def today_of(cfg):
+    t = cfg.get("today")
+    return dt.date.fromisoformat(t) if t else dt.date.today()
+
+
+def load_all(cfg):
+    """{key: data or None}; None means no data (none, missing, or unreadable)."""
+    out, notes = {}, []
+    for key in KEYS:
+        try:
+            data = ls.load(key, cfg)
+        except ls.SourceError as e:
+            out[key] = None
+            notes.append(f"no data for {key} ({e})")
+            continue
+        if not isinstance(data, dict) or data.get("none"):
+            out[key] = None
+            notes.append(f"no data for {key}")
+        else:
+            out[key] = data
+    return out, notes
+
+
+# -- escalations against the policy ---------------------------------------
+
+def escalation_rows(escs, policy, now):
+    pickup_sla = policy.get("pickup_sla_hours") or {}
+    update_int = policy.get("update_interval_hours") or {}
+    channel_req = set(policy.get("channel_required") or [])
+    triggers = {t["severity"]: t for t in policy.get("severity_triggers") or []}
+    rows = []
+    for e in escs:
+        created = utc(e["created"])
+        end = utc(e["resolved"]) if e.get("resolved") else now
+        first = utc(e["first_response"]) if e.get("first_response") else None
+        pickup = hours(created, first if first else now)
+        points = ([first] if first else [created]) + sorted(utc(u) for u in e.get("updates") or []) + [end]
+        gap = max((hours(a, b) for a, b in zip(points, points[1:])), default=0.0)
+        prio, sev = e.get("priority"), e.get("severity")
+        trig = triggers.get(sev)
+        row = {
+            "key": e["key"], "team": e.get("team"), "type": e.get("type"), "priority": prio,
+            "severity": sev, "product": e.get("product"), "status": e.get("status"),
+            "open": not e.get("resolved"),
+            "pickup_hours": r2(pickup), "pickup_sla_hours": pickup_sla.get(prio),
+            "pickup_breach": prio in pickup_sla and pickup > pickup_sla[prio],
+            "longest_update_gap_hours": r2(gap), "update_interval_hours": update_int.get(prio),
+            "update_gap_breach": prio in update_int and gap > update_int[prio],
+            "channel": e.get("channel"),
+            "no_channel": prio in channel_req and not e.get("channel"),
+            "resolve_hours": r2(hours(created, utc(e["resolved"]))) if e.get("resolved") else None,
+            "trigger_within_minutes": trig.get("within_minutes") if trig else None,
+            "trigger_miss": bool(trig) and pickup * 60 > trig["within_minutes"],
+            "source": e.get("source", e["key"]),
+            "_pickup": pickup,
+            "_resolve": hours(created, utc(e["resolved"])) if e.get("resolved") else None,
+        }
+        rows.append(row)
+    return rows
+
+
+def cut(rows, field):
+    groups = {}
+    for r in rows:
+        groups.setdefault(r.get(field) or "none", []).append(r)
+    out = []
+    for name in sorted(groups):
+        g = groups[name]
+        out.append({
+            field: name, "count": len(g),
+            "median_pickup_hours": median(r["_pickup"] for r in g),
+            "median_resolve_hours": median(r["_resolve"] for r in g),
+            "breaches": sum(1 for r in g if r["pickup_breach"] or r["update_gap_breach"] or r["no_channel"]),
+        })
+    return out
+
+
+def severity_paths(policy, rows, rota):
+    out = []
+    for t in policy.get("severity_triggers") or []:
+        sev_rows = [r for r in rows if r["severity"] == t["severity"]]
+        out.append({
+            "severity": t["severity"], "escalate_to": t.get("escalate_to", []),
+            "within_minutes": t.get("within_minutes"), "escalations": len(sev_rows),
+            "trigger_misses": sorted(r["key"] for r in sev_rows if r["trigger_miss"]),
+            "source": t.get("source"),
+        })
+    rota_path = (rota or {}).get("escalation_policy")
+    return {"policy": out, "rota_escalation_policy": rota_path}
+
+
+# -- review actions --------------------------------------------------------
+
+def action_rows(reviews, tickets, today):
+    by_key = {t["key"]: t for t in tickets}
+    rows = []
+    for rev in reviews:
+        for i, a in enumerate(rev.get("actions") or [], 1):
+            tk = a.get("ticket")
+            t = by_key.get(tk) if tk else None
+            if not tk:
+                status, days = "never tracked", None
+            elif t is None:
+                status, days = "ticket not found", None
+            else:
+                days = (today - dt.date.fromisoformat(t["updated"][:10])).days
+                if t.get("status_category") == "done":
+                    status = "done"
+                elif days >= STALE_DAYS:
+                    status = "stale"
+                else:
+                    status = "open"
+            rows.append({
+                "review": rev["id"], "kind": rev.get("kind"), "action": i, "text": a.get("text"),
+                "owner_id": a.get("owner_id"), "ticket": tk, "ticket_status": t.get("status") if t else None,
+                "days_since_update": days, "status": status,
+                "escalation_keys": rev.get("escalation_keys", []), "source": rev.get("source"),
+            })
+    return rows
+
+
+# -- alerts and who owns them ---------------------------------------------
+
+def find_snapshot(cfg):
+    out = cfg.get("output_dir")
+    if not out:
+        return None, None
+    folder = ls.cc.resolve_path(out)
+    found = sorted(folder.glob("world-model*.json")) if folder.is_dir() else []
+    for path in reversed(found):
+        try:
+            snap = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if isinstance(snap, dict) and isinstance(snap.get("units"), list):
+            return path, snap
+    return None, None
+
+
+def claimed_owner(claims, unit):
+    """(owner or None, state, sources): state is agreed / conflict / no owner / no claim."""
+    mine = [c for c in claims if c.get("unit_id") == unit and c.get("unit_kind") in ("system", "repo")]
+    if not mine:
+        return None, "no claim", []
+    owners = {c.get("owner_team") for c in mine if c.get("owner_team")}
+    sources = [f"{c.get('source')}={c.get('owner_team')}" for c in mine]
+    if not owners:
+        return None, "no owner", sources
+    if len(owners) > 1:
+        return None, "conflict", sources
+    return owners.pop(), "agreed", sources
+
+
+def snapshot_owner(snap, unit):
+    if not snap:
+        return None
+    for u in snap.get("units") or []:
+        if u.get("id") == unit or (u.get("kind") in ("system", "repo") and unit in (u.get("repo"), u.get("path"))):
+            return {"owner_team": u.get("owner_team"),
+                    "conflict": any(c.get("unit") == u.get("id") for c in snap.get("conflicts") or [])}
+    return {"owner_team": None, "conflict": False, "missing": True}
+
+
+def alert_rows(alerts, claims, snap):
+    rows = []
+    for a in alerts:
+        owner, state, sources = claimed_owner(claims or [], a.get("service"))
+        has_owner, has_route = bool(a.get("owner_team")), bool(a.get("route"))
+        row = {
+            "id": a["id"], "name": a.get("name"), "service": a.get("service"),
+            "owner_team": a.get("owner_team"), "route": a.get("route"),
+            "fires_30d": a.get("fires_30d", 0), "actioned_30d": a.get("actioned_30d", 0),
+            "action_rate_pct": round(100 * a.get("actioned_30d", 0) / a["fires_30d"]) if a.get("fires_30d") else None,
+            "unrouted": not has_owner and not has_route,
+            "half_routed": has_owner != has_route,
+            "noisy": a.get("fires_30d", 0) >= NOISY_FIRES and a.get("actioned_30d", 0) <= NOISY_ACTIONED,
+            "claims_owner": owner, "claims_state": state if claims is not None else "no data",
+            "claims_sources": sources,
+            "owner_differs_from_claims": bool(owner and has_owner and owner != a.get("owner_team")),
+            "source": a.get("source"),
+        }
+        if snap is not None:
+            row["snapshot"] = snapshot_owner(snap, a.get("service"))
+        rows.append(row)
+    return rows
+
+
+# -- on-call cover vs leave -----------------------------------------------
+
+def name_to_id(names):
+    people = (names or {}).get("people") or {}
+    if isinstance(people, list):
+        people = {p.get("id"): p.get("name") for p in people if isinstance(p, dict)}
+    back = {}
+    for pid, name in people.items():
+        if name:
+            back[name.casefold()] = pid
+        back[pid.casefold()] = pid
+    return back
+
+
+def as_id(who, back):
+    if not who:
+        return None
+    return back.get(str(who).casefold(), str(who))
+
+
+def cover_rows(rota, leave, names):
+    back = name_to_id(names)
+    leaves = [(l["person_id"], dt.date.fromisoformat(l["start"]), dt.date.fromisoformat(l["end"]), l)
+              for l in (leave or {}).get("leave") or []]
+    pools = (rota or {}).get("pools") or {}
+    weeks, clashes = [], []
+    for w in (rota or {}).get("rota") or []:
+        start = dt.date.fromisoformat(w["week_of"])
+        end = start + dt.timedelta(days=6)
+
+        def away(pid):
+            return [l for p, s, e, l in leaves if p == pid and s <= end and e >= start]
+
+        squad = w.get("squad")
+        entry = {"week_of": w["week_of"], "squad": squad, "unassigned": not squad and not w.get("primary"),
+                 "primary": as_id(w.get("primary"), back), "secondary": as_id(w.get("secondary"), back)}
+        for role in ("primary", "secondary"):
+            pid = entry[role]
+            for l in away(pid) if pid else []:
+                clashes.append({"week_of": w["week_of"], "squad": squad, "role": role, "person_id": pid,
+                                "leave": f"{l['start']} to {l['end']}", "source": l.get("source")})
+        pool_status = []
+        for sq, pool in pools.items():
+            members = [as_id(m, back) for m in pool.get("responders") or []]
+            out = sorted(m for m in members if away(m))
+            pool_status.append({"squad": sq, "size": len(members), "on_leave": len(out),
+                                "available": len(members) - len(out)})
+        entry["pools"] = pool_status
+        weeks.append(entry)
+    short = [f"{w['week_of']} {p['squad']}" for w in weeks for p in w["pools"] if p["available"] < HEALTHY_POOL]
+    return weeks, clashes, short
+
+
+# -- everything ------------------------------------------------------------
+
+def compute(cfg):
+    data, notes = load_all(cfg)
+    today = today_of(cfg)
+    now = dt.datetime.combine(today, dt.time(0, 0), tzinfo=dt.timezone.utc)
+    res = {"as_of": today.isoformat(), "no_data": notes, "facts": {}}
+    facts = res["facts"]
+
+    escs, policy = data["incidents.escalations"], data["policies.incident"]
+    if escs is not None and policy is not None:
+        rows = escalation_rows(escs.get("escalations") or [], policy, now)
+        res["escalations"] = rows
+        res["cuts"] = {f: cut(rows, f) for f in ("type", "team", "priority", "product")}
+        res["severity_paths"] = severity_paths(policy, rows, data["incidents.oncall-rota"])
+        keys = lambda pred: ", ".join(sorted(r["key"] for r in rows if pred(r))) or "none"  # noqa: E731
+        facts.update({
+            "escalations.count": len(rows),
+            "escalations.open": sum(r["open"] for r in rows),
+            "escalations.pickup-breaches": sum(r["pickup_breach"] for r in rows),
+            "escalations.pickup-breach-keys": keys(lambda r: r["pickup_breach"]),
+            "escalations.p1-pickup-breaches": sum(r["pickup_breach"] for r in rows if r["priority"] == "P1"),
+            "escalations.update-gap-breaches": sum(r["update_gap_breach"] for r in rows),
+            "escalations.update-gap-keys": keys(lambda r: r["update_gap_breach"]),
+            "escalations.no-channel": sum(r["no_channel"] for r in rows),
+            "escalations.no-channel-keys": keys(lambda r: r["no_channel"]),
+            "escalations.trigger-misses": sum(r["trigger_miss"] for r in rows),
+            "escalations.trigger-miss-keys": keys(lambda r: r["trigger_miss"]),
+            "escalations.median-pickup-hours": median(r["_pickup"] for r in rows),
+            "escalations.median-resolve-hours": median(r["_resolve"] for r in rows),
+        })
+        for r in rows:  # unrounded hours were only for the medians
+            r.pop("_pickup"), r.pop("_resolve")
+        for f in ("priority", "type", "team"):
+            for g in res["cuts"][f]:
+                base = f"escalations.by-{f}.{g[f]}"
+                facts[base] = g["count"]
+                facts[f"{base}.median-pickup-hours"] = g["median_pickup_hours"]
+                facts[f"{base}.median-resolve-hours"] = g["median_resolve_hours"]
+                facts[f"{base}.breaches"] = g["breaches"]
+        for r in rows:
+            facts[f"escalations.{r['key']}.pickup-hours"] = r["pickup_hours"]
+            facts[f"escalations.{r['key']}.longest-update-gap-hours"] = r["longest_update_gap_hours"]
+        for b in res["severity_paths"]["policy"]:
+            facts[f"escalations.severity.{b['severity']}"] = b["escalations"]
+
+    reviews, tickets = data["incidents.reviews"], data["work.tickets"]
+    if reviews is not None and tickets is not None:
+        rows = action_rows(reviews.get("reviews") or [], tickets.get("tickets") or [], today)
+        res["actions"] = rows
+        facts["reviews.count"] = len(reviews.get("reviews") or [])
+        facts["reviews.actions"] = len(rows)
+        for status in ("done", "open", "stale", "never tracked", "ticket not found"):
+            slug = status.replace(" ", "-")
+            facts[f"reviews.actions-{slug}"] = sum(1 for r in rows if r["status"] == status)
+            facts[f"reviews.actions-{slug}-list"] = ", ".join(
+                (r["ticket"] or f"{r['review']}#{r['action']}") for r in rows if r["status"] == status) or "none"
+
+    alerts = data["alerts.rules"]
+    if alerts is not None:
+        claims = data["org.ownership-claims"]
+        snap_path, snap = find_snapshot(cfg)
+        res["snapshot"] = ls.cc.shown(snap_path) if snap_path else "no snapshot"
+        rows = alert_rows(alerts.get("alerts") or [], (claims or {}).get("claims") if claims else None, snap)
+        res["alerts"] = rows
+        ids = lambda pred: ", ".join(r["id"] for r in rows if pred(r)) or "none"  # noqa: E731
+        facts.update({
+            "alerts.snapshot": res["snapshot"],
+            "alerts.count": len(rows),
+            "alerts.unrouted": sum(r["unrouted"] for r in rows),
+            "alerts.unrouted-ids": ids(lambda r: r["unrouted"]),
+            "alerts.half-routed": sum(r["half_routed"] for r in rows),
+            "alerts.noisy": sum(r["noisy"] for r in rows),
+            "alerts.noisy-ids": ids(lambda r: r["noisy"]),
+            "alerts.fires-30d": sum(r["fires_30d"] for r in rows),
+            "alerts.actioned-30d": sum(r["actioned_30d"] for r in rows),
+        })
+        if claims is not None:
+            facts["alerts.owner-conflict-ids"] = ids(lambda r: r["claims_state"] == "conflict")
+            facts["alerts.owner-differs-ids"] = ids(lambda r: r["owner_differs_from_claims"])
+
+    rota = data["incidents.oncall-rota"]
+    if rota is not None and data["people.leave"] is not None:
+        weeks, clashes, short = cover_rows(rota, data["people.leave"], data["people.names"])
+        res["oncall"] = {"weeks": weeks, "leave_clashes": clashes, "short_pools": short,
+                         "freeze_window": data["people.leave"].get("freeze_window")}
+        facts["oncall.weeks"] = len(weeks)
+        facts["oncall.unassigned-weeks"] = ", ".join(w["week_of"] for w in weeks if w["unassigned"]) or "none"
+        facts["oncall.leave-clashes"] = len(clashes)
+        facts["oncall.leave-clash-weeks"] = ", ".join(
+            f"{c['week_of']} {c['squad']} {c['role']}" for c in clashes) or "none"
+        facts["oncall.short-pool-weeks"] = len(short)
+        if data["people.names"] is None:
+            res["oncall"]["note"] = "no data for people.names: rota names could not be matched to leave ids"
+    return res
+
+
+# -- output ----------------------------------------------------------------
+
+def table(headers, rows):
+    cells = [[("" if c is None else str(c)) for c in r] for r in rows]
+    widths = [max(len(h), *(len(r[i]) for r in cells)) if cells else len(h) for i, h in enumerate(headers)]
+    line = lambda r: "  ".join(c.ljust(w) for c, w in zip(r, widths))  # noqa: E731
+    return "\n".join([line(headers), line(["-" * w for w in widths]), *(line(r) for r in cells)])
+
+
+def snap_cell(r):
+    snap = r.get("snapshot")
+    if snap is None:
+        return "no snapshot"
+    if snap.get("missing"):
+        return "not in snapshot"
+    if snap.get("conflict"):
+        return "conflict"
+    return snap.get("owner_team") or "no owner"
+
+
+def human(res):
+    out = [f"escalation-stats - as of {res['as_of']}"]
+    for n in res["no_data"]:
+        out.append(f"  {n}")
+    if "escalations" in res:
+        flag = lambda r: ", ".join(x for x, on in (("PICKUP", r["pickup_breach"]), ("UPDATE-GAP", r["update_gap_breach"]),  # noqa: E731
+                                                       ("NO-CHANNEL", r["no_channel"]), ("trigger", r["trigger_miss"])) if on)
+        out += ["", "Escalations vs policies.incident", table(
+            ["key", "team", "type", "prio", "sev", "pickup h", "SLA h", "max gap h", "limit h", "channel", "resolve h", "flags"],
+            [[r["key"], r["team"], r["type"], r["priority"], r["severity"], r["pickup_hours"], r["pickup_sla_hours"],
+              r["longest_update_gap_hours"], r["update_interval_hours"], r["channel"] or "-",
+              r["resolve_hours"] if r["resolve_hours"] is not None else "open", flag(r)] for r in res["escalations"]])]
+        for f, rows in res["cuts"].items():
+            out += ["", f"Cut by {f}", table([f, "count", "median pickup h", "median resolve h", "policy breaches"],
+                                             [[g[f], g["count"], g["median_pickup_hours"], g["median_resolve_hours"],
+                                               g["breaches"]] for g in rows])]
+        sp = res["severity_paths"]
+        out += ["", "Escalation path (policy severity triggers)", table(
+            ["severity", "escalate to", "within min", "escalations", "pickup later than trigger"],
+            [[b["severity"], " -> ".join(b["escalate_to"]), b["within_minutes"], b["escalations"],
+              ", ".join(b["trigger_misses"]) or "none"] for b in sp["policy"]]),
+            f"On-call rota escalation path: {sp['rota_escalation_policy'] or 'no data'}"]
+    if "actions" in res:
+        out += ["", "Review actions (follow-through)", table(
+            ["review", "#", "ticket", "ticket status", "days since update", "status", "action"],
+            [[r["review"], r["action"], r["ticket"] or "-", r["ticket_status"] or "-",
+              r["days_since_update"] if r["days_since_update"] is not None else "-", r["status"], r["text"]]
+             for r in res["actions"]])]
+    if "alerts" in res:
+        out += ["", f"Alerts (owner claims: org.ownership-claims; snapshot: {res['snapshot']})", table(
+            ["id", "service", "owner", "route", "fires", "actioned", "flags", "claims say", "snapshot says"],
+            [[r["id"], r["service"], r["owner_team"] or "-", r["route"] or "-", r["fires_30d"], r["actioned_30d"],
+              ", ".join(x for x, on in (("UNROUTED", r["unrouted"]), ("half-routed", r["half_routed"]),
+                                         ("NOISY", r["noisy"]), ("owner differs", r["owner_differs_from_claims"])) if on),
+              f"{r['claims_state']}" + (f" ({r['claims_owner']})" if r["claims_owner"] else ""),
+              snap_cell(r)] for r in res["alerts"]])]
+    if "oncall" in res:
+        oc = res["oncall"]
+        out += ["", "On-call cover vs people.leave", table(
+            ["week of", "squad", "primary", "secondary", "leave clash"],
+            [[w["week_of"], w["squad"] or "UNASSIGNED", w["primary"] or "-", w["secondary"] or "-",
+              ", ".join(f"{c['role']} {c['person_id']} ({c['leave']})" for c in oc["leave_clashes"]
+                        if c["week_of"] == w["week_of"]) or "none"] for w in oc["weeks"]])]
+        out += ["", "Pools available per rota week (healthy >= 4)", table(
+            ["week of", *[p["squad"] for p in oc["weeks"][0]["pools"]]] if oc["weeks"] else ["week of"],
+            [[w["week_of"], *[f"{p['available']}/{p['size']}" for p in w["pools"]]] for w in oc["weeks"]])]
+        if oc.get("note"):
+            out.append(oc["note"])
+    out += ["", "Facts (use with --fact)"]
+    out += [f"  {k} = {v}" for k, v in res["facts"].items()]
+    return "\n".join(out)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--config", help="config file (default: HELM_CONFIG, then local, then example)")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--json", action="store_true", help="print every result as JSON")
+    g.add_argument("--fact", metavar="ID", help="print one fact's value only")
+    g.add_argument("--facts", action="store_true", help="print every fact id and value")
+    args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    try:
+        cfg = ls.load_config(args.config)
+    except ls.SourceError as e:
+        print(f"escalation-stats: {e}", file=sys.stderr)
+        return 1
+    res = compute(cfg)
+    if args.fact:
+        if args.fact not in res["facts"]:
+            why = "; ".join(res["no_data"]) or "unknown fact id"
+            print(f"escalation-stats: no fact {args.fact} ({why})", file=sys.stderr)
+            return 1
+        print(ls.bare(res["facts"][args.fact]))
+    elif args.facts:
+        for k, v in res["facts"].items():
+            print(f"{k}\t{ls.bare(v)}")
+    elif args.json:
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        print(human(res))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

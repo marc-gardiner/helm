@@ -8,7 +8,8 @@
 Reads `ci.usage` (usage rows, rates, runs) and `repos.settings` (workflow settings).
 
 Waste minutes = minutes of superseded runs (a newer push overtook them) + minutes of
-duplicate runs (`duplicate_of`: same commit, another workflow repeats the checks).
+duplicate runs (`duplicate_of`: same commit, another workflow repeats the checks), each
+run counted once: a duplicate that was also overtaken is wasted once, not twice.
 
 Estimated minutes saved, per pattern (investigate only; nothing is changed):
   no-cancel-in-progress   superseded minutes on workflows without cancel-in-progress,
@@ -17,6 +18,12 @@ Estimated minutes saved, per pattern (investigate only; nothing is changed):
   windows-runner          no minutes saved; the Windows premium over Linux 2-core is a cost saving
   full-history-checkout   not measurable from run data (no checkout timing); listed, not estimated
 Superseded minutes on workflows that already cancel are the floor; they stay as waste.
+A superseded run that is also a duplicate is saved by the duplicate fix, not counted again.
+
+A key with no data (`none`, missing, or not readable as JSON) is not an error and never 0:
+with `ci.usage` missing every `ci.*` fact reads "no data for ci.usage" (exit 0); with
+`repos.settings` missing the savings (ci.minutes-saved, ci.cost-saved, ci.patterns,
+ci.waste-left-after-fixes, ci.saved.*) read "no data for repos.settings".
 Read-only. Standard library only.
 """
 
@@ -33,9 +40,13 @@ def money(x):
     return round(x + 1e-9, 2)
 
 
+SETTINGS_FACTS = ("ci.minutes-saved", "ci.cost-saved", "ci.patterns", "ci.waste-left-after-fixes")
+
+
 def analyse(cfg):
-    ci = kit.load("ci.usage", cfg)
-    settings = kit.load("repos.settings", cfg)
+    missing = []  # keys with no data: the facts counted from them read "no data for <key>"
+    ci = kit.load("ci.usage", cfg, missing)
+    settings = kit.load("repos.settings", cfg, missing)
     usage, rates, runs = ci.get("usage") or [], ci.get("rates") or {}, ci.get("runs") or []
     repos = settings.get("repos") or []
 
@@ -69,7 +80,8 @@ def analyse(cfg):
         sup_by_wf[k]["minutes"] += r["minutes"]
     dup_by_wf = {f"{k[0]}/{k[1]}": m for k, m in rules.duplicate_workflows(runs).items()}
 
-    no_cancel = [r for r in superseded if cancels.get((r["repo"], r["workflow"])) is False]
+    # a duplicate is saved by dropping it, so the cancel saving counts only superseded runs that aren't
+    no_cancel = [r for r in superseded if cancels.get((r["repo"], r["workflow"])) is False and not r.get("duplicate_of")]
     saved_cancel = sum(max(r["minutes"] - rules.CANCELLED_RUN_MINUTES, 0) for r in no_cancel)
     saved_cancel_cost = sum(max(r["minutes"] - rules.CANCELLED_RUN_MINUTES, 0) * rate(r) for r in no_cancel)
     dup_minutes = sum(r["minutes"] for r in duplicates)
@@ -79,6 +91,9 @@ def analyse(cfg):
                       for u in usage if u["runner_sku"].startswith("windows"))
     sup_minutes = sum(r["minutes"] for r in superseded)
     sup_cost = sum(r["minutes"] * rate(r) for r in superseded)
+    wasted = [r for r in runs if r.get("cancelled_superseded") or r.get("duplicate_of")]  # each run once
+    waste_minutes = sum(r["minutes"] for r in wasted)
+    waste_cost = sum(r["minutes"] * rate(r) for r in wasted)
 
     patterns = rules.workflow_patterns(repos)
     for k in dup_by_wf:
@@ -123,13 +138,15 @@ def analyse(cfg):
         "by_os": by_os,
         "superseded": {"runs": len(superseded), "minutes": sup_minutes, "cost": money(sup_cost), "by_workflow": sup_by_wf},
         "duplicates": {"runs": len(duplicates), "minutes": dup_minutes, "cost": money(dup_cost), "by_workflow": dup_by_wf},
-        "waste_minutes": sup_minutes + dup_minutes,
-        "waste_cost": money(sup_cost + dup_cost),
+        "waste_minutes": waste_minutes,
+        "waste_cost": money(waste_cost),
+        "both_minutes": sup_minutes + dup_minutes - waste_minutes,
         "windows": {"minutes": win_minutes, "premium": money(win_premium)},
         "patterns": estimates,
         "minutes_saved": saved_minutes,
         "cost_saved": saved_cost,
-        "waste_left_after_fixes": sup_minutes + dup_minutes - saved_cancel - dup_minutes,
+        "waste_left_after_fixes": waste_minutes - saved_cancel - dup_minutes,
+        "no_data": missing,
     }
 
 
@@ -157,11 +174,31 @@ def facts(a):
     for p in a["patterns"]:
         f[f"ci.saved.{p['pattern']}.{p['repo']}/{p['workflow']}"] = (
             "n/a" if p["minutes_saved"] is None else p["minutes_saved"])
+    if "ci.usage" in a["no_data"]:
+        return {k: kit.no_data_text(["ci.usage"]) for k in f}
+    if "repos.settings" in a["no_data"]:
+        for k in f:
+            if k in SETTINGS_FACTS or k.startswith("ci.saved."):
+                f[k] = kit.no_data_text(["repos.settings"])
     return f
 
 
+def no_data_fact(a, fact_id):
+    """The "no data" value for a fact id the facts can't list because its key had no data
+    (a per-repo or per-pattern id), or None."""
+    if "ci.usage" in a["no_data"] and fact_id.startswith("ci."):
+        return kit.no_data_text(["ci.usage"])
+    if "repos.settings" in a["no_data"] and fact_id.startswith("ci.saved."):
+        return kit.no_data_text(["repos.settings"])
+    return None
+
+
 def human(a):
-    out = [f"CI minutes {a['period'][0]} to {a['period'][-1]}: {a['total_minutes']} min, ${a['total_cost']:.2f}", ""]
+    if "ci.usage" in a["no_data"]:
+        return kit.no_data_text(["ci.usage"])
+    p = a["period"]
+    span = f"{p[0]} to {p[-1]}" if p else "(no usage rows)"
+    out = [f"CI minutes {span}: {a['total_minutes']} min, ${a['total_cost']:.2f}", ""]
     out.append(kit.table([[k, v["minutes"], f"{v['cost']:.2f}"] for k, v in a["by_repo"].items()], ["repo", "minutes", "cost $"]))
     out.append("")
     out.append(kit.table([[k, v["runner_sku"], v["minutes"], f"{v['cost']:.2f}"] for k, v in a["by_workflow"].items()],
@@ -169,14 +206,19 @@ def human(a):
     out.append("")
     out.append(kit.table([[k, v["minutes"], f"{v['cost']:.2f}"] for k, v in a["by_os"].items()], ["os", "minutes", "cost $"]))
     out += ["", f"Waste: {a['waste_minutes']} min (${a['waste_cost']:.2f}) = superseded {a['superseded']['minutes']} "
-                f"+ duplicates {a['duplicates']['minutes']}", ""]
+                f"+ duplicates {a['duplicates']['minutes']}"
+                + (f" - {a['both_minutes']} in runs that are both, counted once" if a["both_minutes"] else ""), ""]
     out.append(kit.table([[p["pattern"], f"{p['repo']}/{p['workflow']}",
                            "n/a" if p["minutes_saved"] is None else p["minutes_saved"],
                            "n/a" if p["cost_saved"] is None else f"{p['cost_saved']:.2f}", p["basis"]]
                           for p in a["patterns"]], ["pattern", "workflow", "min saved", "$ saved", "basis"]))
-    out += ["", f"Estimated saving: {a['minutes_saved']} min, ${a['cost_saved']:.2f}; "
-                f"{a['waste_left_after_fixes']} waste minutes stay (superseded runs on workflows that already cancel, "
-                f"and ~1 min per cancelled run)"]
+    if "repos.settings" in a["no_data"]:
+        out += ["", f"Estimated saving: {kit.no_data_text(['repos.settings'])} (the workflow settings the patterns "
+                    "come from)"]
+    else:
+        out += ["", f"Estimated saving: {a['minutes_saved']} min, ${a['cost_saved']:.2f}; "
+                    f"{a['waste_left_after_fixes']} waste minutes stay (superseded runs on workflows that already "
+                    f"cancel, and ~1 min per cancelled run)"]
     return "\n".join(out)
 
 
@@ -189,17 +231,18 @@ def main(argv=None):
     kit.setup_streams()
     try:
         cfg = kit.config(args.config)
-        if kit.is_none("ci.usage", cfg):
-            print("no data for ci.usage" if not args.fact else "", file=sys.stderr)
-            return 1
         a = analyse(cfg)
     except kit.ls.SourceError as e:
         print(f"ci-usage: {e}", file=sys.stderr)
         return 1
     if args.fact:
-        return kit.print_fact(facts(a), args.fact)
+        f = facts(a)
+        if args.fact not in f and no_data_fact(a, args.fact):
+            print(no_data_fact(a, args.fact))
+            return 0
+        return kit.print_fact(f, args.fact)
     if args.json:
-        kit.print_json(a)
+        kit.print_json({"as_of": None, "no_data": a["no_data"]} if "ci.usage" in a["no_data"] else a)
     else:
         print(human(a))
     return 0

@@ -93,7 +93,6 @@ class TestHB316(unittest.TestCase):
 
 
 class TestHB317(unittest.TestCase):
-    @bughunt
     def test_no_usage_rows_is_not_a_traceback(self):  # HB-317: an empty usage list crashes the table (IndexError)
         with tempfile.TemporaryDirectory() as t:
             usage = Path(t) / "usage.json"
@@ -106,32 +105,27 @@ class TestHB317(unittest.TestCase):
 
 
 class TestHB318(unittest.TestCase):
-    @bughunt
     def test_ci_usage_none_fact_says_no_data(self):  # HB-318: ci.usage none -> --fact prints nothing, exit 1
         with tempfile.TemporaryDirectory() as t:
             code, value, err = fact("ci-usage", config(t, {"ci.usage": NONE}), "ci.waste-minutes")
         self.assertEqual((code, value), (0, "no data for ci.usage"), err)
 
-    @bughunt
     def test_ci_usage_docs_is_not_zero_waste(self):  # HB-318: ci.usage as a docs source -> "0 waste minutes"
         with tempfile.TemporaryDirectory() as t:
             code, value, err = fact("ci-usage", config(t, {"ci.usage": DOCS}), "ci.waste-minutes")
         self.assertEqual((code, value), (0, "no data for ci.usage"), err)
 
-    @bughunt
     def test_ci_settings_none_is_not_a_smaller_saving(self):  # HB-318: repos.settings none -> minutes saved 100 becomes 44
         with tempfile.TemporaryDirectory() as t:
             code, value, err = fact("ci-usage", config(t, {"repos.settings": NONE}), "ci.minutes-saved")
         self.assertEqual(code, 0, err)
         self.assertIn("no data for repos.settings", value)
 
-    @bughunt
     def test_sonar_baseline_none_fact_says_no_data(self):  # HB-318: quality.sonar none -> --fact prints nothing, exit 1
         with tempfile.TemporaryDirectory() as t:
             code, value, err = fact("sonar-baseline", config(t, {"quality.sonar": NONE}), "sonar.new-code-below")
         self.assertEqual((code, value), (0, "no data for quality.sonar"), err)
 
-    @bughunt
     def test_sonar_baseline_docs_is_not_zero(self):  # HB-318: quality.sonar as a docs source -> "0 below the bar"
         with tempfile.TemporaryDirectory() as t:
             code, value, err = fact("sonar-baseline", config(t, {"quality.sonar": DOCS}), "sonar.new-code-below")
@@ -139,7 +133,6 @@ class TestHB318(unittest.TestCase):
 
 
 class TestHB319(unittest.TestCase):
-    @bughunt
     def test_a_run_that_is_superseded_and_a_duplicate_is_wasted_once(self):  # HB-319: its minutes count twice
         with tempfile.TemporaryDirectory() as t:
             def both(d):

@@ -328,6 +328,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** in `human()`, build the header from `a['period']` only when it is non-empty (`f"{p[0]} to {p[-1]}" if p else "no usage rows"`).
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `ci-usage`, `period[0]`, `IndexError`, `empty usage`, `traceback`; git log `ci-usage`, `traceback`.
+- **Status:** fixed. The header reads `CI minutes (no usage rows): 0 min, $0.00` when there are no rows; exit 0.
 
 ### HB-318 · ci-usage and sonar-baseline: a key with no data prints an empty fact (exit 1) or 0
 
@@ -339,6 +340,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** replace the `kit.is_none` guards with `fact_tool.no_data(kit.ls.load(key, cfg))` (true for `none` and for loader placeholders). With no data, `--fact <id>` prints `no data for <key>` and exits 0; the human and `--json` outputs say the same. In ci-usage, carry a flag for `repos.settings` and print `no data for repos.settings` for the facts listed above.
 - **Ruling needed:** no (HB-301's ruling applies). **Owner decision:** no.
 - **Greps:** `is_none`, `ci-usage`, `sonar-baseline`, `no data for ci.usage`, `no data for quality.sonar`, `placeholder`; git log `ci-usage`, `sonar`, `no data`.
+- **Status:** fixed. Both scripts drop the `kit.is_none` guard and use `script_kit.load(..., missing)` (none, missing, or a loader placeholder). ci-usage: with `ci.usage` missing every `ci.*` fact (including per-repo ids it can't list) reads `no data for ci.usage`, exit 0, the human output is that one line and `--json` is `{as_of: null, no_data: [...]}`; with `repos.settings` missing `ci.minutes-saved`, `ci.cost-saved`, `ci.patterns`, `ci.waste-left-after-fixes` and `ci.saved.*` read `no data for repos.settings`. sonar-baseline: every `sonar.*` / `mutation.*` fact reads `no data for quality.sonar`, exit 0.
 
 ### HB-319 · ci-usage: a run that is both superseded and a duplicate is counted as waste twice
 
@@ -350,6 +352,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** `wasted = [r for r in runs if r.get("cancelled_superseded") or r.get("duplicate_of")]`, summed once for `waste_minutes` / `waste_cost`; keep the superseded and duplicate breakdowns as they are; compute `waste_left_after_fixes` (and `saved_cancel`) over superseded runs that are not duplicates, so `minutes_saved` doesn't count them twice either.
 - **Ruling needed:** yes, ordinary — "superseded + duplicates" as a sum of two lists, or minutes wasted once. Pick once: a minute is spent once, and the README's 106 is unchanged. **Owner decision:** no.
 - **Greps:** `waste`, `superseded`, `duplicate_of`, `double count`, `waste_left`; git log `ci-usage`, `waste`.
+- **Status:** fixed. Ruling taken as picked: a minute is wasted once. `waste_minutes` / `waste_cost` sum the runs that are superseded or duplicates; the cancel saving (and so `waste_left_after_fixes` and `minutes_saved`) leaves out superseded runs that are duplicates, since dropping the duplicate saves them. The superseded and duplicate breakdowns are unchanged; the human line notes minutes in runs that are both. The fixture has no run that is both (34 runs checked), so the planted 106, the README row, `tests/baseline/finops-review-ci.md` and `test_e17_finops_review.py` stay as they are.
 
 ### Areas swept, nothing found
 

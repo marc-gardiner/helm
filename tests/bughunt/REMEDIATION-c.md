@@ -280,6 +280,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** in `analyse()`, record which of the five keys have no data (`fact_tool.no_data` on the raw `kit.ls.load`, as HB-301). In `facts()`, map each metric to the key it depends on and print `no data for <key>` for its `.before`, `.after` and `.change`; same for `holders.*`. In `human()`, show "no data" in those columns.
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `org-move`, `net_feature_sprints`, `none source`, `no data`, `planning.capacity`; git log `org-move`, `no data`.
+- **Status:** fixed. `DEPENDS` maps each metric to its key; every `.before` / `.after` / `.change` fact of a metric whose key has no data reads `no data for <key>`, and `holders.*` do for a system move with `knowledge.ownership` missing. The human output adds one "not counted" line per key. `engineers`, `headcount` and `cost` fall back to `org`, so they are unchanged.
 
 ### HB-314 · org-move reads a snapshot that check-snapshot rejects
 
@@ -291,6 +292,7 @@ match was a report of the same fault. Keywords per bug are listed in each sectio
 - **Fix:** in `load_snapshot`, after `json.loads`, call `kit.load_script("check-snapshot").check(snap)` and raise `MoveError(f"{shown}: fails check-snapshot: {errors[0]} ...")` when it returns errors. world-model already runs the same check before `--write` (HB-307's fix).
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `check-snapshot`, `load_snapshot`, `bad snapshot`, `org-move`, `hand edit`; git log `snapshot`, `org-move`. Batch 1 left this as a lead in `backlog.md`; this is its proof.
+- **Status:** fixed. `read_snapshot` runs `check-snapshot.check()` on a file from `output_dir` or `--snapshot`; on errors it raises `MoveError` naming the file and the first error. The in-memory rebuild is not re-checked (world-model builds it to the rule).
 
 ### HB-315 · repo-standards: a `none` key reads as "0 repos, 0 fails" or "no Sonar project"
 

@@ -161,7 +161,6 @@ class TestHB312(unittest.TestCase):
 
 
 class TestHB313(unittest.TestCase):
-    @bughunt
     def test_capacity_none_is_not_zero_net_sprints(self):  # HB-313: planning.capacity none -> "0 net sprints"
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, sources={"planning.capacity": NONE})
@@ -170,7 +169,6 @@ class TestHB313(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertIn("no data for planning.capacity", value)
 
-    @bughunt
     def test_service_map_none_is_not_zero_waits(self):  # HB-313: architecture.service-map none -> "waits on 0 teams"
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, sources={"architecture.service-map": NONE})
@@ -178,7 +176,6 @@ class TestHB313(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertIn("no data for architecture.service-map", value)
 
-    @bughunt
     def test_code_activity_none_is_not_zero_co_change(self):  # HB-313: code.activity none -> "0 co-change"
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, sources={"code.activity": NONE})
@@ -188,7 +185,6 @@ class TestHB313(unittest.TestCase):
 
 
 class TestHB314(unittest.TestCase):
-    @bughunt
     def test_a_snapshot_check_snapshot_rejects_is_not_used(self):  # HB-314: org-move costs a disputed unit from a bad snapshot
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "out"

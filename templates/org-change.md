@@ -37,6 +37,20 @@ capacity constraint that makes it urgent. One paragraph.}
 - **Risks:** {…}
 - **Disruption:** low | medium | high
 
+## Move effect
+
+{For each option that moves a unit: the numbers from
+`python scripts/org-move.py --unit <unit> --to <team> [--people <ids>]`. Copy them;
+don't compute. Ownership comes from the world-model snapshot.}
+
+| Team | Measure | Before | After (option A) | After (option B) |
+|---|---|---|---|---|
+| {team} | {waits on / dependencies / serves / high-friction in / co-change out / engineers / net sprints / cost} | {n} | {n} | {n} |
+
+- **Autonomy:** {who stops waiting, who starts}
+- **Capacity:** {where serving load lands, against which team's net sprints}
+- **Knowledge:** {primary / secondary holders in the receiving team after the move}
+
 ## Recommendation
 
 {The chosen shape, in two or three sentences. Sequencing — what happens now vs at

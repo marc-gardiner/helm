@@ -418,6 +418,67 @@ def check_waste(c):
         after = pct(latest["actual_usd"] - rec - latest["budget_usd"], latest["budget_usd"])
         c.check(f, "note: % over budget after recovering the waste", int(m.group(2)), rnd(after))
 
+    # What waste plus the commitments leave against the budget, on August's run-rate:
+    # the Savings Plan counts only its extra coverage, the search RI its whole saving.
+    sp = check_savings_plan(c)
+    commits = {x["id"]: x for x in c.json("finops/commitments.json")["commitments"]}
+    ri = commits.get("search-cluster-ondemand")
+    m_ri = re.search(r"~\$(\d+)k/year", ri["recommendation"]) if ri else None
+    if sp is None or not m_ri:
+        return
+    ri_monthly = int(m_ri.group(1)) * 1000 / 12
+    gap = latest["actual_usd"] - rec - sp - ri_monthly - latest["budget_usd"]
+    m = re.search(r"Savings Plan re-up saves only its extra coverage \(~\$(\d+\.\d)k/month", w["note"])
+    if m:
+        c.check(f, "note: Savings Plan saving against August's run-rate ($k/month)", float(m.group(1)), rnd(sp / 1000, 1))
+    m = re.search(r"leaves ~\$(\d+\.\d)k/month \(~(\d+)%\) over budget", w["note"])
+    if m:
+        c.check(f, "note: gap left after waste + Savings Plan + search RI ($k/month)", float(m.group(1)), rnd(gap / 1000, 1))
+        c.check(f, "note: gap left after waste + Savings Plan + search RI (% of budget)", int(m.group(2)),
+                rnd(pct(gap, latest["budget_usd"])))
+    dw = next((x for x in c.json("vendors/vendors.json")["vendors"] if x.get("billed_via")), None)
+    m = re.search(r"right-size \(~\$(\d+\.\d)k/month.*?would leave ~\$(\d+\.\d)k/month \(~(\d+)%\) over", w["note"])
+    if m and dw and dw.get("right_size"):
+        dw_monthly = dw["right_size"]["annual_saving_usd"] / 12
+        c.check(f, "note: Datawatch right-size ($k/month)", float(m.group(1)), rnd(dw_monthly / 1000, 1))
+        c.check(f, "note: gap left after the Datawatch right-size too ($k/month)", float(m.group(2)),
+                rnd((gap - dw_monthly) / 1000, 1))
+        c.check(f, "note: gap left after the Datawatch right-size too (% of budget)", int(m.group(3)),
+                rnd(pct(gap - dw_monthly, latest["budget_usd"])))
+
+
+def check_savings_plan(c):
+    """compute-sp-1yr: coverage, the lapse cost, and the saving against August's run-rate
+    and against on-demand, all from the stated discount. Returns the run-rate saving
+    ($/month), or None when the plan carries no discount."""
+    f = "finops/commitments.json"
+    sp = next((x for x in c.json(f)["commitments"] if x["id"] == "compute-sp-1yr"), None)
+    if not sp or "discount_vs_on_demand_pct" not in sp:
+        return None
+    d = sp["discount_vs_on_demand_pct"] / 100
+    eligible, committed = sp["eligible_compute_monthly_usd"], sp["committed_monthly_usd"]
+    c.check(f, "compute-sp-1yr coverage_pct = committed / eligible", sp["coverage_pct"], rnd(pct(committed, eligible)))
+    lapse = committed * d / (1 - d)
+    run_rate = (sp["target_coverage_pct"] - sp["coverage_pct"]) / 100 * eligible * d
+    c.check(f, "compute-sp-1yr lapse_cost_monthly_usd = committed x d / (1 - d)", sp["lapse_cost_monthly_usd"], lapse, tol=1)
+    c.check(f, "compute-sp-1yr saving_vs_run_rate_monthly_usd = extra coverage x eligible x d",
+            sp["saving_vs_run_rate_monthly_usd"], run_rate, tol=1)
+    c.check(f, "compute-sp-1yr saving_vs_on_demand_monthly_usd = lapse cost + run-rate saving",
+            sp["saving_vs_on_demand_monthly_usd"], lapse + run_rate, tol=1)
+    m = re.search(r"~\$(\d+)k/year against August's run-rate", sp["recommendation"])
+    c.check(f, "compute-sp-1yr recommendation states the run-rate saving", bool(m), True)
+    if m:
+        c.check(f, "compute-sp-1yr recommendation: ~$Nk/year against August's run-rate", int(m.group(1)),
+                rnd(run_rate * 12 / 1000))
+    m = re.search(r"~\$(\d+)k/year against letting the plan lapse", sp["recommendation"])
+    if m:
+        c.check(f, "compute-sp-1yr recommendation: ~$Nk/year against a lapse", int(m.group(1)),
+                rnd((lapse + run_rate) * 12 / 1000))
+    m = re.search(r"\+\$(\d+)k/month", sp["risk_if_no_action"])
+    if m:
+        c.check(f, "compute-sp-1yr risk_if_no_action: +$Nk/month", int(m.group(1)), rnd(lapse / 1000))
+    return run_rate
+
 
 def check_okrs(c):
     """Recompute metric-backed KR `current` values from the metric fixtures."""
@@ -525,6 +586,7 @@ def check_vendors(c):
                 c.check(f"{f} vs vendors/usage-history.json", f"{x['id']} licensed seats",
                         x["seats_licensed"], h["licensed_seats"])
     by_id = {x["id"]: x for x in v}
+    check_vendor_pricing(c, v, hist)
     cal = c.json("calendar/business-events.json")["events"]
     for e in cal:
         if e["id"].endswith("-notice"):
@@ -532,6 +594,45 @@ def check_vendors(c):
             if vid in by_id:
                 c.check(f"calendar/business-events.json vs {f}", f"{e['id']} date",
                         e["date"], by_id[vid]["notice_deadline"])
+
+
+def check_vendor_pricing(c, vendors, hist):
+    """Structured pricing: the contract cost is the platform fee plus seats x seat price; a
+    right-size states its cost and saving, and every "~$Nk" saving in the notes rounds to it.
+    A vendor billed through the cloud bill names the line, the line names it back, and
+    the latest month x 12 is the contract cost (it is the same money: count it once)."""
+    f = "vendors/vendors.json"
+    cs = c.json("finops/cloud-spend.json")
+    lines = cs.get("passthrough_lines", {})
+    for x in vendors:
+        p = x.get("pricing")
+        if p:
+            c.check(f, f"{x['id']} annual_cost_usd = platform fee + seats x seat price", x["annual_cost_usd"],
+                    p["platform_fee_usd"] + p["per_seat_usd"] * x["seats_licensed"])
+            rs = x.get("right_size")
+            if rs:
+                after = p["platform_fee_usd"] + p["per_seat_usd"] * rs["to_seats"]
+                c.check(f, f"{x['id']} right_size.annual_cost_usd at {rs['to_seats']} seats", rs["annual_cost_usd"], after)
+                c.check(f, f"{x['id']} right_size.annual_saving_usd", rs["annual_saving_usd"], x["annual_cost_usd"] - after)
+                texts = [(f, x.get("notes", ""))]
+                h = hist.get(x["id"], {})
+                texts.append(("vendors/usage-history.json", h.get("recommendation", "")))
+                for where, text in texts:
+                    for m in re.finditer(r"~\$(\d+)k", text):
+                        c.check(where, f"{x['id']} '~${m.group(1)}k' saving matches the pricing",
+                                int(m.group(1)), rnd(rs["annual_saving_usd"] / 1000))
+        via = x.get("billed_via")
+        if via:
+            line = via["line"]
+            latest = cs["months"][-1]
+            c.check(f"{f} vs finops/cloud-spend.json", f"{x['id']} billed via cloud line '{line}' names it back",
+                    lines.get(line, {}).get("vendor_id"), x["id"])
+            c.check(f"{f} vs finops/cloud-spend.json", f"{x['id']} {latest['month']} {line} x 12 = annual cost",
+                    latest["by_service"].get(line, 0) * 12, x["annual_cost_usd"])
+    ids = {x["id"] for x in vendors}
+    for line, rec in lines.items():
+        c.check("finops/cloud-spend.json", f"passthrough line '{line}' names a vendor in vendors.json",
+                rec.get("vendor_id") in ids, True)
 
 
 def check_oncall(c):

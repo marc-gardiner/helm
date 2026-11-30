@@ -19,7 +19,10 @@ bughunt = unittest.skipUnless(os.getenv("HELM_BUGHUNT") == "1", "bug-hunt repro 
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "check-config.py"
-EXAMPLE = (REPO / "helm.config.example.toml").read_text(encoding="utf-8")
+# Output outside the repo: these configs read commands or paths outside mock-data/, which
+# makes them "real" for check-config E9 (change A), and E9 is not what they test.
+EXAMPLE = (REPO / "helm.config.example.toml").read_text(encoding="utf-8").replace(
+    'output_dir = ".untracked/"', 'output_dir = "~/.helm-test-output/"')
 ENV = {**os.environ, "PYTHONIOENCODING": "utf-8"}
 ENV.pop("HELM_CONFIG", None)
 

@@ -5,8 +5,9 @@ Skills name the data they read as source keys (`knowledge.ownership`), not
 paths. A config file says where each key lives. This script makes sure the
 config is well formed, every path it names exists, every key a skill uses is
 defined in docs/SOURCES.md and set in the config, no skill or template still
-hard-codes a mock-data path, and reports can't land somewhere git would pick
-them up.
+hard-codes a mock-data path, every key says its sharing tier and dropped
+fields, and reports can't land somewhere git would pick them up (or, for a
+config that reads real data, anywhere inside the repo at all).
 
 Which config is checked (first match wins):
     --config PATH                 on the command line
@@ -20,12 +21,14 @@ Usage:
     python scripts/check-config.py --strict         # warnings also fail the run
     python scripts/check-config.py --quiet          # skip the skill table
     python scripts/check-config.py --skills DIR     # check other skill files (tests)
+    python scripts/check-config.py --sources FILE   # check against another SOURCES.md (tests)
 
 Exit code: 0 if there are no errors (and, with --strict, no warnings), 1
 otherwise. Every message carries a code so tests can match it:
 
     E1  config can't be read, isn't UTF-8 text, or doesn't parse; unknown field or
-        kind; missing required field; bad `today`
+        kind; missing required field; bad `today`; a `fields` map that isn't a
+        table of strings, or renames onto or away from a dropped field
     E2  a file/glob/docs path or a context file doesn't exist or matches nothing
     E3  a skill names a key not in docs/SOURCES.md, or its "Data it reads" names
         no keys at all (or is missing); a config key not in docs/SOURCES.md; a
@@ -34,6 +37,13 @@ otherwise. Every message carries a code so tests can match it:
     E5  a skill or template still names a mock-data path, or isn't UTF-8 text
     E6  output_dir is inside the repo but not git-ignored
     E7  helm.config.local.toml is not git-ignored, or git tracks it anyway
+    E8  a docs/SOURCES.md key has no valid `Tier:` line (private / internal /
+        shareable), or its `Drop fields:` line is missing or malformed
+    E9  a config that reads real data has its output_dir inside the repo, even
+        a git-ignored one. Real = the file is helm.config.local.toml, or any
+        command or mcp source (other than `python scripts/...`, Helm's own
+        checks), or any file/glob/docs path outside the repo's mock-data/ and
+        tests/ folders
     W1  a command's `run`, or an mcp source's `server` or `notes`, contains a
         write word (create, update, delete, post, merge, rm, ...) or `--confirm`
     W2  a private path is inside the repo
@@ -63,13 +73,14 @@ LOCAL_CONFIG = REPO / "helm.config.local.toml"
 
 KINDS = {
     # kind: (required fields, optional fields)
-    "file": ({"path"}, {"notes"}),
-    "glob": ({"path"}, {"notes"}),
-    "docs": ({"path"}, {"notes"}),
-    "command": ({"run"}, {"notes"}),
-    "mcp": ({"server"}, {"notes"}),
-    "none": (set(), {"notes"}),
+    "file": ({"path"}, {"notes", "fields"}),
+    "glob": ({"path"}, {"notes", "fields"}),
+    "docs": ({"path"}, {"notes", "fields"}),
+    "command": ({"run"}, {"notes", "fields"}),
+    "mcp": ({"server"}, {"notes", "fields"}),
+    "none": (set(), {"notes", "fields"}),
 }
+TIERS = ("private", "internal", "shareable")  # strictest first
 TOP_LEVEL = {"name", "today", "output_dir", "context", "private", "sources"}
 
 # Words that suggest a command or MCP source changes something. A warning, not
@@ -101,6 +112,12 @@ def write_word(text):
     return None
 
 KEY_HEADING = re.compile(r"^### `([^`]+)`\s*$")
+TIER_LINE = re.compile(r"^Tier:\s*(.*?)\s*$")
+DROP_LINE = re.compile(r"^Drop fields:\s*(.*?)\s*$")
+DROP_LIST = re.compile(r"^`[A-Za-z_][A-Za-z0-9_-]*`(\s*,\s*`[A-Za-z_][A-Za-z0-9_-]*`)*$")
+# A command that runs one of Helm's own scripts reads through the config, so it
+# does not make a config "real" by itself (the example config's checks.* keys).
+HELM_SCRIPT = re.compile(r"^python3?\s+scripts/[\w.-]+\.py(\s|$)")
 KEY_TOKEN = re.compile(r"^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*(\.\*)?$")
 BACKTICK = re.compile(r"`([^`]+)`")
 FILE_EXT = re.compile(r"\.(json|md|toml|py|ya?ml|csv|txt|html)$")
@@ -108,14 +125,66 @@ FILE_EXT = re.compile(r"\.(json|md|toml|py|ya?ml|csv|txt|html)$")
 
 # -- shared helpers (also imported by tests/test_equivalence.py) -----------
 
-def load_source_keys(path=SOURCES_DOC):
+def load_source_keys(path=None):
     """The keys defined in docs/SOURCES.md, in file order."""
     keys = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
+    for line in Path(path or SOURCES_DOC).read_text(encoding="utf-8").splitlines():
         m = KEY_HEADING.match(line)
         if m:
             keys.append(m.group(1))
     return keys
+
+
+def load_source_meta(path=None):
+    """key -> {"tier", "drop_fields", "errors"} from each key section of docs/SOURCES.md.
+
+    `tier` is one of TIERS, or None when the section has no valid `Tier:` line.
+    `drop_fields` is a list of field names ([] for `none`), or None when the
+    `Drop fields:` line is missing or malformed. `errors` says what is wrong.
+    """
+    meta, key, seen = {}, None, {}
+    for line in Path(path or SOURCES_DOC).read_text(encoding="utf-8").splitlines():
+        m = KEY_HEADING.match(line)
+        if m:
+            key = m.group(1)
+            meta[key] = {"tier": None, "drop_fields": None, "errors": []}
+            seen[key] = set()
+            continue
+        if line.startswith("## "):
+            key = None
+        if key is None:
+            continue
+        entry = meta[key]
+        t = TIER_LINE.match(line)
+        if t and "tier" not in seen[key]:
+            seen[key].add("tier")
+            if t.group(1) in TIERS:
+                entry["tier"] = t.group(1)
+            else:
+                entry["errors"].append(f"'Tier: {t.group(1)}' is not one of {', '.join(TIERS)}")
+        d = DROP_LINE.match(line)
+        if d and "drop" not in seen[key]:
+            seen[key].add("drop")
+            v = d.group(1)
+            if v == "none":
+                entry["drop_fields"] = []
+            elif DROP_LIST.match(v):
+                entry["drop_fields"] = BACKTICK.findall(v)
+            else:
+                entry["errors"].append(f"'Drop fields: {v}' is not `none` or a comma-separated "
+                                       f"list of backticked field names")
+    for key, entry in meta.items():
+        if "tier" not in seen[key]:
+            entry["errors"].append("no 'Tier:' line")
+        if "drop" not in seen[key]:
+            entry["errors"].append("no 'Drop fields:' line")
+    return meta
+
+
+def strictest_tier(tiers):
+    """The strictest of some tiers (private > internal > shareable); None if there are none."""
+    present = set(tiers)
+    return next((t for t in TIERS if t in present), None)
 
 
 def skill_files(skills_dir=None):
@@ -265,6 +334,36 @@ def shown(path):
         return str(path)
 
 
+def is_test_path(path, base=REPO):
+    """True if a source path (a pattern or not) is inside the repo's mock-data/ or tests/."""
+    p = os.path.normcase(os.path.abspath(resolve_path(path, base)))
+    for folder in ("mock-data", "tests"):
+        root = os.path.normcase(os.path.abspath(base / folder))
+        if p == root or p.startswith(root + os.sep):
+            return True
+    return False
+
+
+def real_data_reasons(config, config_path):
+    """Why a config reads real data: a list of reasons, empty if it reads only test data."""
+    reasons = []
+    if Path(config_path).name == LOCAL_CONFIG.name:
+        reasons.append(f"it is {LOCAL_CONFIG.name}")
+    sources = config.get("sources") if isinstance(config.get("sources"), dict) else {}
+    for key, src in sources.items():
+        if not isinstance(src, dict):
+            continue
+        kind = src.get("kind")
+        if kind == "command" and not HELM_SCRIPT.match(str(src.get("run", "")).strip()):
+            reasons.append(f"source '{key}' is a command")
+        elif kind == "mcp":
+            reasons.append(f"source '{key}' is an mcp service")
+        elif kind in ("file", "glob", "docs") and isinstance(src.get("path"), str) \
+                and not is_test_path(src["path"]):
+            reasons.append(f"source '{key}' reads {src['path']}, outside mock-data/ and tests/")
+    return reasons
+
+
 # -- the checker -----------------------------------------------------------
 
 class Checker:
@@ -284,11 +383,14 @@ class Checker:
         if not self.load():
             return
         keys = load_source_keys()
+        self.meta = load_source_meta()
+        self.check_source_meta()
         self.check_top_level()
         self.check_sources(keys)
         self.check_skills(keys)
         self.check_no_mock_paths()
         self.check_output_dir()
+        self.check_real_output_dir()
         self.check_local_ignored()
         self.check_private()
 
@@ -361,6 +463,8 @@ class Checker:
                 self.error("E1", f"source '{key}': field '{field}' is not used by kind '{kind}'")
             if key not in keys:
                 self.error("E3", f"source '{key}' is set in the config but not defined in docs/SOURCES.md")
+            if "fields" in src:
+                self.check_fields(key, src["fields"])
             if kind in ("file", "glob", "docs") and "path" in src:
                 if not has_files(src):
                     what = "matches no files" if kind == "glob" else "does not exist"
@@ -387,6 +491,28 @@ class Checker:
             if key not in sources:
                 self.error("E4", f"key '{key}' (docs/SOURCES.md) is missing from the config "
                                  f"- set it, even if to {{ kind = \"none\" }}")
+
+    # E1 — a `fields` rename map: { helm_name = "source_name" }, strings only
+    def check_fields(self, key, fields):
+        if not isinstance(fields, dict) or not all(
+                isinstance(v, str) and k and v for k, v in fields.items()):
+            self.error("E1", f"source '{key}': 'fields' must be a table of non-empty strings "
+                             f"like {{ helm_name = \"source_name\" }}")
+            return
+        dropped = set((self.meta.get(key) or {}).get("drop_fields") or [])
+        for helm_name, source_name in fields.items():
+            if helm_name in dropped:
+                self.error("E1", f"source '{key}': 'fields' renames '{source_name}' onto "
+                                 f"'{helm_name}', a field docs/SOURCES.md drops")
+            elif source_name in dropped:
+                self.error("E1", f"source '{key}': 'fields' renames '{source_name}', a field "
+                                 f"docs/SOURCES.md drops, to '{helm_name}' - it would slip past the drop")
+
+    # E8 — every key says its tier and its dropped fields
+    def check_source_meta(self):
+        for key, entry in self.meta.items():
+            for problem in entry["errors"]:
+                self.error("E8", f"docs/SOURCES.md key '{key}': {problem}")
 
     # E3, W3 — the skills' references
     def check_skills(self, keys):
@@ -464,6 +590,18 @@ class Checker:
                 self.error("E6", f"output_dir {out} is inside the repo but not git-ignored "
                                  f"- reports would be committed")
 
+    # E9 — reports from real data never land inside the repo, git-ignored or not
+    def check_real_output_dir(self):
+        out = self.config.get("output_dir")
+        if not isinstance(out, str) or not inside_repo(resolve_path(out)):
+            return
+        reasons = real_data_reasons(self.config, self.config_path)
+        if reasons:
+            more = f", and {len(reasons) - 1} more" if len(reasons) > 1 else ""
+            self.error("E9", f"output_dir {out} is inside the repo, but this config reads real data "
+                             f"({reasons[0]}{more}) - point output_dir outside the repo, even if "
+                             f"the folder is git-ignored")
+
     # E7 — the local config must never be committed
     def check_local_ignored(self):
         ignored = git_ignored(LOCAL_CONFIG)
@@ -499,6 +637,7 @@ def main(argv=None):
     ap.add_argument("--strict", action="store_true", help="treat warnings as failures")
     ap.add_argument("--quiet", action="store_true", help="don't print the skill table")
     ap.add_argument("--skills", help="folder of <skill>/SKILL.md to check instead of .claude/skills (for tests)")
+    ap.add_argument("--sources", help="a SOURCES.md to check against instead of docs/SOURCES.md (for tests)")
     args = ap.parse_args(argv)
 
     # On Windows a pipe or file is written in the ANSI code page (cp1252), which can't hold every
@@ -507,9 +646,11 @@ def main(argv=None):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
 
-    global SKILLS_DIR
+    global SKILLS_DIR, SOURCES_DOC
     if args.skills:
         SKILLS_DIR = Path(args.skills).resolve()
+    if args.sources:
+        SOURCES_DOC = Path(args.sources).resolve()
     path, label = choose_config(args.config)
     print(f"Config: {shown(path)} ({label})")
     c = Checker(path)

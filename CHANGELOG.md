@@ -25,6 +25,7 @@
 #### Fixed
 
 - Found by the first browser pass: Home's **Checks failing** panel always looked empty (the API sent a list where the page read an object), Mermaid diagrams drew faint text on light boxes in dark mode (they now draw on a light panel), and every page load logged a 404 for `/favicon.ico` (the page now links `ui/static/favicon.svg`).
+- A slow screen could finish after you had moved on and draw over the new one (seen as Home covering the run form). Each navigation now draws into its own box.
 
 ### Before the UI, 2026-11-30
 

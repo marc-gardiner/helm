@@ -116,7 +116,8 @@ class StaticFiles(unittest.TestCase):
     def test_no_external_urls_in_our_static_files(self):
         for f in STATIC.rglob("*"):
             if f.is_file() and "vendor" not in f.relative_to(STATIC).parts:
-                text = f.read_text(encoding="utf-8")
+                # the SVG namespace is a name, never fetched; anything else is an external URL
+                text = f.read_text(encoding="utf-8").replace('xmlns="http://www.w3.org/2000/svg"', "")
                 self.assertIsNone(re.search(r"https?://", text), f"{f} names an external URL")
 
     def test_vendored_mermaid_matches_its_pinned_hash(self):

@@ -488,7 +488,8 @@ What came out differently from the spec above once it was built:
 | 8 | `--smoke` re-checks baselines | The smoke and test servers run a temp copy of the example config, so baselines saying `Config: example` count as another config and are never re-checked (correct per the spec); the check tests rewrite the header to get real runs |
 | 9 | Inventory test points at another `SOURCES.md` via a flag | `HELM_UI_SOURCES` / `HELM_UI_SKILLS` (or `ctx.sources_doc`), no server flag. Findings also carry the skill they name |
 | 10 | Modes from top-level `\|` in `argument-hint` | When there is no `\|`, the whole hint is one mode |
-| 11 | Suite stays at 22 steps | `tests/run-tests.py` has a 23rd step, `tests/ui/` (it includes `--smoke`) |
+| 11 | Suite stays at 22 steps | `tests/run-tests.py` has 24 steps: `tests/ui/` (it includes `--smoke`) and `tests/e2e/` (browser journeys) |
+| 12 | Manual check per phase: open each screen | Browser journeys in `tests/e2e/`, run by the suite. The first pass found three bugs the API tests missed: Home's failing-checks panel always looked empty, a slow screen could draw over a newer one, and a favicon 404 on every load |
 
 ## Decisions (Marc, 2026-11-30)
 

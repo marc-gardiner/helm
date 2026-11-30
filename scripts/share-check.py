@@ -12,6 +12,9 @@ Fails (exit 1) when any of these is true:
     key's tier counts too
   - the header tier is less strict than the strictest tier of its sources
     (header keys and Figures keys together)
+  - the header has no `Config:`, or it names another config than the one in force
+    (`example`, `local`, or a path), so the leak check would use another
+    config's names than the ones beside the report's data
   - the leak check finds a person's or customer's name, or can't run
 
 The leak check is the `checks.leak` source: a `command` run with the report's path
@@ -75,6 +78,17 @@ def tier_problems(parsed, meta):
     return problems
 
 
+def config_problems(parsed, config_path):
+    """A reason to fail when the report's `Config:` isn't the config in force (HB-114)."""
+    named = parsed.get("config")
+    if not named:
+        return ["the header has no 'Config:', so the leak check can't be matched to the report's config"]
+    if not rp.config_matches(named, config_path):
+        return [f"the report was built with config '{named}', but this check uses {cc.shown(config_path)}; "
+                f"run it with --config {rp.config_file(named).as_posix()}"]
+    return []
+
+
 def leak_check(report, config, config_path):
     """(ok, output) from running the checks.leak source on the report."""
     src = ls.resolve("checks.leak", config)
@@ -116,6 +130,7 @@ def main(argv=None):
         print("NOT SAFE to share")
         return 1
     problems = tier_problems(parsed, cc.load_source_meta())
+    problems += config_problems(parsed, config_path)
     ok, leak_out = leak_check(report, config, config_path)
     print(f"share-check: {report} --share {args.share}")
     print(f"  tier: {parsed['tier'] or 'none'}; sources: {', '.join(parsed['sources']) or 'none'}")

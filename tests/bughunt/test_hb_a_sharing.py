@@ -48,7 +48,12 @@ class GateTest(unittest.TestCase):
                             name=f"{name}.toml")
 
     def share(self, report, cfg=None):
-        return run_script("share-check", report, "--share", "leads", "--config", cfg or self.cfg)
+        cfg = cfg or self.cfg
+        # The report names the config it is checked with, so it fails only for the
+        # fault under test, not because its config differs (HB-114).
+        text = Path(report).read_text(encoding="utf-8")
+        Path(report).write_text(text.replace("Config: example", f"Config: {Path(cfg).as_posix()}"), encoding="utf-8")
+        return run_script("share-check", report, "--share", "leads", "--config", cfg)
 
     def leak(self, report, cfg=None):
         return run_script("leak-check", report, "--config", cfg or self.cfg)

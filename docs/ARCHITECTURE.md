@@ -78,7 +78,7 @@ Check. Four scripts check a report before anyone relies on it:
 |---|---|
 | `claims-check.py <report>` | a Check prints a different value than the report states |
 | `drift-check.py <report>` | the report contradicts an earlier report on the same fact id and as-of date |
-| `share-check.py <report> --share leads\|manager` | the report or any source it read is private, or the leak check finds a name |
+| `share-check.py <report> --share leads\|manager` | the report or any source it read is private, its `Config:` line names another config than the one in force, or the leak check finds a name |
 | `leak-check.py <report>` | a person's or customer's name from `people.names` appears (run as the `checks.leak` source) |
 
 High-stakes reports also get a challenge step (a fresh pass that re-checks each

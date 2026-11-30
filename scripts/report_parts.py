@@ -12,8 +12,15 @@ are Fact id | Figure | Value | Source | Check. claims-check.py, drift-check.py a
 share-check.py use parse_report() to read them. Standard library only.
 """
 
+import os
 import re
 from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+CONFIG_LABELS = {  # the header's `Config:` words (CLAUDE.md rule 7) and the files they mean
+    "example": REPO / "helm.config.example.toml",
+    "local": REPO / "helm.config.local.toml",
+}
 
 BACKTICK = re.compile(r"`([^`]+)`")
 FIELD = {
@@ -127,6 +134,25 @@ def figure_keys(figure):
     cell = figure.get("source") or ""
     keys = BACKTICK.findall(cell) or [k for k in (c.strip() for c in cell.split(",")) if k]
     return [k.strip() for k in keys if k.strip()]
+
+
+def config_file(header_value):
+    """The config file a header's `Config:` value names: `example`, `local`, or a path
+    (a relative one is from the repo root). None if the value is empty."""
+    value = (header_value or "").strip().strip("`'\"").strip()
+    if not value:
+        return None
+    path = CONFIG_LABELS.get(value.lower()) or Path(value)
+    return path if path.is_absolute() else REPO / path
+
+
+def config_matches(header_value, config_path):
+    """True when the header's `Config:` value names the file at `config_path` (HB-114)."""
+    named = config_file(header_value)
+    if named is None:
+        return False
+    same = lambda p: os.path.normcase(str(Path(p).resolve()))  # noqa: E731
+    return same(named) == same(config_path)
 
 
 class ReportError(Exception):

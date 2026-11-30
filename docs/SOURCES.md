@@ -678,6 +678,10 @@ Fields skills rely on:
 - `squads.<squad>.current_allocation_pct`: `features`, `debt`, `bau`
 - `squads.<squad>.notes`
 - `totals`: `net_feature_sprints_available` and the figure if the debt target is honoured
+- `hours_view` (optional; `capacity-plan hours`): `window` (`id`, `label`, `start`, `end`), `hours_per_day`, `oncall_hours_per_weekday` (`primary`, `secondary`), `escalation_hours_each`, `escalation_lookback_days`
+- `hours_view.packages[]`: committed packages for the window: `id`, `team`, `title`, `hours`, `source`
+- `hours_view.dedicated[]`: dedicated project work: `id`, `person_id`, `team`, `project`, `hours`, `source`
+- `hours_view.scenarios[]`: `id`, `label`, `moves[]` (`person_id` or `duty`, and `to`, a team)
 
 ### `planning.roadmap-candidates`
 
@@ -796,6 +800,7 @@ Fields skills rely on:
 - `items[].risk_if_unaddressed`
 - `items[].linked[]`: related risks, incidents or initiatives
 - `items[].recommendation`: includes what is already funded
+- `paydown.packages[]` (optional; the paydown plan): `id`, `item` (an `items[].id`), `title`, `domain` (a unit id in `org.ownership-claims`), `lead_id`, `reviewer_id` (optional), `cover_id` (optional: who takes the lead's escalations), `source`
 
 ### `release.checklists`
 

@@ -45,6 +45,23 @@ This plan is the quarter arc; the coaching thread is this fortnight's step.}
 
 - {What Marc does — create the forum, hand over the system, sponsor the promotion case, remove the blocker.}
 
+## Goal (HR goal shape)
+
+{Only with `--goal`. One goal, ready to enter in the HR system. `python scripts/goal-check.py <report>` checks this section.}
+
+- **Title:** {an outcome, e.g. "Builds and runs Platform's 12-month technology roadmap"}
+- **Description:** {two lines: what, and why it moves the gap}
+- **Category:** Development
+- **Ladder:** {`career.lead-ladder` | `career.engineer-ladder`}
+- **Start:** {YYYY-MM-DD}
+- **Due:** {YYYY-MM-DD, 6–9 months after start}
+- **Measure of success:** {the observable end state}
+- **Visibility:** the person, their manager, Marc
+
+| Due | Milestone | Competency | Done signal |
+|---|---|---|---|
+| {YYYY-MM-DD} | {specific, owned piece of work} | {exact dimension name from the ladder} | {observable signal} |
+
 ## Review point
 
 {When this plan gets revisited — mid-quarter checkpoint, calibration, next review.}

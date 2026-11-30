@@ -63,6 +63,23 @@ ALLOWED_WIDENING = {
     # plans/riva-todo-features.md E13: manager mode's 30-day insights read the support
     # backlog (an old key exec-brief never read before) for themes and quick wins.
     "exec-brief": {"mock-data/support/tickets.json"},
+    # plans/riva-todo-features.md E4: the hours mode needs the roster (person moves)
+    # and the on-call rota (on-call hours inside the window).
+    "capacity-plan": {
+        "mock-data/career/engineers.json",
+        "mock-data/incidents/oncall-rota.json",
+    },
+    # E8: the requisition business case cites the capacity-in-hours figures, whose
+    # script reads the on-call rota and the team roster in org.
+    "hiring-kit": {
+        "mock-data/incidents/oncall-rota.json",
+        "mock-data/org.json",
+    },
+    # E7: bus-factor.py takes who is a squad lead (counts 0.5) from org.
+    "knowledge-map": {"mock-data/org.json"},
+    # E21: the paydown check compares a package lead's level with the owning team's
+    # engineers, and leaves the squad leads in org out of that comparison.
+    "tech-debt": {"mock-data/career/engineers.json", "mock-data/org.json"},
 }
 
 # The same deliberate change seen at the key level. A file-set comparison can't

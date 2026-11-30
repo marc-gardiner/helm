@@ -78,6 +78,9 @@ ALLOWED_WIDENING = {
     # E21: the paydown check compares a package lead's level with the owning team's
     # engineers, and leaves the squad leads in org out of that comparison.
     "tech-debt": {"career.engineers", "org"},
+    # ROADMAP item 6: growth-plan's evidence mode cites ADRs the person proposed and
+    # retro actions they own (the plan keys it also reads are allowed without a line).
+    "growth-plan": {"quality.adr-log", "retros"},
 }
 
 

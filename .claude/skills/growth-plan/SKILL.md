@@ -1,6 +1,6 @@
 ---
 name: growth-plan
-argument-hint: "[lead-id | engineer-id | all-leads | all] [--goal \"<goal>\" [--months 6-9]]"
+argument-hint: "[lead-id | engineer-id | all-leads | all] [--goal \"<goal>\" [--months 6-9]] | evidence <person-id> [--since YYYY-MM-DD]"
 description: >
   Build a professional development plan for a team lead or an engineer: their assessment against the
   relevant competency ladder, the one or two dimensions that stand between them and their target
@@ -10,8 +10,11 @@ description: >
   on "growth plan", "/growth-plan", "development plan for <person>", "promotion case for <person>",
   "is <person> ready for the next level", "IDP", "goal with milestones", "HR goal for <person>".
   With --goal it also writes one development goal in the HR system's goal shape: dated milestones,
-  each mapped to a competency of the career framework. Produces a report in the configured
-  output_dir.
+  each mapped to a competency of the career framework. The `evidence <person>` mode instead gathers
+  sourced evidence per ladder dimension for a performance review, and names the gaps, with no rating,
+  no promotion call and no review prose: Marc writes the review. Activate the evidence mode on
+  "evidence pack for <person>", "review evidence for <person>", "what evidence do I have for <person>'s
+  review". Produces a report in the configured output_dir.
 ---
 
 # growth-plan
@@ -27,6 +30,12 @@ to target, lay out milestones and a stretch, state readiness, define Marc's part
 
 **Does not:** decide the promotion (that is calibration with the VP) or write the
 full performance review.
+
+**Evidence mode (`evidence <person>`)** gathers what the sources show the person
+did in the review period, places each item under a ladder dimension with its
+source, and names the dimensions with no evidence. It is the opposite of the
+plan: no scores, no readiness, no level call, no rating, no review prose. Marc
+writes the review from it. Saved to `<output_dir>/growth-plan-evidence-<person>-<date>.md`.
 
 ## The ladder is the department's career framework
 
@@ -56,6 +65,16 @@ there; a goal's milestones use those names and no others.
 - [ ] Opens with the header from `templates/_header.md` (Tier is private: `career.lead-levels`, `career.engineers` and `leads.profiles` are private). Scores and other figures quoted from a source are in the Figures table (Check: `python scripts/load-source.py <key> --get <path>`); `claims-check.py` and `drift-check.py` pass.
 - [ ] Report written to `<output_dir>/growth-plan-<person>-<date>.md` using `templates/growth-plan.md` (one per person if a group).
 
+Evidence mode (`evidence <person>`), instead of the list above:
+
+- [ ] Opens with `templates/_header.md`; **Tier: private** (1:1 files, profiles and levels are private). Never shared.
+- [ ] Filled from `templates/growth-plan-evidence.md`: the review period, the ladder and the current level, then one `###` section per ladder dimension, every dimension, each with the ladder's text at the current level.
+- [ ] Every evidence row is an item from `python scripts/evidence-pack.py <person> --since <start>`, with its date and ref as the script gives them and its source key and citation.
+- [ ] **Gaps**: every dimension with no evidence in the period ("no evidence", or "older" when its only items predate the period), and where Marc could look.
+- [ ] **Not placed**: every in-period item that bears on no dimension, so nothing is dropped silently.
+- [ ] **No rating, score, readiness, promotion call, verdict or review prose** anywhere, and none of `performance`, `performance_notes`, `framework_notes` or `last_review_rating`. The template has no field for them.
+- [ ] Ends with the Figures table; `python scripts/evidence-pack.py --check <report>`, `claims-check.py` and `drift-check.py` pass.
+
 ## Data it reads
 
 - `career.lead-ladder` / `career.engineer-ladder` — the levels and dimensions
@@ -63,7 +82,13 @@ there; a goal's milestones use those names and no others.
 - `leads.profiles` — for leads: strengths, growth areas, active coaching thread, squad context
 - `career.retention-signals` — retention context on the person
 - `knowledge.ownership` — systems the person owns (relevant to scope and to bus-factor-aware stretch choices)
-- `initiatives`, `planning.roadmap-candidates`, `metrics.*` — evidence behind a dimension score and candidate stretch assignments
+- `initiatives`, `planning.roadmap-candidates`, `metrics.*` — evidence behind a dimension score and candidate stretch assignments; in evidence mode, a lead's squad milestones
+- `people.one-on-ones` — evidence mode: follow-ups the person owns and the open topics in their own 1:1 file (never the performance or framework notes, or the log titles)
+- `decisions` — evidence mode: decisions and notices the person owns
+- `quality.adr-log` — evidence mode: ADRs the person proposed
+- `incidents.reviews` — evidence mode: review actions the person owns
+- `retros` — evidence mode: retro action items the person owns
+- `work.tickets` — evidence mode: tickets assigned to the person, and the status of their review actions' tickets
 
 ## Phases
 
@@ -120,6 +145,25 @@ dimensions from phase 2 each get at least one. Run
 `python scripts/goal-check.py <report>` on the written report and fix every
 problem it lists.
 
+### E — Evidence pack (`evidence <person>`)
+Instead of phases 1–6b:
+1. **Gather.** Run `python scripts/evidence-pack.py <person> --since <start>`
+   (`--since` default: six months before today; pass the review period's start).
+   It reads the person's records from the keys above and cites each one. It reads
+   only the current level from the levels file, only the name and squad from a
+   profile, and never a 1:1 file's performance or framework notes.
+2. **Place.** For each item, pick the ladder dimension it bears on (an item may
+   bear on two). Write what the record shows in plain words, without judging
+   it: "owns the decision to defer the QA backfill", not "made a good call".
+   Items that bear on no dimension go under Not placed.
+3. **Gaps.** Every dimension with no item dated in the period goes under Gaps,
+   with where Marc could look (a source this pack doesn't read, a person to
+   ask). Don't guess what that evidence would show.
+4. **Check.** Fill `templates/growth-plan-evidence.md`, save to
+   `<output_dir>/growth-plan-evidence-<person>-<date>.md` and run
+   `python scripts/evidence-pack.py --check <report>`, then `claims-check.py`
+   and `drift-check.py`. Fix every problem and re-run.
+
 ### 7 — Write the report
 Open with the header from `templates/_header.md` (Config, As of, Tier, Sources,
 Summary), then fill `templates/growth-plan.md` and save to `<output_dir>/growth-plan-<person>-<date>.md`. End with the readiness call and
@@ -132,3 +176,5 @@ the single most important thing to happen this quarter.
 - A stretch without dropped BAU is just more work — always name what comes off.
 - A goal milestone maps to one framework competency, by its exact name. A milestone with no competency, or a made-up one, is rewritten.
 - If retention risk is medium or high (leads: `career.lead-levels`; engineers: `career.engineers` and `career.retention-signals`), say so and make the plan address it.
+- Evidence mode is evidence only. No rating, score, readiness, promotion call or review prose, even when a source has one: Marc writes the review. A source sentence that carries that language is reworded neutrally or left under Not placed.
+- Evidence mode never shows the levels file's scores, readiness or retention risk, a profile's last review rating, or a 1:1 file's performance or framework notes. The loader drops `performance` from the engineer roster; never read it another way.

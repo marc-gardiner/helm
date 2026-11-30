@@ -85,3 +85,11 @@ details > summary { cursor: pointer; color: var(--muted); }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .chip { font-family: var(--mono); font-size: 12px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; }
+
+/* Phase 2: runs */
+.runlog { font-family: var(--mono); font-size: 12.5px; padding-left: 28px; max-height: 50vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding-top: 6px; padding-bottom: 6px; }
+.runlog li { margin: 2px 0; white-space: pre-wrap; word-break: break-word; }
+.runlog .ev-denied, .runlog .ev-tool-error { color: var(--bad); }
+.runlog .ev-text { color: var(--text); }
+.runlog .ev-done, .runlog .ev-result { font-weight: 600; }

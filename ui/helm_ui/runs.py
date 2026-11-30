@@ -104,7 +104,8 @@ def skill_keys(skill):
     text = path.read_text(encoding="utf-8")
     keys = cc.load_source_keys()
     out = []
-    for ref in cc.skill_refs("\n".join(cc.data_section(text))):
+    refs, _unparsed = cc.skill_refs(text)
+    for ref in refs:
         for k in cc.expand_ref(ref, keys):
             if k not in out:
                 out.append(k)
@@ -360,8 +361,10 @@ class Run:
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
         self.record["pid"] = self.proc.pid
         self.save()
-        threading.Thread(target=self._read_err, daemon=True).start()
-        threading.Thread(target=self._read_out, daemon=True).start()
+        self.readers = [threading.Thread(target=self._read_err, daemon=True),
+                        threading.Thread(target=self._read_out, daemon=True)]
+        for th in self.readers:
+            th.start()
         threading.Thread(target=self._watch, daemon=True).start()
 
     def _read_err(self):
@@ -394,7 +397,13 @@ class Run:
         except subprocess.TimeoutExpired:
             self.stop("timed out")
             code = self.proc.wait()
-        time.sleep(0.2)  # let the readers drain
+        for th in self.readers:  # let the readers drain what the process wrote
+            th.join(timeout=10)
+        for pipe in (self.proc.stdout, self.proc.stderr):
+            try:
+                pipe.close()
+            except OSError:
+                pass
         self.finish(code)
 
     def stop(self, why):

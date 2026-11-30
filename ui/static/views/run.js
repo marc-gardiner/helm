@@ -1,0 +1,150 @@
+// One run: #/run/new/<skill> is the run form and approval card; #/run/<id> is its progress and result.
+import { api, clear, el, errorBox, href, post, statusBadge, tierBadge, when } from "../lib.js";
+
+export const nav = null;
+
+export async function render(main, args, app) {
+  if (args[0] === "new") return form(main, args[1] || "", app);
+  return progress(main, args[0]);
+}
+
+async function form(main, skill, app) {
+  const [status, skills] = await Promise.all([api("/api/runs/status"), api("/api/skills").catch(() => null)]);
+  const info = skills && (skills.skills || skills).find?.(s => s.name === skill);
+  const modes = (info && info.modes) || [];
+  const argsBox = el("input", { type: "text", size: 60, placeholder: "arguments, e.g. all --share leads", "aria-label": "Arguments" });
+  const model = el("input", { type: "text", size: 10, value: status.settings.model, "aria-label": "Model" });
+  const budget = el("input", { type: "text", size: 6, value: String(status.settings.budget_usd), "aria-label": "Budget (USD)" });
+  const card = el("div");
+  const planBtn = el("button.primary", { onclick: doPlan }, "Check and show approval");
+  const claude = status.claude;
+  if (!claude.available) planBtn.disabled = true;
+  if (status.running) planBtn.disabled = true;
+
+  clear(main,
+    el("h1", `Run /${skill}`),
+    el("p.muted", info ? info.description : ""),
+    !claude.available ? el("div.error", claude.reason || "Claude Code is not available") : null,
+    status.running ? el("div.error", "Another run is going: ", el("a", { href: href("run", status.running.id) }, "see it")) : null,
+    modes.length ? el("div.toolbar", el("span.muted", "Modes:"),
+      modes.map(m => el("button", { onclick: () => { argsBox.value = m; } }, m))) : null,
+    el("div.toolbar", el("label", "Arguments ", argsBox)),
+    el("div.toolbar", el("label", "Model ", model), el("label", "Budget $ ", budget), planBtn),
+    card,
+  );
+
+  async function doPlan() {
+    planBtn.disabled = true;
+    clear(card, el("p.muted", "Checking the config and the skill’s sources…"));
+    try {
+      const p = await post("/api/runs/plan", { skill, args: argsBox.value, model: model.value, budget_usd: budget.value });
+      clear(card, approval(p));
+    } catch (e) { clear(card, errorBox(e)); }
+    planBtn.disabled = false;
+  }
+}
+
+function approval(p) {
+  const kv = el("div.kv",
+    el("span.muted", "Skill"), el("code", `/${p.skill} ${p.args}`.trim()),
+    el("span.muted", "Config"), el("span", `${p.config} (${p.config_path})`),
+    el("span.muted", "May read"), el("span", p.tier ? tierBadge(p.tier) : "no source data", " ", el("span.muted", p.keys.join(", "))),
+    el("span.muted", "Model"), el("span", p.model),
+    el("span.muted", "Budget cap"), el("span", `$${p.budget_usd}`),
+    el("span.muted", "Time limit"), el("span", `${p.timeout_minutes} minutes`),
+    el("span.muted", "Session"), el("code", p.session_id),
+  );
+  const box = el("div.panel", el("h2", p.refused ? "Refused" : "Approve this run"), kv,
+    el("p", p.note),
+    el("details", el("summary", "Command"), el("pre", p.command.join(" "))));
+  if (p.refused) {
+    box.append(el("ul", p.reasons.map(r => el("li.error", r))));
+    return box;
+  }
+  const go = el("button.primary", {
+    onclick: async () => {
+      go.disabled = true;
+      try {
+        const rec = await post("/api/runs", { plan_id: p.plan_id });
+        location.hash = href("run", rec.id);
+      } catch (e) { box.append(errorBox(e)); go.disabled = false; }
+    },
+  }, "Approve and run");
+  box.append(el("div.toolbar", go));
+  return box;
+}
+
+const DONE = new Set(["done"]);
+
+async function progress(main, id) {
+  const data = await api(`/api/runs/${encodeURIComponent(id)}`);
+  const head = el("div");
+  const log = el("ol.runlog");
+  const result = el("div");
+  clear(main, head, el("h2", "Progress"), log, result);
+  const show = rec => {
+    clear(head,
+      el("h1", `/${rec.skill} ${rec.args}`.trim(), " ", statusBadge(rec.status)),
+      el("div.kv",
+        el("span.muted", "Started"), el("span", when(rec.started)),
+        el("span.muted", "Ended"), el("span", rec.ended ? when(rec.ended) : "running…"),
+        el("span.muted", "Model / cap"), el("span", `${rec.model} · $${rec.budget_usd}`),
+        el("span.muted", "Cost"), el("span", rec.cost_usd == null ? "not reported" : `$${Number(rec.cost_usd).toFixed(4)}`),
+        el("span.muted", "Config"), el("span", rec.config),
+        el("span.muted", "Resume"), el("code", rec.resume),
+      ),
+      rec.status === "running" ? el("div.toolbar", el("button", {
+        onclick: async () => { try { await post(`/api/runs/${encodeURIComponent(rec.id)}/cancel`); } catch (e) { head.append(errorBox(e)); } },
+      }, "Cancel")) : null,
+      rec.orphaned ? el("div.error", "This run's server stopped while it was going; its process is still alive. Cancel kills it.") : null,
+    );
+    if (rec.status !== "running") clear(result, outcome(rec));
+  };
+  const line = item => log.append(el(`li.ev-${item.kind}`,
+    el("span.badge", item.tool || item.kind), " ", item.text || ""));
+  show(data.record);
+  data.events.forEach(line);
+  if (!data.live) return;
+  const es = new EventSource(`/api/runs/${encodeURIComponent(id)}/events?from=${data.events.length}`);
+  es.addEventListener("line", e => line(JSON.parse(e.data)));
+  es.addEventListener("done", e => { es.close(); show(JSON.parse(e.data)); });
+  es.onerror = () => es.close();
+}
+
+function outcome(rec) {
+  const box = el("div");
+  box.append(el("h2", "Result"));
+  if (!DONE.has(rec.status)) {
+    const why = {
+      "finished with denials": "A tool was denied (see the list). The report may be incomplete.",
+      "budget reached": "The budget cap was reached. Partial files are listed, never deleted.",
+      "timed out": "The time limit was reached and the run was stopped. Partial files are listed.",
+      "cancelled": "Cancelled. Partial files are listed, never deleted.",
+      "no report": "The run wrote no report. Its last text is below.",
+      "report has check failures": "A written report fails claims-check or drift-check.",
+      "not shareable": "The --share version failed share-check; it must not be shared.",
+      "interrupted": "The server stopped while this run was going.",
+      "failed": "The run failed. Its last text and error output are below.",
+    }[rec.status];
+    if (why) box.append(el("p", why));
+    if (rec.status !== "done") box.append(el("p.muted", "Resume it in a terminal: ", el("code", rec.resume)));
+  }
+  if (rec.denials && rec.denials.length) {
+    box.append(el("h3", "Denied"), el("ul", rec.denials.map(d => el("li", el("code", d.tool), " ", d.input))));
+  }
+  if (rec.files && rec.files.length) {
+    box.append(el("h3", "Reports written"));
+    box.append(el("ul", rec.files.map(f => {
+      const c = (rec.checks || {})[f] || {};
+      return el("li", el("a", { href: href("report", ...f.split("/")) }, f), " ",
+        c.claims ? el("span", " claims ", statusBadge(c.claims.ok ? "ok" : "fail")) : null,
+        c.drift ? el("span", " drift ", statusBadge(c.drift.ok ? "ok" : "fail")) : null,
+        c.share ? el("span", ` share (${c.share.audience}) `, statusBadge(c.share.ok ? "pass" : "fail")) : null,
+        el("details", el("summary", "check output"),
+          ...["claims", "drift", "share"].filter(k => c[k]).map(k => el("pre", `${k}:\n${c[k].output}`))));
+    })));
+  }
+  if (rec.last_text) box.append(el("h3", "Last text from the run"), el("pre", rec.last_text));
+  if (rec.stderr_tail) box.append(el("details", el("summary", "error output"), el("pre", rec.stderr_tail)));
+  return box;
+}

@@ -1,8 +1,17 @@
-> Baseline run on the pre-config skills (commit 49b3387), mock data, today = 2026-09-01.
-
 # FinOps review — as of 2026-08-31 (fixture `as_of`); report date 2026-09-01
 
-Scope: default (YTD + latest month). Sources: `finops/cloud-spend.json`, `finops/unit-economics.json`, `finops/commitments.json`, `finops/waste.json`, `vendors/vendors.json`, `org.json`, plus `calendar/business-events.json` and `okrs/okrs.json` for decision dates and OKR links (README conventions: USD, ISO dates).
+Config: example · As of: 2026-09-01 · Tier: internal
+Sources: `finops.cloud-spend`, `finops.unit-economics`, `finops.commitments`, `finops.waste`, `vendors.vendors`, `org`, `calendar.business-events`, `okrs`
+
+## Summary
+- **Main finding:** the August cloud bill is 18.1% over budget, but it is mostly volume, not unit-cost drift: cost per transaction fell 9.4% while transactions grew 29.2%. Cleaning up the identified waste leaves the department 7.2% over; adding the commitment savings against today's bill gets it to 3.0% over, inside the +/-5% band but not to budget.
+- **Headline numbers:** August variance — +$38,000, +18.1% (`finops.cloud-spend`); YTD variance — +$32,000, +1.9% (`finops.cloud-spend`); cost per transaction — -9.4% May to Aug on +29.2% transactions (`finops.unit-economics`); recoverable waste — $22,800/month (`finops.waste`); left over budget after waste — $15,200, 7.2% (`finops.waste`); Savings Plan saving against August's run-rate — $6,336/month, $25,034/month added if it lapses (`finops.commitments`); left over budget after waste and commitments — $6,364, 3.0% (`finops.commitments`).
+- **Decisions asked for:** Datawatch seat right-size, 250 to 120 seats (Tomás Guerrero with Marc, notice by 2026-09-11); compute Savings Plan re-up at 70% plus the search-cluster RI (Marc, by 2026-09-30, with the FY27 budget submission).
+- **Open questions:** what is behind Platform's +$7,000 since May? (Tomás Guerrero); what is the total dollar commitment of the 3-year Savings Plan? (Marc, with Finance).
+
+> Baseline first run on the pre-config skills (commit 49b3387), mock data, today = 2026-09-01. The header, Summary and Figures table were added with `scripts/finops-spend.py`; every spend figure in the Figures table is the script's.
+
+Scope: default (YTD + latest month). The calendar and OKR keys are read for decision dates and OKR links (USD, ISO dates).
 
 **Bottom line:** The August bill is $248k vs a $210k budget (+$38k, +18.1%). The overage is real but it is mostly volume, not unit-cost drift: cost per transaction fell 9.4-9.5% while transactions grew 29%. Cleaning up identified waste ($22.8k/mo) does NOT get the department back to budget (still +$15.2k, +7.2%). The biggest dollar exposure on the clock is the compute Savings Plan expiring 2026-09-30 (+$25k/mo if it lapses); the earliest deadline is the Datawatch notice on 2026-09-11.
 
@@ -169,10 +178,10 @@ Vendor deadlines in the next 30 days: CrashScope 2026-09-10, Datawatch and Featu
 |---|---|---|
 | People (27 engineers, 4 squads) | $670,000 | $8,040,000 |
 | Cloud (Aug run-rate) | $248,000 | $2,976,000 |
-| Vendors excluding CloudBase, and Datawatch (already in the cloud bill as observability_passthrough) (36k + 96k + 24k + 30k + 18k + 72k) | $23,000 | $276,000 |
-| **Total (indicative)** | **~$941,000** | **~$11,292,000** |
+| Vendors excluding CloudBase, and Datawatch (already in the cloud bill as observability_passthrough) (36k + 96k + 24k + 30k + 9k + 72k; DesignHub at engineering's 50% share) | $22,250 | $267,000 |
+| **Total (indicative)** | **~$940,250** | **~$11,283,000** |
 
-Cloud is ~26.4% of this total (people 71.2%, vendors 2.4%). Cloud spend per engineer is ~$9.2k/month ($248k / 27). Datawatch is counted once, inside the cloud line. Overlap caveat: DataPipe may sit partly in cloud spend. The Aug cloud run-rate ($2.976M) is above the $2.9M CloudBase annual agreement value; the contract terms are not in the fixtures, so no conclusion is drawn.
+Cloud is ~26.4% of this total (people 71.3%, vendors 2.4%). Cloud spend per engineer is ~$9.2k/month ($248k / 27). Datawatch is counted once, inside the cloud line. DesignHub counts at engineering's half ($9k of its $18k), as `vendors.vendors` states; the first run of this report counted Design's half too ($276k vendors, ~$941k total). Overlap caveat: DataPipe may sit partly in cloud spend. The Aug cloud run-rate ($2.976M) is above the $2.9M CloudBase annual agreement value; the contract terms are not in the fixtures, so no conclusion is drawn.
 
 ---
 
@@ -191,3 +200,80 @@ Engineering's infrastructure bill is about 18% over budget for August, but nearl
 | 3 | Growth non-prod shutdown schedule | Start now, before the Savings Plan is sized | Largest single recoverable ($12k/mo); shrinks the compute baseline the 3-year plan is sized on | Dana Whitfield |
 
 **Most time-sensitive: Datawatch notice, 2026-09-11 (earliest hard deadline, also CrashScope 2026-09-10). Largest dollar decision: Savings Plan re-up, 2026-09-30.**
+
+---
+
+## Figures
+
+| Fact id | Figure | Value | Source | Check |
+|---|---|---|---|---|
+| finops.month | Latest month on file (the run-rate month) | 2026-08 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.month` |
+| finops.actual | August actual ($) | 248000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.actual` |
+| finops.budget | August budget ($) | 210000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.budget` |
+| finops.variance | August variance ($) | 38000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.variance` |
+| finops.variance-pct | August variance (% of budget) | 18.1 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.variance-pct` |
+| finops.mom-change | July to August change ($) | 13000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.mom-change` |
+| finops.mom-change-pct | July to August change (%) | 5.5 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.mom-change-pct` |
+| finops.month.2026-06.variance-pct | June variance (% of budget) | 4.8 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.month.2026-06.variance-pct` |
+| finops.month.2026-07.variance-pct | July variance (% of budget) | 11.9 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.month.2026-07.variance-pct` |
+| finops.change-since-first | May to August change ($) | 36000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.change-since-first` |
+| finops.change-since-first-pct | May to August change (%) | 17.0 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.change-since-first-pct` |
+| finops.ytd.actual | YTD actual ($) | 1712000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.ytd.actual` |
+| finops.ytd.budget | YTD budget ($) | 1680000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.ytd.budget` |
+| finops.ytd.variance | YTD variance ($) | 32000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.ytd.variance` |
+| finops.ytd.variance-pct | YTD variance (% of budget) | 1.9 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.ytd.variance-pct` |
+| finops.ytd.earlier-actual | Jan-Apr actual, YTD less the months on file ($) | 797000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.ytd.earlier-actual` |
+| finops.ytd.earlier-variance | Jan-Apr variance ($) | -43000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.ytd.earlier-variance` |
+| finops.ytd.listed-variance | May-Aug variance ($) | 75000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.ytd.listed-variance` |
+| finops.run-rate.annual | August run-rate x 12 ($) | 2976000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.run-rate.annual` |
+| finops.fy.projection | FY26 at the August run-rate ($) | 2704000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.fy.projection` |
+| finops.fy.projection-variance | FY26 projection over budget ($) | 184000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.fy.projection-variance` |
+| finops.fy.projection-variance-pct | FY26 projection over budget (%) | 7.3 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.fy.projection-variance-pct` |
+| finops.fy.projection-with-lapse-variance | FY26 over budget if the Savings Plan lapses ($) | 259103 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.fy.projection-with-lapse-variance` |
+| finops.fy.projection-with-lapse-variance-pct | FY26 over budget if the Savings Plan lapses (%) | 10.3 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.fy.projection-with-lapse-variance-pct` |
+| finops.squad.growth.change | Growth, May to August ($) | 20000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.squad.growth.change` |
+| finops.squad.growth.change-pct | Growth, May to August (%) | 32.3 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.squad.growth.change-pct` |
+| finops.squad.platform.change | Platform, May to August ($) | 7000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.squad.platform.change` |
+| finops.squad.mobile.change | Mobile, May to August ($) | 10000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.squad.mobile.change` |
+| finops.squad.mobile.mom-change | Mobile, July to August ($) | 9000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.squad.mobile.mom-change` |
+| finops.squad.ledger.change | Ledger, May to August ($) | -1000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.squad.ledger.change` |
+| finops.squad.platform.share-pct | Platform share of August (%) | 38.3 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.squad.platform.share-pct` |
+| finops.service.compute.change | Compute, May to August ($) | 20000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.service.compute.change` |
+| finops.service.data-transfer.change-pct | Data transfer, May to August (%) | 25.0 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.service.data-transfer.change-pct` |
+| finops.unit.cost-per-transaction | August cost per transaction ($) | 0.04 | `finops.unit-economics` | `python scripts/finops-spend.py --fact finops.unit.cost-per-transaction` |
+| finops.unit.cost-per-transaction-change-pct | Cost per transaction, May to August (%, from raw cost and volume) | -9.4 | `finops.unit-economics` | `python scripts/finops-spend.py --fact finops.unit.cost-per-transaction-change-pct` |
+| finops.unit.transactions-change-pct | Transactions, May to August (%) | 29.2 | `finops.unit-economics` | `python scripts/finops-spend.py --fact finops.unit.transactions-change-pct` |
+| finops.unit.cost-per-customer-change-pct | Cost per active customer, May to August (%) | 4.0 | `finops.unit-economics` | `python scripts/finops-spend.py --fact finops.unit.cost-per-customer-change-pct` |
+| finops.unit.customers-change-pct | Active customers, May to August (%) | 12.5 | `finops.unit-economics` | `python scripts/finops-spend.py --fact finops.unit.customers-change-pct` |
+| finops.unit.efficiency-saving | August volume at May's unit cost, less August actual ($) | 25833 | `finops.unit-economics` | `python scripts/finops-spend.py --fact finops.unit.efficiency-saving` |
+| finops.unit.cost-per-transaction-without-waste | August cost per transaction with all waste removed ($) | 0.0348 | `finops.waste` | `python scripts/finops-spend.py --fact finops.unit.cost-per-transaction-without-waste` |
+| finops.waste.total | Gross identified waste ($/month) | 32000 | `finops.waste` | `python scripts/finops-spend.py --fact finops.waste.total` |
+| finops.waste.recoverable | Recoverable waste ($/month) | 22800 | `finops.waste` | `python scripts/finops-spend.py --fact finops.waste.recoverable` |
+| finops.waste.recoverable-annual | Recoverable waste ($/year) | 273600 | `finops.waste` | `python scripts/finops-spend.py --fact finops.waste.recoverable-annual` |
+| finops.waste.share-of-overage-pct | Recoverable waste as a share of the August overage (%) | 60.0 | `finops.waste` | `python scripts/finops-spend.py --fact finops.waste.share-of-overage-pct` |
+| finops.optimization.ranked | Optimization list, ranked by recoverable / effort | growth-nonprod-247, platform-ci-runners-oversized, ledger-orphaned-resources, search-cluster-ondemand, datapipe-double-write, mobile-build-cache-overprovisioned | `finops.waste` | `python scripts/finops-spend.py --fact finops.optimization.ranked` |
+| finops.optimization.recoverable | Recoverable incl. the search RI ($/month) | 25300 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.optimization.recoverable` |
+| finops.commitment.compute-sp-1yr.coverage-pct | Compute Savings Plan coverage now (%) | 52 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.commitment.compute-sp-1yr.coverage-pct` |
+| finops.commitment.compute-sp-1yr.saving-vs-run-rate | Savings Plan at 70%, saving against August's run-rate ($/month) | 6336 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.commitment.compute-sp-1yr.saving-vs-run-rate` |
+| finops.commitment.compute-sp-1yr.saving-vs-run-rate-annual | Same, per year ($) | 76032 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.commitment.compute-sp-1yr.saving-vs-run-rate-annual` |
+| finops.commitment.compute-sp-1yr.lapse-cost | Added to the bill if the plan lapses ($/month) | 25034 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.commitment.compute-sp-1yr.lapse-cost` |
+| finops.commitment.compute-sp-1yr.saving-vs-on-demand | Savings Plan at 70%, saving against a lapse ($/month) | 31370 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.commitment.compute-sp-1yr.saving-vs-on-demand` |
+| finops.commitment.compute-sp-1yr.decision-due | Savings Plan decision due | 2026-09-30 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.commitment.compute-sp-1yr.decision-due` |
+| finops.commitment.search-cluster-ondemand.saving-vs-run-rate | Search cluster RI saving ($/month) | 2500 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.commitment.search-cluster-ondemand.saving-vs-run-rate` |
+| finops.gap.after-waste | Over budget after the waste ($/month) | 15200 | `finops.waste` | `python scripts/finops-spend.py --fact finops.gap.after-waste` |
+| finops.gap.after-waste-pct | Over budget after the waste (%) | 7.2 | `finops.waste` | `python scripts/finops-spend.py --fact finops.gap.after-waste-pct` |
+| finops.gap.after-compute-sp-1yr | ... and the Savings Plan's extra coverage ($/month) | 8864 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.gap.after-compute-sp-1yr` |
+| finops.gap.after-search-cluster-ondemand | ... and the search RI ($/month) | 6364 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.gap.after-search-cluster-ondemand` |
+| finops.gap.after-search-cluster-ondemand-pct | ... and the search RI (%) | 3.0 | `finops.commitments` | `python scripts/finops-spend.py --fact finops.gap.after-search-cluster-ondemand-pct` |
+| finops.passthrough.datawatch.right-size-monthly | Datawatch right-size, off the observability_passthrough line ($/month) | 4983 | `vendors.vendors` | `python scripts/finops-spend.py --fact finops.passthrough.datawatch.right-size-monthly` |
+| finops.gap.after-datawatch-right-size | ... and the Datawatch right-size ($/month) | 1381 | `vendors.vendors` | `python scripts/finops-spend.py --fact finops.gap.after-datawatch-right-size` |
+| finops.gap.after-datawatch-right-size-pct | ... and the Datawatch right-size (%) | 0.7 | `vendors.vendors` | `python scripts/finops-spend.py --fact finops.gap.after-datawatch-right-size-pct` |
+| finops.passthrough | Vendors billed through the cloud bill, counted once | datawatch | `vendors.vendors` | `python scripts/finops-spend.py --fact finops.passthrough` |
+| finops.passthrough.datawatch.line-monthly | Datawatch line in the August bill ($) | 15000 | `finops.cloud-spend` | `python scripts/finops-spend.py --fact finops.passthrough.datawatch.line-monthly` |
+| finops.vendors.annual | Vendor contracts outside the cloud bill, engineering share ($/year) | 267000 | `vendors.vendors` | `python scripts/finops-spend.py --fact finops.vendors.annual` |
+| finops.vendors.monthly | Same, per month ($) | 22250 | `vendors.vendors` | `python scripts/finops-spend.py --fact finops.vendors.monthly` |
+| finops.total.monthly | People + cloud + vendors, Datawatch once ($/month) | 940250 | `org` | `python scripts/finops-spend.py --fact finops.total.monthly` |
+| finops.total.annual | Same, per year ($) | 11283000 | `org` | `python scripts/finops-spend.py --fact finops.total.annual` |
+| finops.total.cloud-share-pct | Cloud share of that total (%) | 26.4 | `org` | `python scripts/finops-spend.py --fact finops.total.cloud-share-pct` |
+| finops.total.people-share-pct | People share of that total (%) | 71.3 | `org` | `python scripts/finops-spend.py --fact finops.total.people-share-pct` |
+| finops.cloud-per-engineer-monthly | August cloud spend per engineer ($) | 9185 | `org` | `python scripts/finops-spend.py --fact finops.cloud-per-engineer-monthly` |

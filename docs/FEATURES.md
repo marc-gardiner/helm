@@ -64,7 +64,7 @@ example config points at, see `../mock-data/README.md`.
 
 ## The local UI
 
-`python ui/server.py` (spec: `plans/helm-ui.md`). Local only, read-only in Phase 1.
+`python ui/server.py` (spec: `plans/helm-ui.md`). Local only. It never changes a source; Phase 2 runs a skill through Claude Code, which writes reports to `output_dir` as a terminal session would.
 
 | Screen | What it shows | Built from |
 |---|---|---|
@@ -74,6 +74,8 @@ example config points at, see `../mock-data/README.md`.
 | **Sources** | Every key: kind, path, tier, dropped fields, renames, files, skills that read it, last read, check-config findings | `docs/SOURCES.md`, the config, `check-config.py --json` |
 | **Figures** | Any script that offers `--json`, run with an argument list; its facts, tier and sources read | the script's `--json` |
 | **Fact history** | One fact id across every report, with drift's CONTRADICTION / CHANGED | Figures tables |
+| **Run a skill** | An approval card (tier, model, budget), live progress, the reports written and their claims/drift/share results; a failed run offers `claude --resume <id>` | `claude -p`, the three checks |
+| **Runs** | Every UI-started run: skill, args, status, cost, reports and checks | `<output_dir>/.helm-ui/runs/` |
 
 ## Templates without a skill
 

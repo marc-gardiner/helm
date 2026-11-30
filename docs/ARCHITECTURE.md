@@ -109,6 +109,7 @@ Figure scripts run as subprocesses with an argument list, the config in force in
 | Claims, drift and share status (a background worker; cached by report hash and config) | `checks.py` | in `report.js` |
 | Sources and skills inventory; `check-config.py --json` | `inventory.py` | `sources.js`, `skills.js` |
 | Figure explorer and fact history | `figures.py` | `figures.js`, `fact.js` |
+| Run a skill (Phase 2): plan and refusals, the `claude -p` command, progress over SSE, time limit, cancel (process tree), checks on what it wrote | `runs.py` | `run.js`, `runs.js` |
 | The config in force, the request guard | `core.py`, `security.py`, `meta.py` | top bar in `app.js` |
 
 Its rules: loopback only, a per-session token swapped for an `HttpOnly; SameSite=Strict`

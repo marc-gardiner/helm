@@ -38,6 +38,13 @@ from pathlib import Path
 from .core import REPO, UI, HttpError, Stream, cc, route
 
 FAKE_ENV = "HELM_UI_CLAUDE"
+# Fixed text appended to the system prompt of every run (no data in it). Without it the first real run
+# (task 2.5) reached for PowerShell and for `cd ...; python ... | head`, which the allow list denies.
+RUN_RULES = ("You are running non-interactively, started from the Helm UI. Only these tools work: Read, Glob "
+             "and Grep; Write and Edit inside the report folder; and Bash for one command of the form "
+             "`python scripts/<name>.py <args>`, run from the current directory. Use one command per Bash "
+             "call, with no `cd`, no pipes, no `&&` or `;`, and no redirects; any other command is denied. "
+             "Read files with the Read tool, not cat, head or Get-Content. Write the report with the Write tool.")
 DEFAULTS = {"budget_usd": 3.0, "model": "opus", "timeout_minutes": 20}
 SKILL_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-\[\]]*$")
@@ -113,12 +120,14 @@ def skill_keys(skill):
 
 
 def check_config(ctx):
-    """(errors, W1 warnings) from check-config.py on the config in force, as text lines."""
-    r = ctx.run_python(["scripts/check-config.py", "--quiet", "--config", ctx.config_path], timeout=180)
-    lines = (r.stdout + r.stderr).splitlines()
-    errors = [l.strip() for l in lines if l.strip().startswith("ERROR")]
-    w1 = [l.strip() for l in lines if l.strip().startswith("WARN") and "[W1]" in l]
-    return errors, w1
+    """(errors, W1 warnings) from `check-config.py --json` on the config in force, as finding dicts
+    ({code, key, skill, message}). A run that can't be read is one error."""
+    r = ctx.run_python(["scripts/check-config.py", "--json", "--config", ctx.config_path], timeout=180)
+    try:
+        data = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        return [{"code": "UI", "key": None, "message": f"check-config gave no JSON: {(r.stderr or r.stdout)[-300:]}"}], []
+    return data.get("errors") or [], [w for w in data.get("warnings") or [] if w.get("code") == "W1"]
 
 
 def edit_rule(ctx):
@@ -150,7 +159,8 @@ def build_command(ctx, skill, args, model, budget, session_id, keys):
     cmd = [*argv, "-p", prompt, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "dontAsk", "--permission-prompts", "none",
            "--setting-sources", "project", "--strict-mcp-config",
-           "--allowedTools", *allowed, "--disallowedTools", "WebFetch", "WebSearch",
+           "--allowedTools", *allowed, "--disallowedTools", "WebFetch", "WebSearch", "PowerShell",
+           "--append-system-prompt", RUN_RULES,
            "--max-budget-usd", f"{float(budget):g}", "--session-id", session_id, "--model", model]
     if outside:
         cmd += ["--add-dir", str(ctx.output_dir)]
@@ -192,10 +202,12 @@ def plan(ctx, skill, args="", model=None, budget=None):
         reasons.append(f"it reads MCP sources ({', '.join(mcp)}): run it in a terminal session (decision 5)")
     errors, w1 = check_config(ctx)
     if errors:
-        reasons.append(f"check-config has {len(errors)} error(s): " + "; ".join(errors[:5]))
-    hit = [w for w in w1 if any(f"'{k}'" in w or f"`{k}`" in w or f" {k} " in f" {w} " for k in keys)]
+        reasons.append(f"check-config has {len(errors)} error(s): "
+                       + "; ".join(f"[{e.get('code')}] {e.get('message')}" for e in errors[:5]))
+    hit = [w for w in w1 if w.get("key") in keys]
     if hit:
-        reasons.append("check-config W1 (a write word in a command) on a source this skill reads: " + "; ".join(hit))
+        reasons.append("check-config W1 (a write word in a command) on a source this skill reads: "
+                       + "; ".join(w.get("message", "") for w in hit))
     try:
         ctx.state_dir.mkdir(parents=True, exist_ok=True)
         probe = ctx.state_dir / f".probe-{uuid.uuid4().hex}"

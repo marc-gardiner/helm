@@ -155,8 +155,11 @@ class Planning(unittest.TestCase):
         self.assertEqual(len(rule), 1)
         self.assertTrue(rule[0].startswith("Edit(//") and rule[0].endswith("/out/**)"), rule)
         self.assertIn("--add-dir", cmd)  # the temp output_dir is outside the repo
-        self.assertEqual(cmd[cmd.index("--disallowedTools") + 1:cmd.index("--disallowedTools") + 3],
-                         ["WebFetch", "WebSearch"])
+        self.assertEqual(cmd[cmd.index("--disallowedTools") + 1:cmd.index("--disallowedTools") + 4],
+                         ["WebFetch", "WebSearch", "PowerShell"])
+        rules = cmd[cmd.index("--append-system-prompt") + 1]
+        self.assertEqual(rules, runs.RUN_RULES)
+        self.assertNotIn(str(REPO), rules)  # fixed text: no path, no data
         self.assertNotIn("--bare", cmd)
 
     def test_edit_rule_inside_repo(self):
@@ -184,6 +187,23 @@ class Planning(unittest.TestCase):
             p = runs.plan(r.ctx, "okr-review", "review")
         self.assertTrue(p["refused"])
         self.assertTrue(any("MCP" in x for x in p["reasons"]), p["reasons"])
+
+    def test_refuses_w1_on_a_source_the_skill_reads(self):
+        set_mode("success")
+        text = (REPO / "helm.config.example.toml").read_text(encoding="utf-8")
+        with Running() as base:
+            out = base.out.as_posix()
+        text = text.replace('output_dir = ".untracked/"', f"output_dir = '{out}'")
+        import re
+        text = re.sub(r'^"hiring\.pipeline"\s*=.*$',
+                      '"hiring.pipeline" = { kind = "command", run = "ats export --reqs open --confirm" }',
+                      text, flags=re.MULTILINE)
+        with Running(config_text=text) as r:
+            p = runs.plan(r.ctx, "hiring-kit", "pipeline")
+            other = runs.plan(r.ctx, "ops-calendar")
+        self.assertTrue(p["refused"])
+        self.assertTrue(any("W1" in x and "hiring.pipeline" in x for x in p["reasons"]), p["reasons"])
+        self.assertFalse(any("W1" in x for x in other.get("reasons") or []), "W1 on a key ops-calendar doesn't read")
 
     def test_refuses_when_signed_out(self):
         set_mode("signed-out")

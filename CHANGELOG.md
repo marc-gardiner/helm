@@ -16,10 +16,15 @@
 - **Figure explorer and fact history.** Any script that offers `--json` runs with an argument list (no shell): facts with links to their history, its tier ("unknown, treated as private" when absent) and the sources it read. Write flags, redirects, `--config` and file arguments outside the repo and `output_dir` are refused. Results are cached for 5 minutes. `#/fact/<id>` lists every report that states a fact, with drift's CONTRADICTION / CHANGED.
 - **`check-config.py --json`**: each finding as `{code, key, skill, message}`. The text output and exit codes are unchanged.
 - **`tests/ui/`** (run by `tests/run-tests.py`): security, inventory, reports, checks (the UI's claims, drift and share results match the three CLIs on every baseline), figures, Home, and the smoke mode, with outbound connections blocked.
+- **`tests/e2e/`** (run by `tests/run-tests.py`): browser journeys against the real `ui/server.py` process in a headless Chrome or Edge, driven over the DevTools protocol with the standard library: the token link lands on Home, every nav screen loads, a report's figures re-check to `ok`, a leads share-check enables Copy, a figure run links to its fact history, a Mermaid diagram draws, no cookie means 403, and with real data nothing runs on page load. Any uncaught JavaScript error, console error or failed request fails the journey. Skipped, and named so in the summary, when no browser is installed.
 
 #### Changed
 
 - **`docs/ARCHITECTURE.md`** has a UI layer, and "Not a dashboard" now says what the UI is: a way to find, check and share reports that ranks or scores nothing.
+
+#### Fixed
+
+- Found by the first browser pass: Home's **Checks failing** panel always looked empty (the API sent a list where the page read an object), Mermaid diagrams drew faint text on light boxes in dark mode (they now draw on a light panel), and every page load logged a 404 for `/favicon.ico` (the page now links `ui/static/favicon.svg`).
 
 ### Before the UI, 2026-11-30
 

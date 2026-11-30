@@ -115,7 +115,9 @@ Figure scripts run as subprocesses with an argument list, the config in force in
 Its rules: loopback only, a per-session token swapped for an `HttpOnly; SameSite=Strict`
 cookie, `Host` and `Origin` checked, a strict CSP and no outbound call; writes only
 under `<output_dir>/.helm-ui/` (never a `.md`, since `drift-check.py` reads every one);
-with real data nothing runs on page load. Its tests are in `tests/ui/`.
+with real data nothing runs on page load. Its tests are in `tests/ui/` (the API and the
+checks) and `tests/e2e/` (the real server and a headless Chrome or Edge clicking through
+the journeys, failing on any JavaScript error or failed request).
 
 ### 4. Test data (`mock-data/`)
 

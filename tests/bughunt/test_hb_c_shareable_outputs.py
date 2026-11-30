@@ -61,14 +61,12 @@ def text_file(folder, name="notes.md"):
 
 
 class TestHB300(unittest.TestCase):
-    @bughunt
     def test_none_escalations_are_no_data_not_zero(self):  # HB-300: risk-signals turns a none key into "0 escalations"
         with tempfile.TemporaryDirectory() as t:
             f = facts("risk-signals", config(t, {"incidents.escalations": '{ kind = "none" }'}))
         for k in ("risk.escalations.total", "risk.escalations.p1", "risk.escalations.top-team-count"):
             self.assertEqual(f[k], "no data for incidents.escalations", k)
 
-    @bughunt
     def test_none_ownership_is_no_data_not_zero(self):  # HB-300: ...and a none key into "0 bus-factor-1 systems"
         with tempfile.TemporaryDirectory() as t:
             f = facts("risk-signals", config(t, {"knowledge.ownership": '{ kind = "none" }'}))
@@ -79,27 +77,23 @@ class TestHB300(unittest.TestCase):
 class TestHB301(unittest.TestCase):
     """A source the script can't parse (docs, a Markdown file) must not read as an empty list."""
 
-    @bughunt
     def test_risk_signals_on_the_shipped_docs_sample_config(self):  # HB-301: docs knowledge.ownership -> "0 systems at bus factor 1"
         f = facts("risk-signals", DOCS_SAMPLE)
         self.assertNotEqual(f["risk.bus-factor-1"], 0, "the docs sample has bus-factor-1 systems; 0 is a false all-clear")
         self.assertIn("knowledge.ownership", str(f["risk.bus-factor-1"]))
 
-    @bughunt
     def test_security_findings_from_a_markdown_file(self):  # HB-301: a Markdown findings list -> "0 findings, 0 critical"
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"security.findings": f'{{ kind = "file", path = {text_file(t)} }}'})
             code, out, err = run("security-findings", "--config", cfg, "--fact", "security.findings.critical")
         self.assertNotEqual(out.strip(), "0", "a findings list the script can't read is not 'no critical findings'")
 
-    @bughunt
     def test_ramp_tracker_from_a_markdown_plan(self):  # HB-301: a Markdown onboarding plan -> "0 goals"
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"plan.onboarding": f'{{ kind = "docs", path = {text_file(t)}, notes = "the plan" }}'})
             code, out, err = run("ramp-tracker", "--config", cfg, "--fact", "ramp.goals")
         self.assertNotEqual(out.strip(), "0", "a plan the script can't read is not a plan with no goals")
 
-    @bughunt
     def test_manager_insights_from_a_markdown_escalation_list(self):  # HB-301: -> exit 1 "manager-insights: 'escalations'"
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"incidents.escalations": f'{{ kind = "file", path = {text_file(t)} }}'})
@@ -111,7 +105,6 @@ class TestHB301(unittest.TestCase):
 
 
 class TestHB302(unittest.TestCase):
-    @bughunt
     def test_none_tickets_still_triages_owner_and_severity(self):  # HB-302: work.tickets none -> exit 1, every fact lost
         with tempfile.TemporaryDirectory() as t:
             code, out, err = run("security-findings", "--config", config(t, {"work.tickets": '{ kind = "none" }'}),
@@ -122,7 +115,6 @@ class TestHB302(unittest.TestCase):
         self.assertEqual(f["security.findings.unowned-ids"], "SF-02")
         self.assertEqual(f["security.findings.open-tickets"], "no data for work.tickets")
 
-    @bughunt
     def test_none_findings_says_no_data(self):  # HB-302: security.findings none -> exit 1 instead of "no data" facts
         with tempfile.TemporaryDirectory() as t:
             code, out, err = run("security-findings", "--config",

@@ -9,8 +9,9 @@ ways, so a report's Figures table can cite it in the `Check` column:
 
 Keys are read through scripts/load-source.py (its renames and drops apply). The
 config is --config, else HELM_CONFIG, else helm.config.local.toml, else the example.
-A key set to `none` (or missing) is not an error: the script reports "no data for
-<key>" for the facts that depend on it. Read-only. Standard library only.
+A key set to `none` (or missing), or one the script can't read as JSON (a `docs`
+source, a Markdown file, an `mcp` source), is not an error: the script reports "no
+data for <key>" for the facts that depend on it. Never zero. Read-only. Standard library only.
 """
 
 import argparse
@@ -29,9 +30,20 @@ _spec.loader.exec_module(ls)
 SourceError = ls.SourceError
 
 
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these; the skill reads them itself."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
+
+
 def no_data(data):
-    """True when a loaded key is `none` (or missing from the config)."""
-    return isinstance(data, dict) and data.get("none") is True
+    """True when a loaded key is `none` (or missing from the config), or is a loader
+    placeholder the script can't read (see is_placeholder). Either way the script reports
+    "no data for <key>" rather than treating the key as an empty list."""
+    return isinstance(data, dict) and (data.get("none") is True or is_placeholder(data))
 
 
 def no_data_text(key):

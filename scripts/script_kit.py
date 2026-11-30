@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fact_tool as _ft  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("load_source_kit", REPO / "scripts" / "load-source.py")
 ls = importlib.util.module_from_spec(_spec)
@@ -50,9 +52,11 @@ def output_dir(cfg):
 
 
 def load(key, cfg):
-    """A key's data through the loader. {} when the key is `none` or missing."""
+    """A key's data through the loader. {} when the key is `none` or missing, or when the
+    loader gave a placeholder (a `docs` source, non-JSON file or command, `mcp`) because the
+    script can't compute from it."""
     data = ls.load(key, cfg)
-    if isinstance(data, dict) and data.get("none"):
+    if _ft.no_data(data):
         return {}
     return data
 

@@ -54,6 +54,7 @@ each section. No match was a report of the same fault; the only near miss is not
 - **Fix:** in `run()`, keep a flag per key. In `signals()` (or after it), when `incidents.escalations` has no data set every `risk.escalations.*` fact to `"no data for incidents.escalations"` and emit no `risk.escalations.team.*` facts; when `knowledge.ownership` has no data set the three `risk.bus-factor-1*` facts to `"no data for knowledge.ownership"`. Build the "has no data" test with the helper from HB-301 so both bugs share one check.
 - **Ruling needed:** no. **Owner decision:** no.
 - **Greps:** `risk-signals`, `none source`, `no data`, `kind = "none"`, `bus.factor`, `escalations = \[\]`, `get("none")`; git log `risk-signals`, `no data`.
+- **Fixed:** `risk-signals.signals()` takes `None` for a key with no data; those facts read `no data for <key>` and no `risk.escalations.team.*` facts print. The test is `fact_tool.no_data`.
 
 ### HB-301 · A source the script can't parse (a `docs` source, a Markdown file) reads as an empty list
 
@@ -70,6 +71,7 @@ each section. No match was a report of the same fault; the only near miss is not
 - **Ruling needed:** yes, ordinary — "no data for <key>" vs a hard error. Pick "no data for <key>" (exit 0): it matches rule 4 and `fact_tool.py:12-13`, and team_data's precedent.
 - **Owner decision:** no.
 - **Greps:** `not JSON`, `placeholder`, `docs source`, `kind = "docs"`, `docs-sample`, `no_data`, `fact_tool`, `team_data`; git log `docs`, `no data`, `fact_tool`.
+- **Fixed:** `fact_tool.no_data` is also true for a loader placeholder (`fact_tool.is_placeholder`: a `drop_fields` key plus a list `files`, `stdout` or `mcp`). Ruling: "no data for <key>", exit 0. `script_kit.load` returns `{}` for placeholders too. risk-signals, security-findings, ramp-tracker and manager-insights use it. Lane B's `team_data.load` is not touched (lead already in their backlog).
 
 ### HB-302 · security-findings exits 1 when a source is `none`, so no finding can be triaged
 
@@ -82,6 +84,7 @@ each section. No match was a report of the same fault; the only near miss is not
 - **Ruling needed:** yes, ordinary — which facts depend on tickets. Taken above: priority depends on "tracked", so it is no data too; don't guess.
 - **Owner decision:** no (the priority rule itself is unchanged).
 - **Greps:** `security-findings`, `need(`, `no data for work.tickets`, `exit 1`, `none`; git log `security-findings`, `no data`.
+- **Fixed:** `need()` removed. `security.findings` none: every fixed fact is `no data for security.findings`, exit 0. `work.tickets` none: total/critical/high/unowned compute; untracked, untracked-ids, open-tickets, p1, p1-ids and every `priority.<ID>` are `no data for work.tickets`.
 
 ### HB-303 · manager-insights crashes when no sprint has finished before today
 

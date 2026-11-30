@@ -23,6 +23,10 @@ Facts (`--fact`):
     security.findings.open-tickets       findings whose ticket is not done
     security.findings.priority.<ID>      that finding's priority
 
+A source that is `none` or can't be read as JSON gives "no data for <key>" (exit 0): every
+fact when `security.findings` has none; the ticket facts (untracked, untracked-ids,
+open-tickets, p1, p1-ids, priority.<ID>) when `work.tickets` has none.
+
 Read-only. Standard library only. Anything this prints is private-tier detail:
 a report that uses it carries `Tier: private` and is never shared.
 """
@@ -33,6 +37,9 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fact_tool as ft  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("load_source", REPO / "scripts" / "load-source.py")
 ls = importlib.util.module_from_spec(_spec)
@@ -41,10 +48,9 @@ _spec.loader.exec_module(ls)
 BASE = {"critical": 1, "high": 2, "medium": 3, "low": 4}
 
 
-def need(data, key):
-    if not isinstance(data, dict) or data.get("none"):
-        raise ls.SourceError(f"no data for {key}")
-    return data
+FIXED_FACTS = ("total", "critical", "high", "unowned", "unowned-ids", "untracked", "untracked-ids",
+               "p1", "p1-ids", "open-tickets")
+TICKET_FACTS = ("untracked", "untracked-ids", "open-tickets", "p1", "p1-ids")
 
 
 def priority(f, owned, tracked):
@@ -57,13 +63,23 @@ def priority(f, owned, tracked):
 
 
 def triage(findings, tickets):
-    by_key = {t["key"]: t for t in tickets}
+    """`tickets` None means work.tickets has no data: "tracked" can't be judged, so the ticket
+    status and the priority (which depends on it) read "no data for work.tickets"."""
+    by_key = {t["key"]: t for t in tickets or []}
     rows = []
     for f in findings:
         owned = bool(f.get("owner_team"))
         key = f.get("ticket")
         t = by_key.get(key) if key else None
         tracked = t is not None
+        if tickets is None:
+            rows.append({
+                "id": f["id"], "repo": f.get("repo"), "summary": f.get("summary"), "severity": f.get("severity"),
+                "owner_team": f.get("owner_team") or "UNOWNED", "ticket": key or "UNTRACKED",
+                "ticket_status": ft.no_data_text("work.tickets"), "ticket_done": False,
+                "priority": ft.no_data_text("work.tickets"), "source": f.get("source"),
+            })
+            continue
         rows.append({
             "id": f["id"], "repo": f.get("repo"), "summary": f.get("summary"), "severity": f.get("severity"),
             "owner_team": f.get("owner_team") or "UNOWNED",
@@ -76,7 +92,7 @@ def triage(findings, tickets):
     return rows
 
 
-def facts(rows):
+def facts(rows, tickets_missing=False):
     ids = lambda rs: ", ".join(r["id"] for r in rs) or "none"  # noqa: E731
     unowned = [r for r in rows if r["owner_team"] == "UNOWNED"]
     untracked = [r for r in rows if r["ticket"] == "UNTRACKED" or r["ticket_status"] == "ticket not found"]
@@ -93,19 +109,29 @@ def facts(rows):
     }
     for r in rows:
         out[f"security.findings.priority.{r['id']}"] = r["priority"]
+    if tickets_missing:
+        for k in TICKET_FACTS:
+            out[f"security.findings.{k}"] = ft.no_data_text("work.tickets")
     return out
 
 
 def run(config=None):
     cfg = ls.load_config(config)
-    findings = need(ls.load("security.findings", cfg), "security.findings").get("findings") or []
-    tickets = need(ls.load("work.tickets", cfg), "work.tickets").get("tickets") or []
-    rows = triage(findings, tickets)
-    return {"tier": "private", "findings": rows, "facts": facts(rows)}
+    found = ls.load("security.findings", cfg)
+    if ft.no_data(found):
+        msg = ft.no_data_text("security.findings")
+        return {"tier": "private", "findings": [], "no_data": ["security.findings"],
+                "facts": {f"security.findings.{k}": msg for k in FIXED_FACTS}}
+    tix = ls.load("work.tickets", cfg)
+    tickets_missing = ft.no_data(tix)
+    rows = triage(found.get("findings") or [], None if tickets_missing else tix.get("tickets") or [])
+    return {"tier": "private", "findings": rows, "no_data": ["work.tickets"] if tickets_missing else [],
+            "facts": facts(rows, tickets_missing)}
 
 
 def table(result):
     out = ["Security findings (Tier: private - keep local)", ""]
+    out += [ft.no_data_text(k) for k in result.get("no_data", [])]
     out.append(f"{'pri':<4} {'id':<6} {'severity':<9} {'repo':<18} {'owner':<9} {'ticket':<10} status")
     for r in result["findings"]:
         out.append(f"{r['priority']:<4} {r['id']:<6} {r['severity']:<9} {r['repo']:<18} {r['owner_team']:<9} "

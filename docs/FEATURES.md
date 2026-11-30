@@ -62,6 +62,10 @@ example config points at, see `../mock-data/README.md`.
 
 ---
 
+## Templates without a skill
+
+- **Manager README** (`templates/manager-readme.md`): sections and prompts for a manager's operating README that leads calibrate against (how I work, what I expect from leads, decisions and escalation, 1:1s and feedback, what to bring me and when, how I measure the department, what I'm working on, how to disagree with me). A fictional filled-in example is in `manager-readme-example.md`. No skill writes it; `leads-note` could link it in a new lead's first note, and `one-on-one-kit` could point to it when a coaching thread is about working with the director.
+
 ## How skills compose
 
 - **`exec-brief --audience board`** composes `okr-review` and `finops-review`.

@@ -15,6 +15,15 @@ A `file` or `docs` path that exists is used exactly as written, so a folder name
 
 Every kind is read-only. No config entry can make a skill change anything in a real system. "Today" comes from the config's `today`; when it is absent, today is the real date.
 
+## Tiers, dropped fields and renames
+
+Every key section below has two lines under its `Mock:` line. `scripts/check-config.py` fails (E8) when either is missing or malformed.
+
+- `Tier:` is exactly one of `private` (read for local reasoning only; never in a shared report), `internal` (may go to the leads or Marc's manager after the share check), or `shareable` (anyone in the org). A report's tier is the strictest tier of the keys it read (private > internal > shareable), printed in its header. `scripts/share-check.py` refuses a `--share` version whose tier, or any source's tier, is private.
+- `Drop fields:` is `none`, or a comma-separated list of backticked field names (`` `performance`, `salary` ``). `scripts/load-source.py` removes these fields, at any depth, before a skill sees the data. For a non-JSON source the loader lists them so the skill knows not to read them.
+
+A config entry may also carry a `fields` map, `fields = { helm_name = "source_name" }` (strings only), when a real source uses other field names. The loader renames `source_name` to `helm_name` in every record, at any depth, so the file is read as it is. A `fields` map may not rename a field onto, or away from, one of the key's dropped fields (E1). A key with a `fields` map or a non-empty `Drop fields` is read through `python scripts/load-source.py <key>`, not opened directly.
+
 ## Groups
 
 A skill reference ending in `.*` (for example `finops.*`) means every key with that prefix. Groups exist only where a skill already reads a whole folder, so they never widen what a skill reads.
@@ -35,6 +44,8 @@ Skills always name the whole source key; when a phase needs one record, it descr
 ### `architecture.service-map`
 
 Mock: `mock-data/architecture/service-map.json`
+Tier: internal
+Drop fields: none
 
 The services and capabilities the department runs, who owns them, who uses them, and where teams get in each other's way.
 
@@ -51,6 +62,8 @@ Fields skills rely on:
 ### `calendar.business-events`
 
 Mock: `mock-data/calendar/business-events.json`
+Tier: internal
+Drop fields: none
 
 Dated events on the engineering calendar over the next 90 days: governance, planning, financial, delivery, people and vendor events.
 
@@ -64,6 +77,8 @@ Fields skills rely on:
 ### `career.engineer-ladder`
 
 Mock: `mock-data/career/engineer-ladder.md`
+Tier: shareable
+Drop fields: none
 
 The competency ladder for engineers: four levels (E2 to E5) across four dimensions.
 
@@ -75,6 +90,8 @@ Fields skills rely on:
 ### `career.engineers`
 
 Mock: `mock-data/career/engineers.json`
+Tier: private
+Drop fields: `performance`
 
 The engineer roster, with level and promotion and retention status for each person.
 
@@ -89,6 +106,8 @@ Fields skills rely on:
 ### `career.lead-ladder`
 
 Mock: `mock-data/career/lead-ladder.md`
+Tier: shareable
+Drop fields: none
 
 The competency ladder for team leads: three levels (TL1 to TL3) across five dimensions.
 
@@ -100,6 +119,8 @@ Fields skills rely on:
 ### `career.lead-levels`
 
 Mock: `mock-data/career/lead-levels.json`
+Tier: private
+Drop fields: none
 
 Each team lead's current assessment against the lead ladder.
 
@@ -115,6 +136,8 @@ Fields skills rely on:
 ### `career.retention-signals`
 
 Mock: `mock-data/career/retention-signals.json`
+Tier: private
+Drop fields: none
 
 The flight-risk watch list, with the signals behind each name, plus attrition and tenure figures.
 
@@ -129,6 +152,8 @@ Fields skills rely on:
 ### `finops.cloud-spend`
 
 Mock: `mock-data/finops/cloud-spend.json`
+Tier: internal
+Drop fields: none
 
 Monthly cloud spend against budget, split by squad and by service.
 
@@ -143,6 +168,8 @@ Fields skills rely on:
 ### `finops.commitments`
 
 Mock: `mock-data/finops/commitments.json`
+Tier: internal
+Drop fields: none
 
 Committed-spend instruments (Savings Plans, Reserved Instances) with coverage and expiry.
 
@@ -156,6 +183,8 @@ Fields skills rely on:
 ### `finops.unit-economics`
 
 Mock: `mock-data/finops/unit-economics.json`
+Tier: internal
+Drop fields: none
 
 Cloud cost divided by business volume, month by month.
 
@@ -168,6 +197,8 @@ Fields skills rely on:
 ### `finops.waste`
 
 Mock: `mock-data/finops/waste.json`
+Tier: internal
+Drop fields: none
 
 Identified cloud waste: spend that buys nothing, with an owner and a fix.
 
@@ -182,6 +213,8 @@ Fields skills rely on:
 ### `hiring.pipeline`
 
 Mock: `mock-data/hiring/pipeline.json`
+Tier: private
+Drop fields: none
 
 Open requisitions and their hiring funnel, with benchmarks and the next headcount request.
 
@@ -195,6 +228,8 @@ Fields skills rely on:
 ### `incidents.postmortems`
 
 Mock: `mock-data/incidents/INC-*.md`
+Tier: internal
+Drop fields: none
 
 One Markdown file per incident. Quality varies: some are full post-mortems, some are a pasted chat thread, and an incident may have no file at all.
 
@@ -211,6 +246,8 @@ Fields skills rely on:
 ### `incidents.oncall-rota`
 
 Mock: `mock-data/incidents/oncall-rota.json`
+Tier: internal
+Drop fields: none
 
 The next four weeks of on-call, the people available for each squad, and recent incident load.
 
@@ -224,6 +261,8 @@ Fields skills rely on:
 ### `initiatives`
 
 Mock: `mock-data/initiatives/*.json`
+Tier: internal
+Drop fields: none
 
 One file per live cross-squad initiative.
 
@@ -239,6 +278,8 @@ Fields skills rely on:
 ### `knowledge.ownership`
 
 Mock: `mock-data/knowledge/ownership.json`
+Tier: internal
+Drop fields: none
 
 Critical systems, who owns each, and how concentrated that knowledge is.
 
@@ -254,6 +295,8 @@ Fields skills rely on:
 ### `leads.profiles`
 
 Mock: `mock-data/leads/*.md`
+Tier: private
+Drop fields: none
 
 One profile per team lead, written by their manager.
 
@@ -268,6 +311,8 @@ Fields skills rely on:
 ### `meetings`
 
 Mock: `mock-data/meetings.json`
+Tier: internal
+Drop fields: none
 
 The recurring meeting rhythm, with what each meeting costs and which decisions it owns.
 
@@ -281,6 +326,8 @@ Fields skills rely on:
 ### `metrics.dora`
 
 Mock: `mock-data/metrics/dora.json`
+Tier: internal
+Drop fields: none
 
 Delivery metrics per squad per sprint.
 
@@ -294,6 +341,8 @@ Fields skills rely on:
 ### `metrics.flow`
 
 Mock: `mock-data/metrics/flow.json`
+Tier: internal
+Drop fields: none
 
 Work-in-progress and flow measures per squad per sprint.
 
@@ -308,6 +357,8 @@ Fields skills rely on:
 ### `metrics.standards`
 
 Mock: `mock-data/metrics/standards.json`
+Tier: internal
+Drop fields: none
 
 Engineering-standards adherence per squad per sprint, plus the expected thresholds.
 
@@ -322,6 +373,8 @@ Fields skills rely on:
 ### `okrs`
 
 Mock: `mock-data/okrs/okrs.json`
+Tier: shareable
+Drop fields: none
 
 The department's objectives and key results for the current quarter.
 
@@ -340,6 +393,8 @@ Fields skills rely on:
 ### `org`
 
 Mock: `mock-data/org.json`
+Tier: internal
+Drop fields: none
 
 The department's structure: squads, leads, headcount, cost, sprint calendar and how squads depend on each other.
 
@@ -357,6 +412,8 @@ Fields skills rely on:
 ### `planning.capacity`
 
 Mock: `mock-data/planning/capacity.json`
+Tier: internal
+Drop fields: none
 
 The capacity model for the next planning period, per squad, in engineer-sprints.
 
@@ -371,6 +428,8 @@ Fields skills rely on:
 ### `planning.roadmap-candidates`
 
 Mock: `mock-data/planning/roadmap-candidates.json`
+Tier: internal
+Drop fields: none
 
 Candidate initiatives for the next planning period, with size and priority.
 
@@ -386,6 +445,8 @@ Fields skills rely on:
 ### `quality.adr-log`
 
 Mock: `mock-data/quality/adr-log.json`
+Tier: internal
+Drop fields: none
 
 The architecture decision log: what was decided, what was replaced, and what is still waiting.
 
@@ -398,6 +459,8 @@ Fields skills rely on:
 ### `quality.quality-signals`
 
 Mock: `mock-data/quality/quality-signals.json`
+Tier: internal
+Drop fields: none
 
 Quality measures per squad per sprint, plus where the latest escaped defects came from.
 
@@ -412,6 +475,8 @@ Fields skills rely on:
 ### `quality.shift-left`
 
 Mock: `mock-data/quality/shift-left.json`
+Tier: internal
+Drop fields: none
 
 Six quality checks that should happen before code is written, scored per squad.
 
@@ -424,6 +489,8 @@ Fields skills rely on:
 ### `quality.tech-debt`
 
 Mock: `mock-data/quality/tech-debt.json`
+Tier: internal
+Drop fields: none
 
 The tech-debt register and how much of the department's time goes to paying it down.
 
@@ -439,6 +506,8 @@ Fields skills rely on:
 ### `retros`
 
 Mock: `mock-data/retros/*.md`
+Tier: internal
+Drop fields: none
 
 One Markdown file per past retrospective. The latest one is the continuity check for the next.
 
@@ -453,6 +522,8 @@ Fields skills rely on:
 ### `risks.register`
 
 Mock: `mock-data/risks/register.json`
+Tier: internal
+Drop fields: none
 
 The risks leadership already tracks.
 
@@ -467,6 +538,8 @@ Fields skills rely on:
 ### `runbooks`
 
 Mock: `mock-data/runbooks/*.md`
+Tier: internal
+Drop fields: none
 
 One Markdown runbook per operational procedure.
 
@@ -482,6 +555,8 @@ Fields skills rely on:
 ### `security.posture`
 
 Mock: `mock-data/security/posture.json`
+Tier: internal
+Drop fields: none
 
 Security and compliance status: certifications, vulnerabilities, controls, pen test and review capacity.
 
@@ -498,6 +573,8 @@ Fields skills rely on:
 ### `support.tickets`
 
 Mock: `mock-data/support/tickets.json`
+Tier: internal
+Drop fields: none
 
 The open support backlog, grouped into clusters.
 
@@ -513,6 +590,8 @@ Fields skills rely on:
 ### `vendors.usage-history`
 
 Mock: `mock-data/vendors/usage-history.json`
+Tier: internal
+Drop fields: none
 
 Six months of usage per vendor, for trend analysis.
 
@@ -527,6 +606,8 @@ Fields skills rely on:
 ### `vendors.vendors`
 
 Mock: `mock-data/vendors/vendors.json`
+Tier: internal
+Drop fields: none
 
 The vendor agreements and SaaS licenses, with renewal and notice dates.
 

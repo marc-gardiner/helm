@@ -1,0 +1,220 @@
+{
+  "as_of": "2026-09-01",
+  "sources": [
+    {
+      "id": "codeowners",
+      "path": "repos/CODEOWNERS (fictional)",
+      "as_of": "2026-08-28"
+    },
+    {
+      "id": "team-topology",
+      "path": "team-topology.json (fictional)",
+      "as_of": "2026-08-15"
+    },
+    {
+      "id": "repo-page",
+      "path": "wiki/repositories (fictional)",
+      "as_of": "2026-07-30"
+    }
+  ],
+  "teams": [
+    {
+      "id": "ledger",
+      "name": "Ledger",
+      "alias": "Payments ledger",
+      "type": "stream-aligned",
+      "lead_id": "priya-raman"
+    },
+    {
+      "id": "platform",
+      "name": "Platform",
+      "alias": "Build and runtime",
+      "type": "platform",
+      "lead_id": "tomas-guerrero"
+    },
+    {
+      "id": "growth",
+      "name": "Growth",
+      "alias": "Experiments and data",
+      "type": "stream-aligned",
+      "lead_id": "dana-whitfield"
+    },
+    {
+      "id": "mobile",
+      "name": "Mobile",
+      "alias": "Mobile apps",
+      "type": "stream-aligned",
+      "lead_id": "kai-nakamura"
+    }
+  ],
+  "people": [
+    {
+      "id": "priya-raman",
+      "team": "ledger",
+      "role": "lead"
+    },
+    {
+      "id": "tomas-guerrero",
+      "team": "platform",
+      "role": "lead"
+    },
+    {
+      "id": "dana-whitfield",
+      "team": "growth",
+      "role": "lead"
+    },
+    {
+      "id": "kai-nakamura",
+      "team": "mobile",
+      "role": "lead"
+    },
+    {
+      "id": "devi-menon",
+      "team": "ledger",
+      "role": "engineer"
+    },
+    {
+      "id": "owen-blake",
+      "team": "platform",
+      "role": "engineer"
+    }
+  ],
+  "repos": [
+    {
+      "id": "payments-api",
+      "product": "Checkout",
+      "owner_team": "ledger",
+      "archived": false
+    },
+    {
+      "id": "build-tools",
+      "product": "",
+      "owner_team": "platform",
+      "archived": false
+    },
+    {
+      "id": "legacy-reports",
+      "product": "Reporting",
+      "owner_team": null,
+      "archived": true
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "unified-checkout",
+      "name": "Unified Checkout",
+      "owner_team": "ledger",
+      "sme_ids": [
+        "priya-raman",
+        "devi-menon"
+      ]
+    },
+    {
+      "id": "runner-overhaul",
+      "name": "Ephemeral runner overhaul",
+      "owner_team": "platform",
+      "sme_ids": [
+        "owen-blake"
+      ]
+    }
+  ],
+  "units": [
+    {
+      "id": "payments-api",
+      "kind": "repo",
+      "repo": "payments-api",
+      "path": "",
+      "workstream": "unified-checkout",
+      "owner_team": "ledger",
+      "claims": [
+        {
+          "source": "codeowners",
+          "owner_team": "ledger"
+        },
+        {
+          "source": "repo-page",
+          "owner_team": "ledger"
+        }
+      ]
+    },
+    {
+      "id": "build-tools/runners",
+      "kind": "path",
+      "repo": "build-tools",
+      "path": "runners/",
+      "workstream": "runner-overhaul",
+      "owner_team": null,
+      "claims": [
+        {
+          "source": "codeowners",
+          "owner_team": "platform"
+        },
+        {
+          "source": "team-topology",
+          "owner_team": "mobile"
+        }
+      ]
+    },
+    {
+      "id": "experimentation-platform",
+      "kind": "system",
+      "repo": "",
+      "path": "",
+      "workstream": "",
+      "owner_team": "growth",
+      "claims": [
+        {
+          "source": "team-topology",
+          "owner_team": "growth"
+        },
+        {
+          "source": "repo-page",
+          "owner_team": "platform"
+        }
+      ]
+    },
+    {
+      "id": "payments-api/webhooks",
+      "kind": "path",
+      "repo": "payments-api",
+      "path": "webhooks/",
+      "workstream": "unified-checkout",
+      "owner_team": "ledger",
+      "claims": [
+        {
+          "source": "codeowners",
+          "owner_team": "ledger"
+        },
+        {
+          "source": "team-topology",
+          "owner_team": "platform"
+        }
+      ],
+      "answer": {
+        "owner_team": "ledger",
+        "source": "1:1 with the Platform lead (fictional)",
+        "date": "2026-08-30"
+      }
+    },
+    {
+      "id": "legacy-reports",
+      "kind": "repo",
+      "repo": "legacy-reports",
+      "path": "",
+      "workstream": "",
+      "owner_team": null,
+      "claims": []
+    }
+  ],
+  "conflicts": [
+    {
+      "unit": "build-tools/runners",
+      "claims": [
+        "codeowners: platform",
+        "team-topology: mobile"
+      ],
+      "ask": "the Platform lead"
+    }
+  ],
+  "_note": "Planted bad snapshot: experimentation-platform has disagreeing claims but owner_team is set and it is not in conflicts. check-snapshot.py must report exactly those two problems."
+}

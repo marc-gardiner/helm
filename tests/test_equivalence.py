@@ -10,10 +10,14 @@ For every skill, compare two sets of files:
            resolved through a config (default helm.config.example.toml).
 
 The two sets must be identical, apart from the deliberate changes listed in
-ALLOWED_WIDENING below (each one must actually occur, so the list can't rot).
+ALLOWED_WIDENING below (each one must actually occur, so the list can't rot),
+and files read through PLAN_KEYS: keys defined in docs/SOURCES.md now that did
+not exist at PLAN_BASE (57efcc6, before plans/riva-todo-features.md). A skill
+that starts reading one of those new keys is a deliberate widening by that plan.
+Dropping an input is still a failure.
 
 Usage:
-    python tests/test_equivalence.py [--base REF] [--config PATH] [--verbose]
+    python tests/test_equivalence.py [--base REF] [--plan-base REF] [--config PATH] [--verbose]
 
 Exit code 0 if every skill matches, 1 otherwise. Standard library only.
 """
@@ -32,6 +36,7 @@ cc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cc)
 
 BASE = "49b3387"
+PLAN_BASE = "57efcc6"  # the last commit before plans/riva-todo-features.md added keys
 
 # Inputs the old text named in words the path regex can't see.
 BEFORE_EXTRA = {
@@ -137,15 +142,27 @@ def rel(paths):
     return sorted(p.relative_to(REPO).as_posix() for p in paths)
 
 
+def plan_keys(keys, ref=PLAN_BASE):
+    """Keys in docs/SOURCES.md now that were not there at `ref` (added by the plan)."""
+    old = git_show(ref, "docs/SOURCES.md")
+    if old is None:
+        raise SystemExit(f"git can't show {ref}:docs/SOURCES.md (a shallow clone?)")
+    old_keys = {m.group(1) for line in old.splitlines() if (m := cc.KEY_HEADING.match(line))}
+    return set(keys) - old_keys
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default=BASE)
+    ap.add_argument("--plan-base", default=PLAN_BASE)
     ap.add_argument("--config", default=str(cc.EXAMPLE_CONFIG))
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args(argv)
 
-    config = tomllib.load(open(args.config, "rb"))
+    with open(args.config, "rb") as f:
+        config = tomllib.load(f)
     keys = cc.load_source_keys()
+    new_keys = plan_keys(keys, args.plan_base)
     old_skills = base_skills(args.base)
     if not old_skills:
         print(f"no skills found at {args.base}")
@@ -166,18 +183,26 @@ def main(argv=None):
         new = (REPO / path).read_text(encoding="utf-8")
         after = after_files(new, config, keys)
         allowed = {(REPO / p).resolve() for p in ALLOWED_WIDENING.get(skill, set())}
-        dropped = before - after
-        widened = after - before - allowed
-        unused = allowed - (after - before)
         refs, _ = cc.skill_refs(new)
         after_keys = {k for r in refs for k in cc.expand_ref(r, keys)}
+        used_plan_keys = sorted(after_keys & new_keys)
+        plan_files = set()
+        for k in used_plan_keys:
+            src = config["sources"].get(k)
+            if isinstance(src, dict):
+                plan_files |= set(cc.resolve_files(src))
+        dropped = before - after
+        widened = after - before - allowed - plan_files
+        unused = allowed - (after - before)
         old_paths = before_paths(old) + BEFORE_EXTRA.get(skill, [])
-        kw = key_widenings(old_paths, config) & after_keys
+        kw = key_widenings(old_paths, config) & after_keys - new_keys
         allowed_kw = ALLOWED_KEY_WIDENING.get(skill, set())
         key_widened = kw - allowed_kw
         key_unused = allowed_kw - kw
         ok = not (dropped or widened or unused or key_widened or key_unused)
         note = "ok" + (" (allowed widening)" if (allowed or allowed_kw) and ok else "")
+        if used_plan_keys and ok:
+            note += f" (+ plan keys: {', '.join(used_plan_keys)})"
         print(f"{skill:<22} {len(before):>6} {len(after):>6}  {note if ok else 'FAIL'}")
         if not ok:
             failures += 1

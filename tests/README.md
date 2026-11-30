@@ -31,14 +31,29 @@ Each is `helm.config.example.toml` with one change.
 | `unknown-key.toml` | a key not in `docs/SOURCES.md` | fails, E3 |
 | `missing-key.toml` | `career.retention-signals` left out | fails, E4 |
 | `outdir-not-ignored.toml` | `output_dir = "reports/"` | fails, E6 |
-| `command-confirm.toml` | a `command` source ending `--confirm` | warns W1; fails with `--strict` |
+| `command-confirm.toml` | a `command` source ending `--confirm` (output outside the repo, so E9 stays quiet) | warns W1; fails with `--strict` |
+| `fields-not-strings.toml` | a `fields` map with a number for a value | fails, E1 |
+| `fields-onto-dropped.toml` | a `fields` map that renames onto `performance`, which `career.engineers` drops | fails, E1 |
+| `real-outdir-command.toml` | a `command` source (real data) with `output_dir = ".untracked/"` | fails, E9 (even though git ignores it) |
+| `real-outdir-path.toml` | a `docs` path outside `mock-data/` and `tests/` with `output_dir = ".untracked/"` | fails, E9 |
+| `fields-map.toml` | `knowledge.ownership` from `fixtures/ownership-other-names.json`, renamed by a `fields` map | passes; the loader test reads it |
 | `partial.toml` | `career.retention-signals = none` | passes; used by the `none` skill run |
 | `docs-sample.toml` | `knowledge.ownership` from `docs-sample/system-ownership.md` | passes; used by the `docs` skill run |
 | `outdir.toml` | `output_dir = "~/.helm-test-output/"` | passes; used by the output skill run |
 
 E7 (local config not git-ignored, or tracked by git anyway) is a property of the repo, not of a config,
-so no config file tests it; `tests/bughunt/test_hb_check_config_gates.py` (HB-001) does. The full list of codes is in `scripts/check-config.py`'s
-docstring.
+so no config file tests it; `tests/bughunt/test_hb_check_config_gates.py` (HB-001) does. E8 (a key in
+`docs/SOURCES.md` with no valid `Tier:` or `Drop fields:` line) is a property of that file, so
+`features/test_change_b.py` tests it with altered copies passed through `--sources`. The full list of
+codes is in `scripts/check-config.py`'s docstring.
+
+Every test config lists every key. When a key is added to `docs/SOURCES.md`, add its line to each
+config here too (one line per file, the same line as in `helm.config.example.toml`).
+
+## Feature tests (`features/`)
+
+One `test_<id>.py` per feature of `plans/riva-todo-features.md`, run by `run-tests.py`
+(`python -m unittest discover -s tests/features`). Fixtures they use live in `fixtures/`.
 
 ## Skill-run tests — need a model
 

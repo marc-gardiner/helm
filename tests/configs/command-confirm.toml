@@ -3,7 +3,7 @@
 
 name = "test-command-confirm"
 today = "2026-09-01"          # the date the data is "as of"; a local config omits it (= real today)
-output_dir = ".untracked/"    # where reports are written
+output_dir = "~/.helm-test-output/"    # outside the repo: a command source is real data (E9)
 context = []                  # files read before any skill runs (team names, terms, rules)
 private = []                  # paths that may be read but never sent to an external tool
 

@@ -9,9 +9,11 @@ CLAUDE.md          the persona — always loaded, sets who Helm is and the house
 helm.config.example.toml   the config: every source key -> mock-data/ (the default)
 helm.config.local.toml     a user's real sources (git-ignored; optional)
 mock-data/         the fictional department — test data for the skills
-templates/         report skeletons the skills fill in
-scripts/           check-config.py (config + skills), check-fixtures.py (fixture totals)
-tests/             baseline reports, test configs, the equivalence test
+templates/         report skeletons the skills fill in; _header.md opens every report
+scripts/           check-config.py (config + skills), check-fixtures.py (fixture totals),
+                   load-source.py (read a key with renames and drops), the trust layer
+                   (claims-check, drift-check, share-check, leak-check), check-snapshot.py
+tests/             baseline reports, test configs, the equivalence test, features/
 .untracked/        generated reports (git-ignored; the example config's output_dir)
 docs/              this file, FEATURES.md (the inventory), SOURCES.md (the source keys)
 ```
@@ -54,7 +56,31 @@ The resolution rule is in `CLAUDE.md`.
 `helm.config.example.toml` points every key at `mock-data/` and is the default.
 `helm.config.local.toml` (git-ignored) points keys at a real workspace. Neither the
 local config nor anything it points at — data or reports — ever enters this repo.
-`scripts/check-config.py` validates a config and the skills against it.
+`scripts/check-config.py` validates a config and the skills against it; a config
+that reads real data must write its reports outside the repo (E9).
+
+Each key in `docs/SOURCES.md` also has a `Tier:` (private / internal / shareable)
+and a `Drop fields:` list. A config entry may add a `fields` map that renames a real
+source's fields to Helm's names. `scripts/load-source.py <key>` applies both, so a
+skill reading such a key never sees a dropped field.
+
+### 3a. The trust layer (`templates/_header.md`, `scripts/`)
+
+Every report opens with the same header (config, as-of date, tier, sources) and a
+summary, and a report that states computed numbers ends with a Figures table. Each
+row has a stable fact id and, where a script can compute it, a `python scripts/...`
+Check. Four scripts check a report before anyone relies on it:
+
+| Script | Fails when |
+|---|---|
+| `claims-check.py <report>` | a Check prints a different value than the report states |
+| `drift-check.py <report>` | the report contradicts an earlier report on the same fact id and as-of date |
+| `share-check.py <report> --share leads\|manager` | the report or any source it read is private, or the leak check finds a name |
+| `leak-check.py <report>` | a person's or customer's name from `people.names` appears (run as the `checks.leak` source) |
+
+High-stakes reports also get a challenge step (a fresh pass that re-checks each
+claim against its source). `scripts/check-snapshot.py` validates the `world-model`
+ownership snapshot other skills read.
 
 ### 4. Test data (`mock-data/`)
 
@@ -73,7 +99,8 @@ agendas, ADRs, plans, rubrics. Pure audit skills define their format inline.
 ## Adding a skill
 
 1. If the skill needs data no key covers yet, add a key: a section in
-   `docs/SOURCES.md` (what it represents, the fields skills rely on), a line in
+   `docs/SOURCES.md` (what it represents, its `Tier:` and `Drop fields:` lines, the
+   fields skills rely on), a line in
    `helm.config.example.toml`, and the fixture in `mock-data/<area>/<file>.json`
    (or `.md`). Wire at least one hook into the existing through-line so it
    doesn't stand alone.
@@ -83,7 +110,7 @@ agendas, ADRs, plans, rubrics. Pure audit skills define their format inline.
 4. Update: `docs/FEATURES.md` (the inventory row), `CLAUDE.md` (the pillar list),
    `mock-data/README.md` (the fixture + through-line note), `CHANGELOG.md`.
 5. Run `python tests/run-tests.py` (check-config, check-fixtures, the test configs,
-   and the equivalence test). `python scripts/check-fixtures.py` on its own: It validates the JSON and re-derives
+   the equivalence test, and `tests/features/`). `python scripts/check-fixtures.py` on its own: It validates the JSON and re-derives
    every summary total from its detail rows (counts, sums, mirrored edges, dates
    computed from other dates), and exits non-zero on a mismatch. If the new
    fixture states a total, add a check for it there. Then do one end-to-end run
@@ -92,8 +119,8 @@ agendas, ADRs, plans, rubrics. Pure audit skills define their format inline.
 ## Going from mock to real
 
 No skill changes are needed to point Helm at a real department. Copy
-`helm.config.example.toml` to `helm.config.local.toml`, drop `today`, and change one
-`[sources]` entry at a time:
+`helm.config.example.toml` to `helm.config.local.toml`, drop `today`, set `output_dir`
+to a folder outside this repo (E9), and change one `[sources]` entry at a time:
 
 | Real data today | Config entry |
 |---|---|

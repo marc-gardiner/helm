@@ -51,14 +51,28 @@ paste data the config already points at.
    (`finops.*`) means every key with that prefix. `file`/`glob`: read the files.
    `docs`: read them and pull out the fields `docs/SOURCES.md` lists, using
    `notes`. `command`: run it (read-only). `mcp`: read operations only.
+   A key with a `fields` map in the config, or a non-empty `Drop fields:` in
+   `docs/SOURCES.md`, is read only through `python scripts/load-source.py <key>`
+   (it renames and drops fields); never read a dropped field another way.
 4. `kind = "none"`, or a key missing from the config: write "no data for <key>"
    in the report and skip what depends on it. Never fill the gap from memory or
    from `mock-data/`.
 5. "Today" is the config's `today`, or the real date if it has none.
 6. Write reports to the config's `output_dir` (written `<output_dir>/...` in the
    skills), not a hard-coded folder.
-7. Put which config was used directly under the report's title: `Config: example`,
-   `Config: local`, or the path when `HELM_CONFIG` is set.
+7. Open every report with `templates/_header.md`: the line `Config: example`
+   (or `local`, or the `HELM_CONFIG` path) `· As of: <today> · Tier: <tier>`, where
+   the tier is the strictest (private > internal > shareable) of the keys read;
+   a `Sources:` line naming every key read; then the Summary block. A report that
+   states computed numbers ends with the Figures table and must pass
+   `python scripts/claims-check.py <report>` and `python scripts/drift-check.py <report>`.
+8. `--share leads|manager`: the shared version must pass
+   `python scripts/share-check.py <report> --share <audience>` (no private
+   source, no names). If it fails, say why; don't share it.
+9. High-stakes reports (`exec-brief`, `finops-review` board numbers, anything that
+   asks for a decision) get a challenge step before they are final: a fresh
+   reasoning pass that re-checks each claim against its source and fixes or
+   removes any it can't trace.
 
 Sources are read-only, whatever the kind: no config entry makes a skill change a
 real system. Paths in `private` may be read but never sent to an external tool.

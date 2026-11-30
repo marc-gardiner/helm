@@ -120,7 +120,6 @@ class TestHB213(unittest.TestCase):
 
 
 class TestHB214(unittest.TestCase):
-    @bughunt
     def test_meetings_booked_counts_meetings_only(self):  # HB-214: "meetings booked" counts solo focus blocks and declined events (44 + 12 = 56 events, 47 meetings)
         facts = {}
         for fact in ("rhythm.meetings", "rhythm.organizers.engineering", "rhythm.organizers.outside"):

@@ -38,7 +38,7 @@ being marked **needs their OK**.
 - [ ] **Decision coverage**: list the decisions the department must make regularly and which meeting owns each. The gaps are the headline finding.
 - [ ] Overlaps: meetings with adjacent purpose and shared attendees — merge candidates.
 - [ ] Status-for-status: the expensive meetings that are information broadcast, with the written-update alternative and the hours recovered.
-- [ ] **Who books which meetings**: count by organizer, engineering vs outside engineering, from the script.
+- [ ] **Who books which meetings**: count by organizer, engineering vs outside engineering, from the script. Meetings only: a focus block or a declined event is not a meeting anyone booked, so the groups add up to the meeting count.
 - [ ] **Recording coverage** for each recurring stand-up, planning and review series (recorded n of m, or "not stated").
 - [ ] **Should this meeting exist**: one decision record (question, options, decision, principles, how we'll know, open) for the weakest meeting.
 - [ ] With `--focus marc`: **fragmentation** per week (events, meetings, 1:1s and the days they spread over, short gaps, focus-block hours, focus hours) and a **proposed weekly layout**: every move with from / to and "needs their OK", and focus hours before and after — every number from `scripts/rhythm-stats.py`.

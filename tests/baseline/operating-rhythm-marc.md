@@ -5,7 +5,7 @@ Sources: `calendar.events`, `org`, `career.engineers`, `meetings`
 
 ## Summary
 - **Main finding:** Week 1 (2026-08-31) is cut into pieces: 8 one-to-ones spread over 4 days and 10 short gaps leave 15.25 focus hours. Clustering the one-to-ones next to other meetings gives 21.25 focus hours that week, with no other meeting moved, but every move needs the other person's OK.
-- **Headline numbers:** focus hours over both weeks 40 now, 48.5 after the layout (`calendar.events`); 11 one-to-ones to move, 0 moved without asking (`calendar.events`); 12 of 56 meetings booked from outside engineering (`calendar.events`, `org`, `career.engineers`); the leads standup recorded 0 of 10 times (`calendar.events`).
+- **Headline numbers:** focus hours over both weeks 40 now, 48.5 after the layout (`calendar.events`); 11 one-to-ones to move, 0 moved without asking (`calendar.events`); 12 of 47 meetings booked from outside engineering (`calendar.events`, `org`, `career.engineers`); the leads standup recorded 0 of 10 times (`calendar.events`).
 - **Decisions asked for:** Marc — send the 11 move requests (one-to-ones only) this week; Marc with the leads — keep or cut the daily leads standup (decision record below), at the 2026-09-11 retro.
 - **Open questions:** Will vp-morgan and pm-lee accept moves to meetings they book? (they own those invites).
 
@@ -42,7 +42,7 @@ The shape it moves toward in week 1: Wednesday 09:00-12:30 becomes one block of 
 
 | Group | Meetings | By organizer |
 |---|---|---|
-| Engineering | 44 | marc 37, tomas-guerrero 3, kai-nakamura 2, jomo-adeyemi 1, priya-raman 1 |
+| Engineering | 35 | marc 29, tomas-guerrero 3, jomo-adeyemi 1, kai-nakamura 1, priya-raman 1 |
 | Outside engineering | 12 | pm-lee 6, vp-morgan 6 |
 
 The Product / Eng sync, the sprint review and the go/no-go prep are booked from outside engineering: their time and length are not Marc's to change, so any change to them goes through pm-lee.
@@ -92,6 +92,6 @@ Send the one-to-one move requests this week; together they buy back 8.5 focus ho
 | rhythm.focus-hours-after | Focus hours after the layout, both weeks | 48.5 | `calendar.events` | `python scripts/rhythm-stats.py --fact rhythm.focus-hours-after` |
 | rhythm.moves | One-to-ones the layout moves | 11 | `calendar.events` | `python scripts/rhythm-stats.py --fact rhythm.moves` |
 | rhythm.moves-without-ok | Moves not marked needs their OK | 0 | `calendar.events` | `python scripts/rhythm-stats.py --fact rhythm.moves-without-ok` |
-| rhythm.organizers.engineering | Meetings booked in engineering | 44 | `calendar.events` | `python scripts/rhythm-stats.py --fact rhythm.organizers.engineering` |
+| rhythm.organizers.engineering | Meetings booked in engineering | 35 | `calendar.events` | `python scripts/rhythm-stats.py --fact rhythm.organizers.engineering` |
 | rhythm.organizers.outside | Meetings booked outside engineering | 12 | `calendar.events` | `python scripts/rhythm-stats.py --fact rhythm.organizers.outside` |
 | rhythm.recorded.dept-standup | Leads standup recorded | 0/10 | `calendar.events` | `python scripts/rhythm-stats.py --fact rhythm.recorded.dept-standup` |

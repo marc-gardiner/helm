@@ -107,7 +107,6 @@ class TestHB222(unittest.TestCase):
 
 
 class TestHB223(unittest.TestCase):
-    @bughunt
     def test_source_learner_who_is_high_flight_risk_is_not_kept(self):  # HB-223: systems[].learner kept even when high flight risk
         def pair(k):
             dw = next(s for s in k["systems"] if s["id"] == "data-warehouse-and-pipelines")
@@ -118,7 +117,6 @@ class TestHB223(unittest.TestCase):
             # House rule: "A pair whose learner is high flight risk is not a pair."
             self.assertNotEqual(facts.get("knowledge.learner.data-warehouse-and-pipelines"), "bella-cruz")
 
-    @bughunt
     def test_source_learner_who_is_the_teacher_is_not_kept(self):  # HB-223: the teacher paired with themselves
         def pair(k):
             ep = next(s for s in k["systems"] if s["id"] == "experimentation-platform")

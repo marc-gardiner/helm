@@ -15,7 +15,9 @@ Teaching pair for each: the teacher is the primary whose knowledge is most likel
 to walk out (a lead or high flight risk first); the learner is the first secondary
 who counts as coverage, else the same-squad engineer at E3 or above with the
 fewest system roles (then lower flight risk, then longer tenure). A system the
-source already pairs (`systems[].learner`) keeps that pair. Owner team is checked
+source already pairs (`systems[].learner`) keeps that pair, unless that learner is
+the teacher, another primary or high flight risk (then the pair is picked as above
+and an adjustment says why). Owner team is checked
 against `org.ownership-claims` (or the world-model snapshot in <output_dir>: the
 newest `world-model-<date>.json` there that check-snapshot.py passes, matched with
 or without its `system:` / `repo:` prefix; see team_data.find_snapshot).
@@ -94,8 +96,15 @@ def run(cfg, squad=None):
         teacher = learner = None
         if tier != "ok" and primary:
             teacher = min(primary, key=lambda pid: (weight(pid, people, risk_of)[0], primary.index(pid)))
-            if s.get("learner"):
-                learner = s["learner"]
+            given = s.get("learner")
+            # A source pair passes the same house rules as one picked here (HB-223).
+            unfit = ("is the teacher" if given == teacher else "is a primary" if given in primary
+                     else "is high flight risk" if given and risk_of(given) == "high" else None)
+            if given and unfit:
+                why.append(f"source learner {given} not kept: {unfit}")
+                given = None
+            if given:
+                learner = given
             elif cover:
                 learner = cover[0]
             else:

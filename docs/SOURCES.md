@@ -446,6 +446,7 @@ Fields skills rely on:
 - `depth_levels[]`: what primary, secondary and aware mean
 - `systems[].bus_factor`: raw count of people who can own it
 - `systems[].note`
+- `systems[].learner` (optional): a teaching pair the export already names; kept unless the learner is the teacher, another primary or high flight risk
 - `summary`: `critical_or_high_systems`, `bus_factor_1`, `effective_bus_factor_1`, `read`
 
 ### `leads.profiles`

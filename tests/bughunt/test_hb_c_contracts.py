@@ -242,7 +242,6 @@ class TestHB335(unittest.TestCase):
 class TestHB336(unittest.TestCase):
     """principles-gate and charter-check: a draft saved as cp1252 crashes with a UnicodeDecodeError traceback."""
 
-    @bughunt
     def test_non_utf8_draft_gives_a_message_not_a_traceback(self):  # HB-336
         with tempfile.TemporaryDirectory() as d:
             for script, text, name in (("principles-gate", ADR, "adr-cp1252.md"),
@@ -260,7 +259,6 @@ class TestHB337(unittest.TestCase):
     """charter-check: `initiatives` none gives exit 1 on stderr for every charter fact; `docs` initiatives
     says the initiative doesn't exist, and a charter can't be checked with --initiative."""
 
-    @bughunt
     def test_initiative_facts_with_no_data_read_no_data_exit_0(self):  # HB-337: none / docs -> exit 1
         with tempfile.TemporaryDirectory() as d:
             for entry in (NONE, INI_DOCS):
@@ -269,7 +267,6 @@ class TestHB337(unittest.TestCase):
                                       "--initiative", "unified-checkout")
                 self.assertEqual((code, out), (0, "no data for initiatives"), f"{entry}: {err}")
 
-    @bughunt
     def test_docs_initiatives_still_checks_the_charter(self):  # HB-337: "no initiative unified-checkout"
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d, {"initiatives": INI_DOCS})

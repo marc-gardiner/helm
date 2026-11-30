@@ -23,7 +23,8 @@ The gate is the draft's `## Principles check` section. It passes when:
 
 A key has no data when it is `none`, missing, or not readable as JSON (a `docs`
 source, a Markdown file, an `mcp` source). Exit code 0 on a pass, 1 on a fail
-(each reason printed), 2 when `principles` has no data. Read-only. Standard library only. Importable: gate(text, principles, decisions).
+(each reason printed), 2 when `principles` has no data or the draft can't be read (not UTF-8 text: the message
+names the file, and nothing is gated). Read-only. Standard library only. Importable: gate(text, principles, decisions).
 """
 
 import argparse
@@ -184,6 +185,17 @@ def load_inputs(config=None):
     return pr.get("principles") or [], decisions
 
 
+def read_draft(path):
+    """The draft's text. A file that is not UTF-8 (a Windows editor's cp1252) or can't be opened is a
+    ValueError naming the file, so a caller prints a message, not a traceback."""
+    try:
+        return Path(path).read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise ValueError(f"can't read {path}: not UTF-8 text ({e.reason} at byte {e.start}); save it as UTF-8") from None
+    except OSError as e:
+        raise ValueError(f"can't read {path}: {e.strerror or e}") from None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("draft", help="the draft (Markdown) to check")
@@ -202,7 +214,12 @@ def main(argv=None):
     if not path.is_file():
         print(f"principles-gate: no such draft: {path}")
         return 1
-    result = gate(path.read_text(encoding="utf-8-sig"), principles, decisions)
+    try:
+        text = read_draft(path)
+    except ValueError as e:
+        print(f"principles-gate: {e}")
+        return 2
+    result = gate(text, principles, decisions)
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:

@@ -147,13 +147,16 @@ def api_home(ctx, req):
     health = inventory.config_health(ctx)
     return {
         "config": ctx.summary(),
+        "reports": sum(1 for e in entries if e.get("is_report") or e.get("error")),
+        "output_dir": str(ctx.output_dir),
         "settings": {"horizon_days": s["horizon_days"], "stale_days": s["stale_days"]},
         "decisions": decisions(latest),
         "coming_up": coming_up(ctx, s["horizon_days"]),
         "risks": {"id": risk["id"], "title": risk.get("title"), "as_of": risk.get("as_of"),
                   "summary": risk.get("summary") or []} if risk else None,
         "stale": stale(ctx, latest, s["stale_days"]),
-        "failing": {"failing": checks.failing(ctx), "auto_checks": ctx.auto_checks},
+        # with test data, Home queues the checks it is missing, as the Reports screen does
+        "failing": checks.panel(ctx, start=ctx.auto_checks),
         "config_health": {"errors": len(health.get("errors") or []), "warnings": len(health.get("warnings") or []),
                           "checked_at": health.get("checked_at")},
         "pinned": pinned(ctx, s.get("pinned") or []),

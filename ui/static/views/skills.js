@@ -67,6 +67,7 @@ function card(s) {
       el("span.muted", "Scripts"), chips(s.scripts, ""),
       el("span.muted", "Latest"), latest(s.reports),
     ),
+    el("div.toolbar", el("a", { href: href("run", "new", s.name) }, "Run…")),
   );
 }
 
@@ -102,6 +103,8 @@ async function renderOne(main, name) {
             r.as_of ? el("span.muted", ` · as of ${r.as_of}`) : null)))
         : el("span.muted", "none yet"),
     ),
+    el("div.toolbar", el("a", { href: href("run", "new", s.name) }, el("button.primary", "Run this skill…")),
+      s.uses_mcp ? el("span.muted", "(will be refused: it reads an MCP source)") : null),
     el("h2", "Data it reads"),
     s.unknown_refs.length ? el("p.error", `Not defined in docs/SOURCES.md: ${s.unknown_refs.join(", ")}`) : null,
     table(["Key", "Kind", "Tier", "Files", "check-config"], s.sources.map(r => {

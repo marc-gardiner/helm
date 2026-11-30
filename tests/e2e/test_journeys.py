@@ -7,12 +7,16 @@ some baselines, their `Config: example` line pointed at that config so their Che
 run. No network beyond 127.0.0.1. Skipped (with the reason) when no Chrome or Edge exists.
 """
 
+import http.server
+import json
+import os
 import shutil
 import sys
 import tempfile
 import threading
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -23,6 +27,7 @@ REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "tests" / "baseline"
 REPORTS = ["okr-review-retro.md", "leads-note.md", "flow-audit.md", "risk-scan-leads.md", "ops-calendar.md"]
 SHOTS = Path(tempfile.gettempdir()) / "helm-e2e-shots"
+FAKE_ENV = dict(os.environ, HELM_UI_CLAUDE=str(REPO / "tests" / "ui" / "fake_claude.py"), FAKE_CLAUDE_MODE="success")
 
 
 def make_config(folder, extra=""):
@@ -48,11 +53,12 @@ class Journeys(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="helm-e2e-")
         cls.config, cls.out = make_config(cls.tmp)
-        cls.proc, cls.url = start_server(cls.config)
+        # the fake claude: the Runs screen asks `claude` for its status, and tests never touch the real one
+        cls.proc, cls.url = start_server(cls.config, env=FAKE_ENV)
         drain(cls.proc)
         cls.base = cls.url.split("/?", 1)[0]
         cls.b = Browser().__enter__()
-        cls.b.go(cls.url)  # the token link: swapped for the cookie, then redirected to /
+        cls.b.go(cls.url)  # the token link: the page keeps the token and takes it out of the URL
 
     @classmethod
     def tearDownClass(cls):
@@ -91,7 +97,7 @@ class Journeys(unittest.TestCase):
 
     def test_02_every_nav_screen_loads(self):
         expect = {"Home": "What needs attention", "Reports": "OKR review and retro prep", "Skills": "flow-audit",
-                  "Sources": "finops.cloud-spend", "Figures": "finops-spend"}
+                  "Sources": "finops.cloud-spend", "Figures": "finops-spend", "Runs": "Default model opus"}
         names = self.b.js("[...document.querySelectorAll('#nav a')].map(a => a.innerText.trim())")
         for name in names:
             self.assertIn(name, expect, f"a new nav screen {name!r}: add what it should show")
@@ -139,12 +145,100 @@ class Journeys(unittest.TestCase):
         self.visit("#/sources/okrs", "okrs")
         self.assertIn("shareable", self.b.text("main"))
 
-    def test_08_without_the_token_the_page_is_refused(self):
+    def test_08_without_the_token_the_api_is_refused_and_the_page_says_why(self):
+        token = self.url.split("token=", 1)[1]
+        # the page itself holds no data and loads; every API call needs the X-Helm-Token header
+        with urllib.request.urlopen(self.base + "/", timeout=30) as r:
+            self.assertEqual(r.status, 200)
+        for headers in ({}, {"Cookie": f"helm_ui={token}"}, {"X-Helm-Token": "wrong"}):
+            with self.assertRaises(urllib.error.HTTPError, msg=str(headers)) as cm:
+                urllib.request.urlopen(urllib.request.Request(self.base + "/api/meta", headers=headers), timeout=30)
+            self.assertEqual(cm.exception.code, 403)
+        with urllib.request.urlopen(urllib.request.Request(self.base + "/api/meta", headers={"X-Helm-Token": token}),
+                                    timeout=30) as r:
+            self.assertEqual(r.status, 200)
+        # this browser keeps the token in localStorage (this origin only), not in a cookie or the URL
+        self.assertEqual(self.b.js("document.cookie"), "")
+        self.assertEqual(self.b.js("localStorage.getItem('helm-ui-token')"), token)
+        self.assertNotIn("token", self.b.js("location.href"))
+        # a browser that never opened the link gets one clear message
+        with Browser() as fresh:
+            fresh.go(self.base + "/")
+            fresh.wait_text("Open the link")
+            self.assertIn("Open the link python ui/server.py printed (it has a one-time token).", fresh.text("main"))
+            self.assertEqual([e for e in fresh.errors if "/api/meta" not in e], [])
+
+    def test_09_a_page_on_another_local_port_cannot_use_helm(self):
+        # security.md #1: the session cookie went to every 127.0.0.1 port, and a page on another
+        # port made Helm run a figure script with an <img>. Now there is no cookie, the token sits in
+        # this origin's localStorage, and cross-site requests are refused.
+        token = self.url.split("token=", 1)[1]
+        probe = urllib.parse.quote(json.dumps(["--release", "xport-probe-123"]))
+        page = (f'<!doctype html><title>other</title><link rel="icon" href="data:,"><img src="{self.base}/api/figures/run?script=release-readiness'
+                f'&args={probe}"><script>fetch("{self.base}/api/meta", {{mode: "no-cors", credentials: "include"}})'
+                '.finally(() => { document.title = "done"; });</script>').encode()
+        seen = []
+
+        class Other(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.headers.get("Cookie") or "")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", str(len(page)))
+                self.end_headers()
+                self.wfile.write(page)
+
+            def log_message(self, *a):
+                pass
+
+        other = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Other)
+        other.handle_error = lambda *a: None  # the browser drops its idle keep-alive connections
+        threading.Thread(target=other.serve_forever, daemon=True).start()
         try:
-            urllib.request.urlopen(self.base + "/", timeout=30)
-            self.fail("the page opened without the session cookie")
-        except urllib.error.HTTPError as e:
-            self.assertEqual(e.code, 403)
+            self.b.go(f"http://127.0.0.1:{other.server_address[1]}/")
+            self.b.wait(lambda: self.b.js("document.title") == "done", what="the other page's requests")
+            self.b.pump(1.0)
+            self.assertIsNone(self.b.js("localStorage.getItem('helm-ui-token')"))  # not readable from there
+        finally:
+            other.shutdown()
+            other.server_close()
+        self.assertFalse([c for c in seen if token in c], "the other server got Helm's token")
+        cache = self.out / ".helm-ui" / "cache" / "figures"
+        ran = [f.name for f in cache.glob("*.json") if "xport-probe-123" in f.read_text(encoding="utf-8")] \
+            if cache.is_dir() else []
+        self.assertEqual(ran, [], "the other page made Helm run a figure script")
+        self.b.errors.clear()  # the refused requests from the other page are the point of this test
+        self.b.go(self.base + "/")
+        self.b.hash("#/home")
+        self.b.wait_text("What needs attention")
+
+    def test_10_no_screen_is_wider_than_the_window(self):
+        # usability.md U5: at 390 px every screen was 847 px wide; tables stretched the page at 1024
+        screens = [("#/home", "What needs attention"), ("#/reports", "OKR review and retro prep"),
+                   ("#/skills", "flow-audit"), ("#/sources", "finops.cloud-spend"), ("#/figures", "finops-spend"),
+                   ("#/runs", "Default model opus"), ("#/figures/flow-stats", "Facts"),
+                   ("#/report/flow-audit.md", "Figures"), ("#/report/leads-note.md", "Share"),
+                   ("#/run/new/ops-calendar", "Check and show approval"), ("#/sources/okrs", "okrs"),
+                   ("#/fact/okr.krs", "Fact history")]
+        wide = []
+        try:
+            for width in (390, 1024, 1400):
+                self.b.viewport(width)
+                for h, needle in screens:
+                    self.visit(h, needle)
+                    self.b.pump(0.5)
+                    sw, cw = self.b.js("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+                    if sw > cw:
+                        wide.append(f"{width}px {h}: page is {sw}px wide in a {cw}px window")
+                # the tall wrapped top bar scrolls away on a narrow screen; it stays put on a wide one
+                position = self.b.js("getComputedStyle(document.querySelector('.topbar')).position")
+                if position != ("static" if width == 390 else "sticky"):
+                    wide.append(f"{width}px: the top bar is {position}")
+                # a long --config path is cut short; the whole path is in the badge's title
+                self.assertIn("e2e.config.toml", self.b.js("document.querySelector('.badge.config').title"))
+        finally:
+            self.b.viewport(None)
+        self.assertEqual(wide, [], "\n".join(wide))
 
 
 @unittest.skipUnless(find_browser(), "no Chrome or Edge installed")
@@ -153,7 +247,7 @@ class RealData(unittest.TestCase):
         tmp = tempfile.mkdtemp(prefix="helm-e2e-real-")
         try:
             cfg, out = make_config(tmp, '\n"zz.real-system" = { kind = "command", run = "git log -1" }\n')
-            proc, url = start_server(cfg)
+            proc, url = start_server(cfg, env=FAKE_ENV)
             drain(proc)
             try:
                 with Browser() as b:

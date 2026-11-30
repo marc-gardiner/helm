@@ -2,6 +2,43 @@
 
 ## [Unreleased]
 
+### Local UI, Phase 2 (run skills), 2026-11-30
+
+Skills can now be run from the UI: pick a skill, see what it may read and what it may cost, approve, and watch it work. The run is Claude Code on Opus with a $3 cap, allowed to read, run Helm's own scripts and write only to the report folder; the reports it writes are checked the same way as any other. The first real run (`ops-calendar`) cost $0.79 and both its reports passed their checks.
+
+#### Added
+
+- **`ui/helm_ui/runs.py`**: plan and refusals (no `claude`, signed out, a run already going, config errors, a W1 on a key the skill reads, an MCP source, an unwritable `output_dir`), the `claude -p` command (`dontAsk`, project settings only, no MCP servers, an `Edit(...)` rule for `output_dir`, `--max-budget-usd`, `--session-id`, Opus), progress over SSE, a time limit and Cancel that kill the whole process tree on Windows, `interrupted` / orphaned runs after a restart, and claims/drift/share checks on every report a run wrote. Records in `<output_dir>/.helm-ui/runs/`.
+- **Run form and approval card** (`views/run.js`) and a **Runs** screen (`views/runs.js`); Run links on the Skills screen.
+- **`tests/ui/test_runs.py`** with a fake `claude` (`tests/ui/fake_claude.py`): success, denial, no report, check failure, budget, timeout, cancel, signed out, W1 and MCP refusals, the exact command.
+- **`tests/e2e/test_run_journey.py`**: a fake-claude run from the Skills screen to its result in a real browser, and the signed-out form.
+
+#### Fixed
+
+Four testing agents (security, numbers, runs, usability) tried to break the UI before merge and found 71 problems. These are the 6 high and 24 medium ones, each with a regression test:
+
+- **Sign-in no longer leaks to other programs on your machine.** The session token is sent as a header, not a cookie (cookies on 127.0.0.1 reach every port), and requests started by any other web page, another local port included, are refused.
+- **Editing the config while the UI runs takes effect on the next request.** If it starts reading real data, nothing runs on page load any more and the REAL DATA banner appears. With no `today` in the config, the date moves on at midnight.
+- **A run always ends with a status.** Before, something failing while a run was wrapped up (a record file held open, a bad setting, an odd result) left it "running" forever and blocked every new run. Bad settings now fall back to the defaults.
+- **Cancel and the time limit kill everything a run started**, including processes whose parent already exited, using a Windows Job Object. A run also ends as soon as Claude Code exits, even if something it started still holds its output open.
+- **Cancel never kills an unrelated program** that reused an old run's process id: a run record keeps the process's start time, and a process that can't be shown to be the same one is marked "interrupted". After a restart, a run still going counts as running, so a second one can't start beside it.
+- **A run can't fake the UI's own check results.** It is denied writes under `.helm-ui/`, and anything it changed there anyway is deleted and the run flagged.
+- A run is refused if the config changed between planning and approving it; a change during the run is noted. An unexpected line in a run's output is shown as raw text instead of breaking the run or its page. The Runs list survives parallel loads and damaged records.
+- Skill mode buttons fill in only the mode's literal words; a plan whose arguments still hold `<…>` or `[…]` is refused.
+- **Home's "Checks failing" tells the truth:** it queues missing checks with test data, says "Checking N reports…", marks results from an older version as stale, lists reports not yet checked, and refreshes when the checks finish. Its drift status notices edits to any Markdown file drift-check reads.
+- **Drift is one pass over the reports:** 300 reports take seconds instead of a minute or more per page.
+- A report's Figures rows are matched to their check results by fact id and value, and results from an older version are greyed as stale, so a changed number can't show a green `ok`.
+- A share-check pass counts only for the config it ran under; changing the config turns Copy Markdown off until it is checked again.
+- **Opening a report no longer runs a Check that points outside the repo and output folder**, or at a network or drive-relative path; it shows as refused with the reason.
+- A report not saved as UTF-8 is listed as a report with a "not UTF-8" error and shows on Home.
+- The Figure explorer refuses network paths without reaching for them, says which argument a script needs instead of opening on a usage error, and explains that `--fact` belongs in the fact filter.
+- Every screen fits a phone-width or narrow window; dark mode is readable (every text-on-fill pair at least 4.5:1); the Reports Config column shows a short name; empty folders say "No reports yet — run a skill"; a stray "null" after a passing share-check is gone.
+- The server reads and drops a refused request's body before answering, so Windows doesn't reset the connection before the 403 arrives, and its own error pages carry the same security headers.
+
+#### Changed
+
+- **`plans/helm-ui.md`**: task 2.0's findings ("The command", allowed tools, "Verified at build time") and "As built: Phase 2"; the security section for the header token; "After testing" for what the fixes changed.
+
 ### Local UI, Phase 1 (read-only), 2026-11-30
 
 `python ui/server.py` opens a local web page over everything Helm already produces: what needs you this week, every report with its sharing tier and whether its numbers still check out, the sources and skills, live figures from the scripts, and one fact's history across reports. It runs only on this machine, adds no numbers of its own, and never changes a source or a report (`plans/helm-ui.md`, tasks 1.1–1.7).

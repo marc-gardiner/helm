@@ -267,6 +267,17 @@ class Browser:
         if not ok:
             raise AssertionError(f"nothing matches {selector}")
 
+    def viewport(self, width=None, height=1000, dark=None):
+        """Emulate a window `width` px wide (None: back to the real window), and the dark or light
+        colour scheme (None: the system's)."""
+        if width is None:
+            self.call("Emulation.clearDeviceMetricsOverride")
+        else:
+            self.call("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1,
+                      mobile=width < 600)
+        scheme = "" if dark is None else ("dark" if dark else "light")
+        self.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": scheme}])
+
     def screenshot(self, path):
         data = self.call("Page.captureScreenshot", format="png")["data"]
         Path(path).write_bytes(base64.b64decode(data))

@@ -1,17 +1,25 @@
-"""The request guard: loopback Host only, a per-session token cookie, same-origin POSTs, strict headers.
+"""The request guard: loopback Host only, a per-session token in a header, same-origin only, strict headers.
 
-plans/helm-ui.md, "Security and privacy". The browser is opened at /?token=<t>; the
-server swaps the token for an HttpOnly, SameSite=Strict cookie and redirects to strip it.
-Every other request without that cookie gets 403. A Host other than 127.0.0.1:<port> or
-localhost:<port> gets 403 (DNS rebinding); a POST whose Origin isn't this server gets 403
-(cross-site requests). No CORS headers are ever sent.
+plans/helm-ui.md, "Security and privacy". The browser is opened at /?token=<t>. The page
+(static, no data) reads the token, keeps it in localStorage (scoped to this origin, so to
+this port), strips it from the address bar, and sends it as the `X-Helm-Token` header on
+every /api request. No cookie is used: cookies are scoped by host, not port, so a cookie
+for 127.0.0.1 would reach every other server on 127.0.0.1, and SameSite would not stop a
+page on another local port (it is the same site).
+
+Every /api request needs the header (constant-time compare). Any request whose
+`Sec-Fetch-Site` is present and not `same-origin`/`none` gets 403, so a page on another
+origin can't make the browser call the API (or load anything else) here. A Host other
+than 127.0.0.1:<port> or localhost:<port> gets 403 (DNS rebinding); an Origin that isn't
+this server gets 403, and every POST needs one. OPTIONS (a CORS preflight) gets 403. No
+CORS headers are ever sent. Static files carry no data and load without the token.
 """
 
 import hmac
 import secrets
-from http.cookies import CookieError, SimpleCookie
 
-COOKIE = "helm_ui"
+TOKEN_HEADER = "X-Helm-Token"
+AUTH_MESSAGE = "Open the link `python ui/server.py` printed (it has a one-time token)"
 
 # Mermaid writes <style> into the SVGs it draws, so styles allow 'unsafe-inline'; nothing
 # else does. default-src 'self' keeps every fetch, image and font on this server.
@@ -29,6 +37,8 @@ HEADERS = {
     "Cross-Origin-Resource-Policy": "same-origin",
 }
 
+SAME_ORIGIN_FETCH = {"same-origin", "none"}
+
 
 class Guard:
     def __init__(self, port, token=None):
@@ -44,22 +54,19 @@ class Guard:
         return (headers.get("Host") or "").strip().lower() in self.hosts
 
     def token_ok(self, value):
-        return bool(value) and hmac.compare_digest(str(value), self.token)
+        """Constant-time compare of bytes (a str compare raises on non-ASCII text)."""
+        if not isinstance(value, str) or not value:
+            return False
+        return hmac.compare_digest(value.strip().encode("utf-8", "surrogateescape"), self.token.encode("ascii"))
 
-    def cookie_ok(self, headers):
-        raw = headers.get("Cookie")
-        if not raw:
-            return False
-        try:
-            jar = SimpleCookie()
-            jar.load(raw)
-        except CookieError:
-            return False
-        morsel = jar.get(COOKIE)
-        return morsel is not None and self.token_ok(morsel.value)
+    def header_ok(self, headers):
+        return self.token_ok(headers.get(TOKEN_HEADER))
+
+    def fetch_site_ok(self, headers):
+        """Sec-Fetch-Site, when the browser sends it, must say the request came from this page
+        (same-origin) or from the person (none: typed, bookmarked, opened from the terminal)."""
+        site = headers.get("Sec-Fetch-Site")
+        return site is None or site.strip().lower() in SAME_ORIGIN_FETCH
 
     def origin_ok(self, headers):
         return (headers.get("Origin") or "").strip().lower() in self.origins
-
-    def set_cookie(self):
-        return f"{COOKIE}={self.token}; HttpOnly; SameSite=Strict; Path=/"

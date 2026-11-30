@@ -4,7 +4,8 @@ Every other module in helm_ui/ registers its endpoints with @route and is import
 start-up by load_modules(), so a new screen's API needs no change to server.py.
 
 Rules this file enforces for the whole UI (plans/helm-ui.md, "Security and privacy"):
-- the config is fixed for the server's life and passed to every subprocess as HELM_CONFIG;
+- the config file is fixed for the server's life (its contents are re-read when it changes)
+  and passed to every subprocess as HELM_CONFIG;
 - subprocesses get an argument list (never a shell), sys.executable, cwd = repo root;
 - the UI writes only under <output_dir>/.helm-ui/, never a .md file (drift-check reads every .md).
 Standard library only.
@@ -18,6 +19,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import tomllib
 from pathlib import Path
 
@@ -131,7 +133,13 @@ def same_path(a, b):
 
 
 class Context:
-    """The config in force and what follows from it. Fixed for the server's life."""
+    """The config in force and what follows from it.
+
+    The config *file* is fixed for the server's life (restart to switch), but its contents are
+    re-read whenever the file changes (mtime or size, one stat per use): an edit that makes it read
+    real data turns automatic checks off from the next request on, and an edit to output_dir or
+    today shows at once. `today` is the config's `today`, else the real date at the time of asking
+    (a server left running past midnight moves on with the scripts)."""
 
     def __init__(self, config_arg=None):
         path, how = cc.choose_config(config_arg)
@@ -143,18 +151,76 @@ class Context:
             self.label = "local"
         else:
             self.label = cc.shown(self.config_path)
-        self.config_error = None
+        self._reload_lock = threading.Lock()
+        self._loaded = None  # (signature, state) of the last read
+        self.reload()
+
+    # -- re-reading the config when it changes --
+
+    def _signature(self):
         try:
-            self.config = tomllib.loads(self.config_path.read_bytes().decode("utf-8-sig"))
-        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
-            self.config, self.config_error = {}, f"can't read the config: {e}"
-        self.today = self._today()
-        self.output_dir = cc.resolve_path(self.config.get("output_dir") or ".untracked/").resolve()
-        self.state_dir = self.output_dir / ".helm-ui"
-        self.real_data = cc.real_data_reasons(self.config, self.config_path) if not self.config_error else []
+            st = self.config_path.stat()
+        except OSError:
+            return None
+        return (st.st_mtime_ns, st.st_size)
+
+    def reload(self):
+        """Re-read the config if its file changed since the last read (a stat; cheap). Returns the
+        state in force: {config, config_error, today, output_dir, real_data}. The signature is taken
+        before the read, so a file that changes while it is read is read again on the next use."""
+        sig = self._signature()
+        loaded = self._loaded
+        if loaded is not None and loaded[0] == sig:
+            return loaded[1]
+        with self._reload_lock:
+            loaded = self._loaded
+            if loaded is not None and loaded[0] == sig:
+                return loaded[1]
+            config_error = None
+            try:
+                config = tomllib.loads(self.config_path.read_bytes().decode("utf-8-sig"))
+            except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+                config, config_error = {}, f"can't read the config: {e}"
+            state = {
+                "config": config, "config_error": config_error,
+                "today": self._config_today(config),
+                "output_dir": cc.resolve_path(config.get("output_dir") or ".untracked/").resolve(),
+                "real_data": cc.real_data_reasons(config, self.config_path) if not config_error else [],
+            }
+            self._loaded = (sig, state)  # one assignment: a reader sees the old state or the new, never a mix
+            return state
+
+    @property
+    def config(self):
+        return self.reload()["config"]
+
+    @property
+    def config_error(self):
+        return self.reload()["config_error"]
+
+    @property
+    def output_dir(self):
+        return self.reload()["output_dir"]
+
+    @property
+    def state_dir(self):
+        return self.output_dir / ".helm-ui"
+
+    @property
+    def real_data(self):
+        return self.reload()["real_data"]
+
+    @property
+    def today(self):
+        """The config's `today`, else the real date now (worked out per use, not at start-up)."""
+        return self.reload()["today"] or dt.date.today()
 
     def _today(self):
-        t = self.config.get("today")
+        return self.today
+
+    @staticmethod
+    def _config_today(config):
+        t = config.get("today")
         if isinstance(t, dt.datetime):
             return t.date()
         if isinstance(t, dt.date):
@@ -164,17 +230,20 @@ class Context:
                 return dt.date.fromisoformat(t[:10])
             except ValueError:
                 pass
-        return dt.date.today()
+        return None
 
     @property
     def auto_checks(self):
-        """Re-checks and live figures run on page load only for test data (decision 2)."""
+        """Re-checks and live figures run on page load only for test data (decision 2). Asked per
+        use, so a config edited to read real data stops them from the next request on."""
         return not self.real_data
 
     def summary(self):
+        state = self.reload()
         return {"label": self.label, "path": cc.shown(self.config_path), "how": self.how,
-                "today": self.today.isoformat(), "output_dir": cc.shown(self.output_dir),
-                "real_data": self.real_data, "auto_checks": self.auto_checks, "error": self.config_error}
+                "today": (state["today"] or dt.date.today()).isoformat(), "output_dir": cc.shown(state["output_dir"]),
+                "real_data": state["real_data"], "auto_checks": not state["real_data"],
+                "error": state["config_error"]}
 
     # -- subprocesses --
 
@@ -216,24 +285,90 @@ class Context:
         return p
 
     def write_state(self, rel, data):
-        """Write JSON to <output_dir>/.helm-ui/<rel> atomically (os.replace)."""
-        p = self._state_path(rel)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_name(p.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
-        os.replace(tmp, p)
+        """Write JSON to <output_dir>/.helm-ui/<rel> atomically (os.replace). Each write has its own temp
+        file, writers to one path take turns (a lock per path), and os.replace is retried for a moment on
+        PermissionError: Windows refuses it while another process (a reader, antivirus) has the file open."""
+        text = json.dumps(data, indent=2, ensure_ascii=False, default=str)
+        with _state_lock(self.state_dir / rel):  # before resolving: resolve() mid-replace can go wrong on Windows
+            p = self._state_path(rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_name(f"{p.name}.{os.getpid()}-{_uuid.uuid4().hex[:12]}.tmp")
+            try:
+                tmp.write_text(text, encoding="utf-8")
+                _retry(lambda: os.replace(tmp, p))
+            finally:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+            _note_own_write(p)
         return p
 
     def append_state(self, rel, line):
         """Append one JSON line to <output_dir>/.helm-ui/<rel>."""
-        p = self._state_path(rel)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "a", encoding="utf-8") as f:
-            f.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
+        text = json.dumps(line, ensure_ascii=False, default=str) + "\n"
+        with _state_lock(self.state_dir / rel):
+            p = self._state_path(rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+
+            def write():
+                with open(p, "a", encoding="utf-8") as f:
+                    f.write(text)
+            _retry(write)
+            _note_own_write(p)
         return p
 
     def read_state(self, rel, default=None):
+        """The JSON at <output_dir>/.helm-ui/<rel>, or `default` when it is missing or can't be read."""
         try:
-            return json.loads(self._state_path(rel).read_text(encoding="utf-8"))
+            with _state_lock(self.state_dir / rel):
+                p = self._state_path(rel)
+                return json.loads(_retry(lambda: p.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             return default
+
+
+# -- state files: one writer at a time per path, retries, the UI's own writes --
+# (used by Context.write_state / append_state / read_state above)
+
+import threading as _threading  # noqa: E402
+import time as _time  # noqa: E402
+import uuid as _uuid  # noqa: E402
+
+_state_locks = {}
+_state_locks_guard = _threading.Lock()
+_own_writes = {}  # resolved path -> (mtime_ns, size) just after the UI's last write to it
+
+
+def _state_lock(path):
+    """A process-wide lock for one state file (re-entrant, so a reader inside a writer is fine)."""
+    key = os.path.normcase(os.path.abspath(path))  # no disk access, so it can't race a writer
+    with _state_locks_guard:
+        return _state_locks.setdefault(key, _threading.RLock())
+
+
+def _retry(fn, tries=40, pause=0.05):
+    """fn(), retried for about two seconds while Windows says PermissionError (the file is open elsewhere)."""
+    for i in range(tries):
+        try:
+            return fn()
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            _time.sleep(pause)
+
+
+def _note_own_write(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return
+    with _state_locks_guard:
+        _own_writes[os.path.normcase(str(path))] = (st.st_mtime_ns, st.st_size)
+
+
+def own_write(path):
+    """(mtime_ns, size) of the UI's last write to `path` in this process, or None. A state file whose
+    stat matches this was last written by the UI itself, not by something else."""
+    with _state_locks_guard:
+        return _own_writes.get(os.path.normcase(str(path)))

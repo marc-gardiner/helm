@@ -2,6 +2,7 @@
 // drift, and the share checks. Reached by #/report/<id>; not in the nav.
 // The UI never edits a report and computes no numbers: "live" is what the row's Check printed.
 import { api, clear, el, errorBox, href, post, setTrustedHtml, statusBadge, tierBadge, when } from "../lib.js";
+import { configMoved } from "./home.js";
 
 export const nav = null;
 
@@ -10,14 +11,16 @@ let timer = null;
 
 const apiPath = id => id.split("/").map(encodeURIComponent).join("/");
 
-export async function render(main, args) {
+export async function render(main, args, app) {
   if (timer) { clearTimeout(timer); timer = null; }
   const id = args.join("/");
   if (!id) { clear(main, el("p", "No report named. ", el("a", { href: "#/reports" }, "Browse reports"))); return; }
   const [rep, chk] = await Promise.all([api(`/api/reports/${apiPath(id)}`), api(`/api/checks/${apiPath(id)}`)]);
+  if (configMoved(app, chk.real_data)) return;
   const root = el("article.report-view");
   clear(main, root);
 
+  if (rep.error) root.append(el("div.error.file-error", rep.error));
   if (rep.tier === "private") {
     root.append(el("div.private-band", "Private tier — for you only. No share action is offered for this report."));
   }
@@ -62,7 +65,7 @@ function headerStrip(rep) {
   } else {
     strip.append(el("span.badge.no-header", { title: "No Config: or Tier: line: not a Helm report header" }, "no header"));
   }
-  strip.append(
+  add(strip,
     rep.skill !== "unmatched" ? el("span.muted", "Skill: ", el("strong", rep.skill)) : el("span.muted", "Skill: unmatched"),
     rep.pillar ? el("span.muted", `Pillar ${rep.pillar}`) : null,
     el("span.muted", `Modified ${when(rep.modified)}`),
@@ -102,32 +105,38 @@ function figures(rep, chk) {
   if (c.message) bar.append(el("span.muted", c.message));
   out.push(bar);
 
-  const byLine = {};
-  for (const r of c.rows || []) (byLine[r.line] = byLine[r.line] || []).push(r);
+  const resultsFor = matchRows(c.rows || []);
+  const old = !!c.stale;  // these results are from an earlier version of the file or config
+  const busy = ["queued", "checking"].includes(c.state);
   const t = el("table.figures");
   t.append(el("thead", el("tr", ["Fact id", "Figure", "Value", "Source", "Check", "Live", "Status"].map(h => el("th", h)))));
   const tb = el("tbody");
   for (const f of rep.figures) {
-    const results = byLine[f.line] || [];
+    const results = resultsFor(f);
     const live = results.find(r => r.live !== null && r.live !== undefined);
-    const words = results.map(r => r.status);
-    const bad = words.some(w => BAD.includes(w));
+    const bad = !old && results.some(r => BAD.includes(r.status));
     const statusCell = el("td");
-    if (["queued", "checking"].includes(c.state) && !results.length) statusCell.append(el("span.badge.status-checking", "checking…"));
-    else if (!results.length) statusCell.append(el("span.muted", c.state === "other config" ? "not re-run" : "—"));
+    if (busy) statusCell.append(el("span.badge.status-checking", "checking…"), " ");
+    if (!results.length && !busy) {
+      statusCell.append(el("span.muted", c.state === "other config" ? "not re-run" : old ? "not checked" : "—"));
+    }
+    const shown = old ? el("span.stale-result", { title: "From a check of an earlier version of this file or config" }) : statusCell;
     for (const r of results) {
       const b = statusBadge(r.status);
       if (r.detail) b.title = r.detail;
-      statusCell.append(b, " ");
-      if (r.detail && r.status !== "unchecked") statusCell.append(el("div.muted.small", r.detail));
+      shown.append(b, " ");
+      if (r.detail && r.status !== "unchecked") shown.append(el("div.muted.small", r.detail));
     }
-    tb.append(el(`tr${bad ? ".row-bad" : ""}`,
+    if (old && results.length) statusCell.append(shown, el("span.badge.status-stale", "stale"));
+    tb.append(el(`tr${bad ? ".row-bad" : ""}${old && results.length ? ".row-stale" : ""}`,
       el("td", f.fact_id ? el("a", { href: href("fact", f.fact_id), title: "This fact across reports" }, el("code", f.fact_id)) : ""),
       el("td", f.figure || ""),
       el("td", f.value || ""),
       el("td", f.source || ""),
       el("td", f.check ? el("code.small", f.check) : el("span.muted", "none")),
-      el("td", live ? el("span", { title: c.checked_at ? `Checked ${when(c.checked_at)}` : "" }, live.live) : el("span.muted", "—")),
+      el("td", live ? el(old ? "span.stale-result" : "span",
+        { title: c.checked_at ? `Checked ${when(c.checked_at)}${old ? ", an earlier version (stale)" : ""}` : "" }, live.live)
+        : el("span.muted", "—")),
       statusCell));
   }
   t.append(tb);
@@ -141,6 +150,22 @@ function figures(rep, chk) {
     out.push(d);
   }
   return out;
+}
+
+// Results of a check, matched to the Figures rows by fact id and value (not by line number: a
+// row added or moved since the check must not borrow another row's result). A row's results
+// (a duplicate note and its own status) stay together; equal rows take them in order.
+function matchRows(rows) {
+  const groups = [];
+  let last = null;
+  for (const r of rows) {
+    if (last && last.line === r.line) last.items.push(r);
+    else { last = { line: r.line, items: [r] }; groups.push(last); }
+  }
+  const queue = {};
+  const key = r => JSON.stringify([r.fact_id || "", String(r.value || "").trim()]);
+  for (const g of groups) (queue[key(g.items[0])] = queue[key(g.items[0])] || []).push(g.items);
+  return f => (queue[key(f)] || []).shift() || [];
 }
 
 function claimsSummary(c) {
@@ -213,15 +238,21 @@ function share(rep, chk, redraw) {
     });
     row.append(check, " ", copy, " ");
     if (res) {
-      row.append(res.passed ? el("span.badge.status-pass", `safe for the ${audience}`) : el("span.badge.status-fail", "not safe to share"),
+      add(row, res.passed ? el("span.badge.status-pass", `safe for the ${audience}`) : el("span.badge.status-fail", "not safe to share"),
         el("span.muted", ` checked ${when(res.checked_at)}`),
-        res.current ? null : el("span.badge.status-stale", " file changed since"));
+        res.current ? null : el("span.badge.status-stale", res.changed === "config" ? " config changed since" : " file changed since"));
       if (res.reasons && res.reasons.length) row.append(el("ul.reasons", res.reasons.map(r => el("li", r))));
       if (res.leak_output && res.leak_output.length) row.append(el("pre.small", res.leak_output.join("\n")));
     }
     box.append(row);
   }
   return box;
+}
+
+// Node.append() writes null as the text "null"; this skips it, as el() does.
+function add(node, ...kids) {
+  for (const k of kids) if (k !== null && k !== undefined && k !== false) node.append(k);
+  return node;
 }
 
 async function copyText(text, near) {

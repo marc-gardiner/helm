@@ -17,6 +17,7 @@ when all answer. Standard library only. Spec: plans/helm-ui.md.
 
 import argparse
 import http.server
+from http import HTTPStatus
 import json
 import mimetypes
 import shutil
@@ -31,7 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helm_ui import core  # noqa: E402
 from helm_ui.core import HttpError, Request, Response, Stream  # noqa: E402
-from helm_ui.security import HEADERS, Guard  # noqa: E402
+from helm_ui.security import AUTH_MESSAGE, HEADERS, TOKEN_HEADER, Guard  # noqa: E402
 
 MAX_BODY = 1_000_000
 TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -55,7 +56,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):  # never log a URL (it may carry the token)
         if not self.server.quiet:
-            sys.stderr.write(f"{self.command} {self.path.split('?')[0]} {args[1] if len(args) > 1 else ''}\n")
+            path = (getattr(self, "path", "") or "").split("?")[0]
+            sys.stderr.write(f"{getattr(self, 'command', '')} {path} {args[1] if len(args) > 1 else ''}\n")
 
     def do_GET(self):
         self.dispatch("GET")
@@ -63,47 +65,87 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         self.dispatch("POST")
 
-    def do_HEAD(self):
-        self.send_plain(405, "method not allowed")
+    def do_OPTIONS(self):
+        self.dispatch("OPTIONS")
 
-    do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_HEAD
+    def do_HEAD(self):
+        self.dispatch("HEAD")
+
+    do_PUT = do_DELETE = do_PATCH = do_HEAD
+
+    def send_error(self, code, message=None, explain=None):
+        """http.server's own errors (a bad request line, a too-long URL, too many headers) are
+        sent before dispatch runs: give them the same headers and JSON body as every other answer."""
+        self.close_connection = True
+        if self.request_version in ("", "HTTP/0.9"):
+            self.request_version = "HTTP/1.0"  # an unparsed request line: still send the headers
+        try:
+            self.send_json_error(code, message or HTTPStatus(code).phrase)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, ValueError):
+            pass
 
     # -- the guard --
 
+    def drain_body(self):
+        """Read and drop a request body we refused before reading. Closing a socket with unread
+        data makes Windows send a reset, which can reach the client before our answer does."""
+        self.close_connection = True
+        raw = (self.headers.get("Content-Length") or "0").strip() if self.headers else "0"
+        if raw.isdigit() and 0 < int(raw) <= MAX_BODY:
+            try:
+                self.rfile.read(int(raw))
+            except OSError:
+                pass
+
     def dispatch(self, method):
         guard, ctx = self.server.guard, self.server.ctx
-        url = urllib.parse.urlsplit(self.path)
-        path = urllib.parse.unquote(url.path)
-        query = {k: v[0] for k, v in urllib.parse.parse_qs(url.query, keep_blank_values=True).items()}
+        self._body_read = False
         try:
             if not guard.host_ok(self.headers):
                 raise HttpError(403, "wrong Host")
-            if method == "GET" and path == "/" and "token" in query:
-                if not guard.token_ok(query["token"]):
-                    raise HttpError(403, "bad token")
-                return self.send(Response(b"", 303, "text/plain", {"Location": "/", "Set-Cookie": guard.set_cookie()}))
-            if not guard.cookie_ok(self.headers):
-                raise HttpError(403, "open the UI from the link the server printed")
+            if not guard.fetch_site_ok(self.headers):
+                raise HttpError(403, "cross-site request refused")
+            if self.headers.get("Origin") is not None and not guard.origin_ok(self.headers):
+                raise HttpError(403, "cross-site request refused")
+            if method == "OPTIONS":
+                raise HttpError(403, "no cross-origin requests (no CORS)")
+            if method not in ("GET", "POST"):
+                raise HttpError(405, "method not allowed")
+            if "\x00" in self.path or "%00" in self.path:
+                raise HttpError(404, "not found")
+            url = urllib.parse.urlsplit(self.path)
+            path = urllib.parse.unquote(url.path)
+            query = {k: v[0] for k, v in urllib.parse.parse_qs(url.query, keep_blank_values=True).items()}
+            if not path.startswith("/api/"):
+                # static files: the page, its scripts and styles; no data, so no token needed.
+                # The page reads ?token= itself (static/lib.js) and sends it as a header.
+                if method != "GET":
+                    raise HttpError(405, "method not allowed")
+                return self.send_static(path)
+            if not guard.header_ok(self.headers):
+                raise HttpError(403, AUTH_MESSAGE)
             if method == "POST" and not guard.origin_ok(self.headers):
                 raise HttpError(403, "cross-site request refused")
             body = b""
             if method == "POST":
-                n = int(self.headers.get("Content-Length") or 0)
+                raw = (self.headers.get("Content-Length") or "0").strip()
+                if not raw.isdigit():
+                    raise HttpError(400, "bad Content-Length")
+                n = int(raw)
                 if n > MAX_BODY:
                     raise HttpError(413, "body too large")
                 body = self.rfile.read(n) if n else b""
-            if path.startswith("/api/"):
-                fn, params = core.find_route(method, path)
-                result = fn(ctx, Request(method, path, query, params, body, self.headers))
-                if isinstance(result, Stream):
-                    return self.send_stream(result)
-                if not isinstance(result, Response):
-                    result = core.json_response(result)
-                return self.send(result)
-            if method != "GET":
-                raise HttpError(405, "method not allowed")
-            return self.send_static(path)
+                self._body_read = True
+            fn, params = core.find_route(method, path)
+            result = fn(ctx, Request(method, path, query, params, body, self.headers))
+            if isinstance(result, Stream):
+                return self.send_stream(result)
+            if not isinstance(result, Response):
+                result = core.json_response(result)
+            return self.send(result)
         except HttpError as e:
+            if method != "GET" and not self._body_read:
+                self.drain_body()  # refused before the body was read
             return self.send_json_error(e.status, e.message)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return None
@@ -179,23 +221,21 @@ def smoke_config(folder):
 
 
 class Client:
-    """A tiny HTTP client for --smoke and the tests: does the token exchange, keeps the cookie."""
+    """A tiny HTTP client for --smoke and the tests: sends the token as the X-Helm-Token header,
+    as the page does (static/lib.js). auth=False leaves it off."""
 
     def __init__(self, server):
         import http.client
         self._hc = http.client
         self.server = server
         self.host = f"127.0.0.1:{server.server_address[1]}"
-        self.cookie = None
-        status, headers, _ = self.request("GET", f"/?token={server.guard.token}", cookie=False)
-        jar = headers.get("Set-Cookie", "")
-        self.cookie = jar.split(";", 1)[0] if status == 303 else None
+        self.token = server.guard.token
 
-    def request(self, method, path, body=None, headers=None, cookie=True):
+    def request(self, method, path, body=None, headers=None, auth=True):
         conn = self._hc.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=120)
         h = {"Host": self.host}
-        if cookie and self.cookie:
-            h["Cookie"] = self.cookie
+        if auth:
+            h[TOKEN_HEADER] = self.token
         if method == "POST":
             h["Origin"] = f"http://{self.host}"
             h["Content-Type"] = "application/json"

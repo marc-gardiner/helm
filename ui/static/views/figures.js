@@ -45,7 +45,7 @@ export async function render(main, args, app) {
 }
 
 function showScript(box, s, argText, real, ttl) {
-  const input = el("input.fig-args", { type: "text", value: argText, placeholder: "arguments (no --json, no --config)",
+  const input = el("input.fig-args", { type: "text", value: argText, placeholder: "arguments (no --json, --fact or --config)",
     "aria-label": "Arguments", spellcheck: "false" });
   const out = el("div.fig-result");
   const go = async refresh => {
@@ -91,6 +91,12 @@ function tierLine(r) {
 
 function showResult(out, r, real) {
   if (r.refused) { clear(out, el("div.error", el("strong", "Refused. "), r.error)); return; }
+  if (r.needs_args) {
+    // the script needs an argument: say which, instead of argparse's raw usage error
+    clear(out, el("div.fig-needs", r.needs_args),
+      r.error ? el("details", el("summary", "What the script printed"), el("pre", r.error)) : null);
+    return;
+  }
   if (r.not_run) {
     clear(out, el("p.muted", real ? "Not run yet. Press Run to run it now (it reads real data)." : "Not run yet."));
     return;

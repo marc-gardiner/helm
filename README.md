@@ -56,12 +56,23 @@ same config as the skills (`--config`, else `HELM_CONFIG`, else the local config
 else the example) and keeps it until restart.
 
 Safety rules: it binds `127.0.0.1` only and is never hosted; the browser opens a
-one-time token link and every request needs that session's cookie; it makes no
+one-time token link, the page keeps the token for that port only and sends it with every request (no cookie, so other local programs never see it); it makes no
 outbound connection (Mermaid is vendored in `ui/static/vendor/`); it computes no
 numbers (every figure is a script's fact or a report's Figures row); it writes only
 under `<output_dir>/.helm-ui/` and never a `.md`; with a config that reads real data
 nothing runs on page load (re-checks run on click); and a copy for the leads or your
 manager is offered only after `share-check.py` passes. Spec: `plans/helm-ui.md`.
+
+**Running a skill from the UI** (Skills → a card → Run): the UI checks the config and
+the skill's sources, shows an approval card (the strictest tier it may read, the
+model, Opus by default, and the budget cap, $3 by default), then runs `claude -p
+"/<skill> <args>"` in the background with a fixed allow list: read tools, `python
+scripts/*`, and writes inside `output_dir` only. Progress streams to the page; the
+reports it writes are found by diffing `output_dir` and checked with claims-check,
+drift-check and (for `--share`) share-check. One run at a time; skills that read an
+MCP source are refused (run those in a terminal session). Every run keeps its Claude
+Code session, so `claude --resume <id>` picks it up by hand. Records live in
+`<output_dir>/.helm-ui/runs/`.
 
 ## Layout
 

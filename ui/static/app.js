@@ -8,10 +8,14 @@ import { api, clear, el, errorBox } from "./lib.js";
 const app = { meta: null, views: {} };
 
 async function start() {
+  scrollTables(document.getElementById("view"));
   try {
     app.meta = await api("/api/meta");
   } catch (e) {
-    clear(document.getElementById("view"), errorBox(e));
+    // 403 here means no token, or one from another server: say how to get the right one.
+    clear(document.getElementById("view"), e.status === 403
+      ? el("div.error.auth", "Open the link ", el("code", "python ui/server.py"), " printed (it has a one-time token).")
+      : errorBox(e));
     return;
   }
   topbar(app.meta.config);
@@ -43,6 +47,25 @@ function topbar(cfg) {
       el("span.muted", `(${cfg.real_data.join("; ")})`));
     box.append(el("span.badge.realdata-badge", "real data"));
   }
+}
+
+// A wide table scrolls inside its own box instead of stretching the page: every table a
+// screen draws (or a report's HTML holds) is wrapped in div.table-scroll as it is added.
+function scrollTables(root) {
+  const wrap = t => {
+    const parent = t.parentElement;
+    if (!parent || parent.classList.contains("table-scroll")) return;
+    const box = el("div.table-scroll");
+    parent.insertBefore(box, t);
+    box.append(t);
+  };
+  new MutationObserver(records => {
+    for (const r of records) for (const n of r.addedNodes) {
+      if (n.nodeType !== 1) continue;
+      if (n.tagName === "TABLE") wrap(n);
+      else n.querySelectorAll("table").forEach(wrap);
+    }
+  }).observe(root, { childList: true, subtree: true });
 }
 
 async function route() {

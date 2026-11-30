@@ -1,6 +1,6 @@
 # Plan: a local Helm UI
 
-Status: Phase 1 built 2026-11-30 (see "As built") · Written 2026-11-30 · Build after `ROADMAP.md` items 1–3 (item 10)
+Status: Phase 1 and Phase 2 built 2026-11-30 (see "As built") · Phase 2 command verified against Claude Code 2.1.332 (task 2.0) · Written 2026-11-30
 
 ## Intent
 
@@ -296,25 +296,24 @@ automatically. (Decision 2.)
   `HELM_CONFIG` = the config in force, `PYTHONIOENCODING=utf-8` (as `claims-check.py` does).
 - `webbrowser.open()` opens the URL; `--no-browser` prints it instead.
 - Cancel kills the process tree: `taskkill /T /F /PID <pid>` on Windows, a process group on POSIX.
-- To verify at build time: whether `shutil.which("claude")` gives an `.exe` (run
-  directly) or a `.cmd` shim (needs `cmd /c` and careful quoting). On Marc's machine
-  it is `C:\Users\marca\.local\bin\claude`.
+- `shutil.which("claude")` gives `C:\Users\marca\.local\bin\claude.EXE`, a real
+  executable: it runs directly, no `cmd /c` (checked 2026-11-30, task 2.0).
 
 ## Security and privacy
 
 | Rule | How |
 |---|---|
 | Loopback only | Bind `127.0.0.1`, never `0.0.0.0`; no option to change it |
-| Per-session token | `secrets.token_urlsafe(32)` at start; the opened URL carries it once, the server swaps it for an `HttpOnly; SameSite=Strict` cookie and redirects to strip it. Every request without the cookie gets 403 |
-| No DNS rebinding or cross-site requests | Reject any `Host` other than `127.0.0.1:<port>` / `localhost:<port>`; every POST needs a matching `Origin`. No CORS headers |
+| Per-session token | `secrets.token_urlsafe(32)` at start. The opened URL carries it; the page (static, no data) keeps it in `localStorage`, which is scoped to this origin and so to this port, removes it from the address bar, and sends it as an `X-Helm-Token` header on every `/api` request, live run events included (a fetch stream, not `EventSource`). No cookie: cookies on `127.0.0.1` are sent to every port, so any other local server would receive it. Every `/api` request without the right header gets 403; static files need no token. A missing or wrong token shows "Open the link `python ui/server.py` printed" |
+| No DNS rebinding or cross-site requests | Reject any `Host` other than `127.0.0.1:<port>` / `localhost:<port>`; reject any request whose `Sec-Fetch-Site` is present and not `same-origin`/`none`, and any foreign `Origin`; every POST needs a matching `Origin`; OPTIONS gets 403. No CORS headers. `http.server`'s own error pages carry the same headers. A refused request's body is read and dropped before the answer (Windows resets a connection closed with unread data) |
 | No external calls | Static files only from `ui/static/`; CSP `default-src 'self'; frame-ancestors 'none'`. A test fails if a static file contains `http://` or `https://`. The server opens no outbound connection itself |
 | Only allowed commands | Scripts in `scripts/` with an argument list, no shell, write flags refused (`check_command`, `command_file_write`). Phase 2: `claude` only, with a fixed argument shape |
 | Only allowed files | Report paths must resolve inside `output_dir`; no endpoint serves arbitrary files; no source content in Phase 1 |
 | Read-only | The UI writes only `<output_dir>/.helm-ui/`. Never sources, the config, reports, `docs/`, skills, or git |
 | Private tier marked | Red band on private reports, sources and skill cards; unknown script tier treated as private |
-| Sharing | Only through `share-check.py` for the chosen audience; the pass is tied to the file hash |
+| Sharing | Only through `share-check.py` for the chosen audience; the pass is tied to the file hash and the config's path and mtime |
 | `private` paths | Never put in a prompt, a URL, or a log line. A Phase 2 prompt is only `/<skill> <args>` |
-| Config resolution | The same rule as `CLAUDE.md` ("Resolution rule", steps 1–7): `--config`, else `HELM_CONFIG`, else `helm.config.local.toml`, else the example. Fixed for the server's life (restart to switch); passed to every subprocess as `HELM_CONFIG` |
+| Config resolution | The same rule as `CLAUDE.md` ("Resolution rule", steps 1–7): `--config`, else `HELM_CONFIG`, else `helm.config.local.toml`, else the example. The file is fixed for the server's life (restart to switch); passed to every subprocess as `HELM_CONFIG`. Its contents are re-read when it changes (mtime + size): real data, `today` and the checks follow the edit from the next request, and a check queued on page load is dropped if the config has turned to real data. A changed `output_dir` is followed too: the next plan watches and allows the new folder |
 | Run records hold private data | Stored under `output_dir` (git-ignored, or outside the repo for a real config: E6/E9 in `check-config.py`) |
 
 Phase 2 note: a skill run sends what it reads to the model through Claude Code,
@@ -352,21 +351,28 @@ sequenceDiagram
 
 ### The command
 
-Built by the server from the skill, the arguments and the config. Flags below were
-checked against `claude --help` (Claude Code 2.1.332) on Marc's machine on
-2026-11-30; re-check at build time.
+Built by the server from the skill, the arguments and the config. Every flag below was
+checked against the installed Claude Code (2.1.332, Windows 11) on 2026-11-30 by real
+`claude -p` runs in a scratch project (task 2.0; ~$0.03 on Haiku). `shutil.which("claude")`
+gives `claude.EXE`, a real executable, so it runs directly (no `cmd /c`).
 
 ```
 claude -p "/<skill> <args>"
-  --output-format stream-json [--verbose]     # --verbose: to verify whether stream-json needs it
-  --permission-prompts none                   # anything that would prompt is denied, so a run never hangs
+  --output-format stream-json --verbose        # stream-json in print mode refuses to start without --verbose
+  --permission-mode dontAsk                    # deny anything not allowed below (see "Verified")
+  --permission-prompts none                    # nothing can wait on a prompt
+  --setting-sources project                    # the user's own allow rules don't widen a run
+  --strict-mcp-config                          # no MCP servers (decision 5)
   --allowedTools <list below>
-  --disallowedTools WebFetch WebSearch
+  --disallowedTools WebFetch WebSearch PowerShell
+  --append-system-prompt <fixed run rules>     # which tools work; no data, no paths (added after the first real run)
   --max-budget-usd <cap>
   --session-id <uuid>                          # so a run can be resumed by hand: claude --resume <uuid>
   [--add-dir <output_dir>]                     # when output_dir is outside the repo (a real config must be: E9)
   --model opus                                 # pinned (decision 7); the approval card names it and allows a per-run override
 ```
+
+stdin is closed (`DEVNULL`): with no stdin, print mode waits 3 s and warns.
 
 Not used: `--bare` (it skips `CLAUDE.md` auto-discovery, and Helm needs `CLAUDE.md`),
 `--disable-slash-commands`.
@@ -375,21 +381,24 @@ Not used: `--bare` (it skips `CLAUDE.md` auto-discovery, and Helm needs `CLAUDE.
 
 | Tool | Why |
 |---|---|
-| `Read`, `Glob`, `Grep` | Skills read sources and templates |
-| `Bash(python scripts/*)` | Figure scripts and the checks |
-| `Bash(<run>)` for each `command` source in the config | Only when `check-config.py` shows no W1 for it; the loader refuses write words anyway (`load_source.run_command`) |
-| `Write` / `Edit` limited to `output_dir` | The report. Exact path-rule syntax: to verify |
-| MCP read tools for `mcp` sources | Not in v1 (decision 5) |
+| `Read`, `Glob`, `Grep` | Skills read sources and templates. In `dontAsk` mode each must be listed (an unlisted `Glob` was denied) |
+| `Bash(python scripts/*)` | Figure scripts and the checks. Verified: `python scripts/x.py` runs, `python -c …` is denied |
+| `Bash(<run>)` for each `command` source the skill reads | Only when `check-config.py` shows no W1 for it; the loader refuses write words anyway (`load_source.run_command`) |
+| `Edit(/<output_dir>/**)` when `output_dir` is inside the repo; `Edit(//c/<path>/**)` when outside | The report. An `Edit(...)` rule covers the `Write` tool. Verified: `Write(out/**)` and `Write(./out/**)` match nothing; `Edit(/out/**)` allows `out/` and denies the project root; for an absolute folder `Edit(//c/Users/…/**)` and `Edit(C:/Users/…/**)` work, `Edit(//C:/Users/…/**)` does not |
+| `Skill` | Not listed: the skill launched without it |
+| MCP read tools for `mcp` sources | Not in v1 (decision 5): such a skill is refused |
 
-**To verify before building Phase 2** (not checked in this repo):
+**Verified at build time (task 2.0, Claude Code 2.1.332):**
 
-- that `claude -p "/flow-audit all"` invokes the project skill in print mode
-  (`--bare`'s help text says "Skills still resolve via /skill-name", which suggests yes);
-- the stream-json event shapes for tool calls, denials and the final result, and
-  whether the result carries a cost field;
-- the permission-rule syntax for limiting `Write`/`Edit` to one folder;
-- which `--permission-mode` (if any) to pair with `--permission-prompts none`;
-- exit codes for budget exhausted, denied tool, auth missing.
+| Question | Answer |
+|---|---|
+| Does `claude -p "/flow-audit all"` invoke the project skill? | Yes. The first tool call is `Skill {"skill": …, "args": …}`; the init event's `slash_commands` lists project skills |
+| stream-json event shapes | One JSON object per line: `system`/`init` (session_id, model, permissionMode, tools); `assistant` (content: `thinking`, `text`, `tool_use {name, input}`); `user` (content: `tool_result {content, is_error}`); `rate_limit_event`; last, `result` |
+| Does the result carry a cost? | Yes: `result.total_cost_usd` (and per model in `modelUsage`) |
+| Limiting `Write`/`Edit` to one folder | `Edit(<path rule>/**)`, as in the table above |
+| Which `--permission-mode` | `dontAsk`. Without it the user's default mode (`auto` on Marc's machine) approved a write outside the folder and an unlisted Bash command. User-level allow rules still apply in `dontAsk`, hence `--setting-sources project` |
+| Exit codes | Success: 0, `subtype: success`. Denied tool: 0, `subtype: success`, `permission_denials` lists each (`tool_name`, `tool_input`), the tool_result says "denied because Claude Code is running in don't ask mode". Budget reached: 1, `subtype: error_max_budget_usd`, `terminal_reason: budget_exhausted`; the cap is checked between turns, so a run can overshoot it (cap $0.0001, spent $0.0019). Not signed in: 1, `is_error: true`, `terminal_reason: api_error`, `result: "Not logged in · Please run /login"` |
+| Signed in? (before a run) | `claude auth status` prints JSON with `loggedIn`; exit 1 when signed out. No model call |
 
 ### Run lifecycle
 
@@ -431,9 +440,10 @@ like `tests/features/`.
 | Reports | Every `tests/baseline/*.md` parses the same as `report_parts.parse_report` and renders; a header-less baseline (`flow-audit.md`) shows "no header"; a `<script>` in a cell comes out escaped |
 | Checks | For each baseline report, the UI's claims status matches `claims-check.py`'s exit code under the example config; drift matches `drift-check.py`; share result matches `share-check.py` for both audiences |
 | Figures | An allowed script runs; `--write-baseline`, `--save`, a `>` redirect, a path outside `scripts/` are refused |
-| Security | No cookie → 403; wrong `Host` → 403; POST with a foreign `Origin` → 403; `../` in a report id → 404; server binds 127.0.0.1 only; static files contain no `http(s)://` |
+| Security | No `X-Helm-Token` header → 403 (a cookie is ignored); `Sec-Fetch-Site` cross-site → 403; wrong `Host` → 403; POST with a foreign `Origin` → 403; `../` in a report id → 404; server binds 127.0.0.1 only; static files contain no `http(s)://` |
 | No network | Tests replace `socket.create_connection` with one that raises, and still pass |
 | Phase 2 runner | A fake `claude` (a Python script set by `HELM_UI_CLAUDE`) prints canned stream-json and writes a report to a temp `output_dir`: success, denial, timeout, cancel, no report, check failure, server restart → `interrupted` |
+| Browser journeys (`tests/e2e/`) | The real server process and a headless Chrome or Edge, driven over the DevTools protocol (stdlib): token link → Home, every nav screen, a report's figures re-checked, a share-check enabling Copy, a figure run → fact history, a Mermaid diagram, no token → 403 and a page on another local port can't use Helm, no screen wider than the window at 390/1024/1400 px, Home's checks panel queues and redraws, stale rows greyed, real data runs nothing on load, a fake-claude run from the Skills screen to its result, signed out → no run. Any JavaScript error or failed request fails the journey; skipped, and named so, with no browser |
 | Smoke | `python ui/server.py --smoke` starts on port 0 with the example config and a temp `output_dir` of baseline copies, calls every GET endpoint, exits 0 |
 
 Manual check per phase: open each screen on Windows, run one cheap skill (Phase 2).
@@ -490,6 +500,37 @@ What came out differently from the spec above once it was built:
 | 10 | Modes from top-level `\|` in `argument-hint` | When there is no `\|`, the whole hint is one mode |
 | 11 | Suite stays at 22 steps | `tests/run-tests.py` has 24 steps: `tests/ui/` (it includes `--smoke`) and `tests/e2e/` (browser journeys) |
 | 12 | Manual check per phase: open each screen | Browser journeys in `tests/e2e/`, run by the suite. The first pass found three bugs the API tests missed: Home's failing-checks panel always looked empty, a slow screen could draw over a newer one, and a favicon 404 on every load |
+
+## As built: Phase 2 (2026-11-30)
+
+| # | Spec said | Built |
+|---|---|---|
+| 1 | The command as verified in task 2.0 | Plus `--disallowedTools PowerShell` and `--append-system-prompt` with fixed rules (which tools work, one `python scripts/...` command per Bash call, write with the Write tool). The first real run (`ops-calendar`, $0.21) reached for PowerShell and for `cd …; python … \| head`, was denied both, and wrote nothing. With the rules the second run wrote both reports |
+| 2 | Refuse on check-config errors or a W1 on a key the skill reads | Reads `check-config.py --json` (task 1.2) and matches W1 findings by `key`, not by searching the text |
+| 3 | Run button in the Skills catalogue | A "Run…" link on every skill card and a "Run this skill…" button on the one-skill view, which says up front when the skill reads an MCP source (it will be refused) |
+| 4 | Not signed in: Run button disabled with the reason | As specified: the form shows the reason and the plan button is disabled, so no plan is made. The plan endpoint still refuses on its own if called |
+| 5 | Task 2.5: one real run | `ops-calendar` with the example config on Opus: 2 minutes, **$0.79** against the $3 cap, status `done`, wrote `ops-calendar-2026-09-01.md` and `shout-outs-2026-09-01.md`, both green on claims-check and drift-check, no denials |
+| 6 | Manual check per phase | Browser journeys in `tests/e2e/` instead, run by `tests/run-tests.py`; the run journey caught a slow screen drawing over the run form (fixed in Phase 1; see its row 12) |
+
+## After testing (2026-11-30)
+
+Four testing agents (security, numbers, runs, usability) found 71 problems; the 6 high and 24 medium ones were fixed before merge. What changed in the design:
+
+| Area | Before | Now |
+|---|---|---|
+| Sign-in | Token swapped for a cookie | Token in `localStorage` and an `X-Helm-Token` header; `Sec-Fetch-Site` and `Origin` checked on GET too (see "Security and privacy") |
+| Config edits | Read once at start | Re-read when the file changes; real data, `today`, checks and runs follow it |
+| Run processes | `taskkill /T` on the pid | A Windows Job Object with kill-on-close (a process group elsewhere), `taskkill /T` as fallback; a run stops when the server stops, so a restart shows `interrupted`. A pid is trusted only with its creation time |
+| Run command | As in "The command" | Adds `--disallowedTools "Edit(<output_dir rule>/.helm-ui/**)"` (checked with one haiku run, $0.0029: the deny wins). After a run, `.helm-ui/` is diffed against the UI's own writes; changed `share/` and `cache/` files are deleted and the run is flagged |
+| Run record | — | Adds `pid_created`, `config_sha256`, `config_changed`, `warnings`, `state_changed`. The plan hashes the config; start refuses if it changed. Arguments with `<…>` / `[…]` placeholder syntax are refused |
+| Report Checks | `claims_check.run_checks` as is | Each Check first passes the explorer's `outside_file` test and a text refusal of network and drive-relative paths; a refused Check never runs |
+| Drift | `compare()` per report (quadratic) | One pass over every `.md`, keyed on every file's path, mtime and size, shared by Home and Reports: 322 reports in about 5 s cold, 0.1 s cached |
+| Report rows | Matched by line number | Matched by fact id and value; results from an older version greyed as stale |
+| Home "Checks failing" | Cached results as current | Queues missing checks (test data), says "Checking N reports…", lists stale and unchecked reports, polls `/api/checks-summary` until idle |
+| Figure explorer | Ran every script on open | Scripts whose usage needs an argument don't run bare; `--fact` in the args box is refused (use the fact filter) |
+| Layout | Desktop only | Fits 390 px: tables scroll in their own box, the config badge truncates, the top bar isn't sticky on narrow screens; dark mode uses dark text on light fills (every text-on-fill pair at least 4.5:1, tested) |
+
+Left for later: the low findings the fixes didn't already cover, in `.untracked/ui-test/` (not committed; about 30). Untested: whether `Bash(python scripts/*)` lets a run reach `python scripts/../x.py`; it depends on how Claude Code matches the rule.
 
 ## Decisions (Marc, 2026-11-30)
 

@@ -22,9 +22,11 @@ Usage:
     python scripts/check-config.py --quiet          # skip the skill table
     python scripts/check-config.py --skills DIR     # check other skill files (tests)
     python scripts/check-config.py --sources FILE   # check against another SOURCES.md (tests)
+    python scripts/check-config.py --json           # findings as JSON: {config, errors, warnings},
+                                                    # each finding {code, key, skill, message}
 
 Exit code: 0 if there are no errors (and, with --strict, no warnings), 1
-otherwise. Every message carries a code so tests can match it:
+otherwise, with or without --json. Every message carries a code so tests can match it:
 
     E1  config can't be read, isn't UTF-8 text, or doesn't parse; unknown field or
         kind; missing required field; bad `today`; a `fields` map that isn't a
@@ -70,6 +72,7 @@ Standard library only (needs Python 3.11+ for tomllib).
 import argparse
 import datetime as dt
 import glob as globlib
+import json
 import os
 import re
 import shlex
@@ -517,14 +520,17 @@ class Checker:
     def __init__(self, config_path):
         self.config_path = Path(config_path)
         self.errors, self.warnings = [], []
+        self.error_items, self.warning_items = [], []  # the same findings as {code, key, skill, message}
         self.config = None
         self.unreadable = set()  # skill/template files that are not UTF-8 text
 
-    def error(self, code, msg):
+    def error(self, code, msg, key=None, skill=None):
         self.errors.append(f"ERROR [{code}] {msg}")
+        self.error_items.append({"code": code, "key": key, "skill": skill, "message": msg})
 
-    def warn(self, code, msg):
+    def warn(self, code, msg, key=None, skill=None):
         self.warnings.append(f"WARN  [{code}] {msg}")
+        self.warning_items.append({"code": code, "key": key, "skill": skill, "message": msg})
 
     def run(self):
         if not self.load():
@@ -596,35 +602,35 @@ class Checker:
             return
         for key, src in sources.items():
             if not isinstance(src, dict):
-                self.error("E1", f"source '{key}': must be a table like {{ kind = \"file\", path = \"...\" }}")
+                self.error("E1", f"source '{key}': must be a table like {{ kind = \"file\", path = \"...\" }}", key=key)
                 continue
             kind = src.get("kind")
             if not isinstance(kind, str) or kind not in KINDS:
                 self.error("E1", f"source '{key}': unknown kind {kind!r} "
-                                 f"(expected one of: {', '.join(KINDS)})")
+                                 f"(expected one of: {', '.join(KINDS)})", key=key)
                 continue
             required, optional = KINDS[kind]
             for field in sorted(required - set(src)):
-                self.error("E1", f"source '{key}': kind '{kind}' needs field '{field}'")
+                self.error("E1", f"source '{key}': kind '{kind}' needs field '{field}'", key=key)
             for field in sorted(set(src) - required - optional - {"kind"}):
-                self.error("E1", f"source '{key}': field '{field}' is not used by kind '{kind}'")
+                self.error("E1", f"source '{key}': field '{field}' is not used by kind '{kind}'", key=key)
             if key not in keys:
-                self.error("E3", f"source '{key}' is set in the config but not defined in docs/SOURCES.md")
+                self.error("E3", f"source '{key}' is set in the config but not defined in docs/SOURCES.md", key=key)
             if "fields" in src:
                 self.check_fields(key, src["fields"])
             if kind in ("file", "glob", "docs") and "path" in src:
                 if not has_files(src):
                     what = "matches no files" if kind == "glob" else "does not exist"
-                    self.error("E2", f"source '{key}': path {src['path']} {what}")
+                    self.error("E2", f"source '{key}': path {src['path']} {what}", key=key)
                 elif kind == "file" and _has_pattern(src["path"]) and not resolve_path(src["path"]).is_file():
-                    self.error("E1", f"source '{key}': kind 'file' takes one path, not a pattern - use kind 'glob'")
+                    self.error("E1", f"source '{key}': kind 'file' takes one path, not a pattern - use kind 'glob'", key=key)
             if kind in ("docs", "command", "mcp") and not src.get("notes"):
-                self.warn("W4", f"source '{key}': kind '{kind}' has no 'notes' saying where to look")
+                self.warn("W4", f"source '{key}': kind '{kind}' has no 'notes' saying where to look", key=key)
             if kind == "command" and "run" in src:
                 w = command_write_word(str(src["run"]))
                 if w:
                     self.warn("W1", f"source '{key}': command contains a write word '{w}' "
-                                    f"- sources must be read-only: {src['run']}")
+                                    f"- sources must be read-only: {src['run']}", key=key)
             if kind == "mcp":
                 # An mcp source has no command to scan; its notes tell the skill
                 # which operations to use, so they must not ask for a write.
@@ -632,34 +638,34 @@ class Checker:
                     w = write_word(str(src.get(field, "")))
                     if w:
                         self.warn("W1", f"source '{key}': mcp {field} contains a write word '{w}' "
-                                        f"- sources must be read-only: {src[field]}")
+                                        f"- sources must be read-only: {src[field]}", key=key)
                         break
         for key in keys:
             if key not in sources:
                 self.error("E4", f"key '{key}' (docs/SOURCES.md) is missing from the config "
-                                 f"- set it, even if to {{ kind = \"none\" }}")
+                                 f"- set it, even if to {{ kind = \"none\" }}", key=key)
 
     # E1 — a `fields` rename map: { helm_name = "source_name" }, strings only
     def check_fields(self, key, fields):
         if not isinstance(fields, dict) or not all(
                 isinstance(v, str) and k and v for k, v in fields.items()):
             self.error("E1", f"source '{key}': 'fields' must be a table of non-empty strings "
-                             f"like {{ helm_name = \"source_name\" }}")
+                             f"like {{ helm_name = \"source_name\" }}", key=key)
             return
         dropped = set((self.meta.get(key) or {}).get("drop_fields") or [])
         for helm_name, source_name in fields.items():
             if helm_name in dropped:
                 self.error("E1", f"source '{key}': 'fields' renames '{source_name}' onto "
-                                 f"'{helm_name}', a field docs/SOURCES.md drops")
+                                 f"'{helm_name}', a field docs/SOURCES.md drops", key=key)
             elif source_name in dropped:
                 self.error("E1", f"source '{key}': 'fields' renames '{source_name}', a field "
-                                 f"docs/SOURCES.md drops, to '{helm_name}' - it would slip past the drop")
+                                 f"docs/SOURCES.md drops, to '{helm_name}' - it would slip past the drop", key=key)
 
     # E8 — every key says its tier and its dropped fields
     def check_source_meta(self):
         for key, entry in self.meta.items():
             for problem in entry["errors"]:
-                self.error("E8", f"docs/SOURCES.md key '{key}': {problem}")
+                self.error("E8", f"docs/SOURCES.md key '{key}': {problem}", key=key)
 
     # E3, W3 — the skills' references
     def check_skills(self, keys):
@@ -672,26 +678,26 @@ class Checker:
                 text = f.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 self.unreadable.add(f)
-                self.error("E3", f"skill '{skill}': {shown(f)} is not UTF-8 text, so it can't be checked")
+                self.error("E3", f"skill '{skill}': {shown(f)} is not UTF-8 text, so it can't be checked", skill=skill)
                 continue
             refs, unparsed = skill_refs(text)
             for b in unparsed:
-                self.error("E3", f"skill '{skill}': a 'Data it reads' bullet names no source key: {b[:80]}")
+                self.error("E3", f"skill '{skill}': a 'Data it reads' bullet names no source key: {b[:80]}", skill=skill)
             resolved = []
             for ref in refs:
                 if not KEY_TOKEN.match(ref):
-                    self.error("E3", f"skill '{skill}': '{ref}' in 'Data it reads' is not a source key")
+                    self.error("E3", f"skill '{skill}': '{ref}' in 'Data it reads' is not a source key", skill=skill, key=ref)
                     continue
                 expanded = expand_ref(ref, keys)
                 if not expanded:
-                    self.error("E3", f"skill '{skill}': source key '{ref}' is not defined in docs/SOURCES.md")
+                    self.error("E3", f"skill '{skill}': source key '{ref}' is not defined in docs/SOURCES.md", skill=skill, key=ref)
                 resolved.extend(expanded)
             # Keys mentioned elsewhere in the skill (phases, rules) must also be real.
             body = "\n".join(l for l in text.splitlines() if l not in data_section(text))
             for tok in set(BACKTICK.findall(body)):
                 if "." in tok and KEY_TOKEN.match(tok) and not FILE_EXT.search(tok) \
                         and tok.split(".")[0] in namespaces and not expand_ref(tok, keys):
-                    self.error("E3", f"skill '{skill}': '{tok}' looks like a source key but is not defined in docs/SOURCES.md")
+                    self.error("E3", f"skill '{skill}': '{tok}' looks like a source key but is not defined in docs/SOURCES.md", skill=skill, key=tok)
             uniq = list(dict.fromkeys(resolved))
             states = {}
             for k in uniq:
@@ -701,9 +707,9 @@ class Checker:
                 else:
                     states[k] = "none" if src.get("kind") == "none" else "resolved"
             if not refs:
-                self.error("E3", f"skill '{skill}': names no source keys (no '## Data it reads' section, or no bullets with keys)")
+                self.error("E3", f"skill '{skill}': names no source keys (no '## Data it reads' section, or no bullets with keys)", skill=skill)
             elif uniq and all(s != "resolved" for s in states.values()):
-                self.warn("W3", f"skill '{skill}': every source it reads is none or missing - it can't run")
+                self.warn("W3", f"skill '{skill}': every source it reads is none or missing - it can't run", skill=skill)
             self.table.append((skill, uniq, states))
 
     # E5 — leftover hard-coded paths
@@ -802,6 +808,8 @@ def main(argv=None):
     ap.add_argument("--quiet", action="store_true", help="don't print the skill table")
     ap.add_argument("--skills", help="folder of <skill>/SKILL.md to check instead of .claude/skills (for tests)")
     ap.add_argument("--sources", help="a SOURCES.md to check against instead of docs/SOURCES.md (for tests)")
+    ap.add_argument("--json", action="store_true",
+                    help="print the findings as JSON {config, errors, warnings}, each {code, key, skill, message}")
     args = ap.parse_args(argv)
 
     # On Windows a pipe or file is written in the ANSI code page (cp1252), which can't hold every
@@ -816,8 +824,13 @@ def main(argv=None):
     if args.sources:
         SOURCES_DOC = Path(args.sources).resolve()
     path, label = choose_config(args.config)
-    print(f"Config: {shown(path)} ({label})")
     c = Checker(path)
+    if args.json:
+        c.run()
+        print(json.dumps({"config": shown(path), "how": label, "errors": c.error_items,
+                          "warnings": c.warning_items}, indent=2, ensure_ascii=False))
+        return 1 if c.errors or (args.strict and c.warnings) else 0
+    print(f"Config: {shown(path)} ({label})")
     c.run()
     if not args.quiet:
         c.print_table()

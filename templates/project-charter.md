@@ -35,9 +35,9 @@ that says it worked.}
 | {id} | {role, never empty} | {date} | {the check that says it's done} |
 
 > Every milestone has an owner. A cross-team milestone (e.g. a cutover) is owned
-> by the initiative's accountable role, not by "all". An owner is one role or team named in `org`
-> (e.g. "Director of Engineering", "Platform lead", "Platform"); `python scripts/charter-check.py` fails on
-> anything else, including a GAP or TBD.
+> by the initiative's accountable role, not by "all". An owner is one role named in `org`
+> (e.g. "Director of Engineering", "Platform lead"), never a bare team ("Platform"); `python scripts/charter-check.py`
+> fails on anything else, including a GAP or TBD.
 
 ## Dependencies
 

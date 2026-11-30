@@ -4,7 +4,8 @@ Every other module in helm_ui/ registers its endpoints with @route and is import
 start-up by load_modules(), so a new screen's API needs no change to server.py.
 
 Rules this file enforces for the whole UI (plans/helm-ui.md, "Security and privacy"):
-- the config is fixed for the server's life and passed to every subprocess as HELM_CONFIG;
+- the config file is fixed for the server's life (its contents are re-read when it changes)
+  and passed to every subprocess as HELM_CONFIG;
 - subprocesses get an argument list (never a shell), sys.executable, cwd = repo root;
 - the UI writes only under <output_dir>/.helm-ui/, never a .md file (drift-check reads every .md).
 Standard library only.
@@ -18,6 +19,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import tomllib
 from pathlib import Path
 
@@ -131,7 +133,13 @@ def same_path(a, b):
 
 
 class Context:
-    """The config in force and what follows from it. Fixed for the server's life."""
+    """The config in force and what follows from it.
+
+    The config *file* is fixed for the server's life (restart to switch), but its contents are
+    re-read whenever the file changes (mtime or size, one stat per use): an edit that makes it read
+    real data turns automatic checks off from the next request on, and an edit to output_dir or
+    today shows at once. `today` is the config's `today`, else the real date at the time of asking
+    (a server left running past midnight moves on with the scripts)."""
 
     def __init__(self, config_arg=None):
         path, how = cc.choose_config(config_arg)
@@ -143,18 +151,76 @@ class Context:
             self.label = "local"
         else:
             self.label = cc.shown(self.config_path)
-        self.config_error = None
+        self._reload_lock = threading.Lock()
+        self._loaded = None  # (signature, state) of the last read
+        self.reload()
+
+    # -- re-reading the config when it changes --
+
+    def _signature(self):
         try:
-            self.config = tomllib.loads(self.config_path.read_bytes().decode("utf-8-sig"))
-        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
-            self.config, self.config_error = {}, f"can't read the config: {e}"
-        self.today = self._today()
-        self.output_dir = cc.resolve_path(self.config.get("output_dir") or ".untracked/").resolve()
-        self.state_dir = self.output_dir / ".helm-ui"
-        self.real_data = cc.real_data_reasons(self.config, self.config_path) if not self.config_error else []
+            st = self.config_path.stat()
+        except OSError:
+            return None
+        return (st.st_mtime_ns, st.st_size)
+
+    def reload(self):
+        """Re-read the config if its file changed since the last read (a stat; cheap). Returns the
+        state in force: {config, config_error, today, output_dir, real_data}. The signature is taken
+        before the read, so a file that changes while it is read is read again on the next use."""
+        sig = self._signature()
+        loaded = self._loaded
+        if loaded is not None and loaded[0] == sig:
+            return loaded[1]
+        with self._reload_lock:
+            loaded = self._loaded
+            if loaded is not None and loaded[0] == sig:
+                return loaded[1]
+            config_error = None
+            try:
+                config = tomllib.loads(self.config_path.read_bytes().decode("utf-8-sig"))
+            except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+                config, config_error = {}, f"can't read the config: {e}"
+            state = {
+                "config": config, "config_error": config_error,
+                "today": self._config_today(config),
+                "output_dir": cc.resolve_path(config.get("output_dir") or ".untracked/").resolve(),
+                "real_data": cc.real_data_reasons(config, self.config_path) if not config_error else [],
+            }
+            self._loaded = (sig, state)  # one assignment: a reader sees the old state or the new, never a mix
+            return state
+
+    @property
+    def config(self):
+        return self.reload()["config"]
+
+    @property
+    def config_error(self):
+        return self.reload()["config_error"]
+
+    @property
+    def output_dir(self):
+        return self.reload()["output_dir"]
+
+    @property
+    def state_dir(self):
+        return self.output_dir / ".helm-ui"
+
+    @property
+    def real_data(self):
+        return self.reload()["real_data"]
+
+    @property
+    def today(self):
+        """The config's `today`, else the real date now (worked out per use, not at start-up)."""
+        return self.reload()["today"] or dt.date.today()
 
     def _today(self):
-        t = self.config.get("today")
+        return self.today
+
+    @staticmethod
+    def _config_today(config):
+        t = config.get("today")
         if isinstance(t, dt.datetime):
             return t.date()
         if isinstance(t, dt.date):
@@ -164,17 +230,20 @@ class Context:
                 return dt.date.fromisoformat(t[:10])
             except ValueError:
                 pass
-        return dt.date.today()
+        return None
 
     @property
     def auto_checks(self):
-        """Re-checks and live figures run on page load only for test data (decision 2)."""
+        """Re-checks and live figures run on page load only for test data (decision 2). Asked per
+        use, so a config edited to read real data stops them from the next request on."""
         return not self.real_data
 
     def summary(self):
+        state = self.reload()
         return {"label": self.label, "path": cc.shown(self.config_path), "how": self.how,
-                "today": self.today.isoformat(), "output_dir": cc.shown(self.output_dir),
-                "real_data": self.real_data, "auto_checks": self.auto_checks, "error": self.config_error}
+                "today": (state["today"] or dt.date.today()).isoformat(), "output_dir": cc.shown(state["output_dir"]),
+                "real_data": state["real_data"], "auto_checks": not state["real_data"],
+                "error": state["config_error"]}
 
     # -- subprocesses --
 

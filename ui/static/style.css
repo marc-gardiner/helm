@@ -177,3 +177,13 @@ section.share { margin-top: 18px; }
 .share-row { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .share-row pre { margin: 6px 0 0; }
 textarea.copy-fallback { display: block; width: 100%; margin-top: 6px; font-family: var(--mono); font-size: 12px; }
+
+/* lane B: checks and reports */
+.stale-result { opacity: 0.55; }
+tr.row-stale td { color: var(--grey); }
+.first-run { background: var(--accent-soft); color: var(--accent); padding: 8px 12px; border-radius: 6px; }
+.badge.config-short { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.checking-line { margin: 0 0 6px; }
+.failing-panel details.brief-list { margin: 6px 0; }
+.failing-panel details.brief-list ul { margin: 4px 0 0; padding-left: 18px; }
+.file-error { margin-bottom: 10px; }

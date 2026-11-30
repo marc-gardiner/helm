@@ -2,6 +2,7 @@
 // in a table with their claims and drift status; other Markdown under "Other files", collapsed.
 // Filters by skill, tier and pillar. Nothing here computes a number: the counts are the server's.
 import { api, clear, el, href, statusBadge, tierBadge, when } from "../lib.js";
+import { configMoved } from "./home.js";
 
 export const nav = { title: "Reports", order: 20 };
 
@@ -11,6 +12,7 @@ let timer = null;
 export async function render(main, _args, app) {
   if (timer) { clearTimeout(timer); timer = null; }
   const data = await api("/api/reports");
+  if (configMoved(app, data.real_data)) return;
   const root = el("div.reports-view");
   const list = el("div");
   const options = (label, key, values) => el("label.filter", label + " ",
@@ -60,7 +62,12 @@ function tables(data) {
   const reports = files.filter(f => f.is_report);
   const others = files.filter(f => !f.is_report);
   const out = [];
-  out.push(reports.length ? reportTable(reports) : el("p.muted", "No reports match."));
+  const filtered = filters.skill || filters.tier || filters.pillar || filters.q;
+  if (reports.length) out.push(reportTable(reports));
+  else if (!data.files.some(f => f.is_report)) {
+    out.push(el("p.first-run", "No reports yet — run a skill from Skills (Run…) to get your first one. ",
+      el("a", { href: href("skills") }, "Open Skills")));
+  } else out.push(el("p.muted", filtered ? "No reports match the filter." : "No reports match."));
   out.push(el("details.other-files",
     el("summary", `Other files (${others.length}) — Markdown without a report header`),
     others.length ? otherTable(others) : el("p.muted", "None.")));
@@ -75,7 +82,8 @@ function reportTable(rows) {
   for (const f of rows) {
     const tr = el(`tr${f.tier === "private" ? ".row-private" : ""}`,
       el("td", el("a", { href: href("report", ...f.id.split("/")) }, f.title),
-        f.folder ? el("div.muted.small", f.folder + "/") : null),
+        f.folder ? el("div.muted.small", f.folder + "/") : null,
+        f.error ? el("div.error.small", f.error) : null),
       el("td", skillCell(f)),
       el("td", f.as_of || el("span.muted", "—")),
       el("td", tierBadge(f.tier)),
@@ -110,11 +118,13 @@ function skillCell(f) {
     f.skill);
 }
 
+// A short label (example, local or the file name); the full Config: value is in the tooltip.
 function configCell(f) {
   if (!f.config) return el("span.muted", "—");
-  return f.config_matches ? el("span.badge.config", f.config)
-    : el("span.badge.other-config-badge", { title: "Built with another config: its Checks are not re-run" },
-      `${f.config} (other)`);
+  const label = f.config_short || f.config;
+  return f.config_matches ? el("span.badge.config.config-short", { title: `Config: ${f.config} (the config in force)` }, label)
+    : el("span.badge.other-config-badge.config-short",
+      { title: `Config: ${f.config}. Built with another config: its Checks are not re-run` }, `${label} (other)`);
 }
 
 export function claimsCell(c) {

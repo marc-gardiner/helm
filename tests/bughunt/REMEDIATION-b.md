@@ -340,3 +340,13 @@ listed in each section. The two batch-1 leads this batch was asked to settle: th
 - (flow-stats) `--against` with a path that doesn't exist silently gives "No earlier baseline"; the `--fact flow.change.*` error then says "unknown fact id, or no earlier baseline".
 - (escalation-stats, team_data) `find_snapshot` takes the last file name in sort order (batch-1 lead), and neither reader runs the snapshot through `check-snapshot.py` (lane C's HB-314 class, for org-move).
 - (README) `mock-data/README.md:143` says week 1 has "4.5 focus hours"; the script's focus hours are 15.25, and 4.5 is the focus-*block* hours. Wording in the data dictionary.
+
+---
+
+### Batch 2 — fix log
+
+Duplicate check re-run for each bug before fixing (the greps in its section, all three lanes' ledgers, `git log fix/bug-loop-a fix/bug-loop-b fix/bug-loop-c -i --grep=<kw>`); none had become a duplicate.
+
+- **HB-211 — fixed.** `flow-stats.load_all` uses the HB-203 `is_placeholder` test: a `docs` / `mcp` / non-JSON source is "no data for <key>" and goes down the existing `none` path (outside-team and board facts left out; escalation share falls back to the `escalation` label).
+- **HB-213 — fixed. Ruling (given by the loop owner, applied the same to `none`):** a `docs` / `mcp` calendar is "no data for calendar.events" and gives no figures. With no data for `org` or `career.engineers` (none, docs or mcp), engineering can't be told apart from outside — a lead or engineer would be counted outside — so `rhythm.organizers.engineering` / `.outside` are left out and the output says so; the per-organizer counts (`rhythm.organizer.<id>`) stay. This also settles the batch-2 lead on a `none` org (HB-208's reasoning: a partial split shown as the whole is a wrong figure). The operating-rhythm SKILL's rules line and the script docstring say so.
+- **HB-215 — fixed.** Each ops-dates figure is set only when its key was read (credentials, on-call, people dates, TODO); `ops.items-in-window` and `ops.items.<type>` still count what was read. `--shout-outs` with no data for `people.dates` exits 1 with "no data for people.dates" on stderr instead of "Nothing to celebrate". Docstring updated; the ops-calendar SKILL already says this (`:121`).

@@ -86,6 +86,16 @@ def today_of(cfg):
     return dt.date.fromisoformat(str(t)) if t else dt.date.today()
 
 
+def is_placeholder(data):
+    """True when load-source.py gave a stand-in instead of data: a `docs` source or a non-JSON
+    file (`files` is a list of paths), a non-JSON command (`stdout`) or an `mcp` source. The
+    script can't compute from these, so the key counts as "no data", never as empty (HB-211;
+    the same test as escalation-stats and fact_tool.is_placeholder)."""
+    if not isinstance(data, dict) or "drop_fields" not in data:
+        return False
+    return isinstance(data.get("files"), list) or "stdout" in data or "mcp" in data
+
+
 def load_all(cfg, no_private=False):
     out, notes = {}, []
     for key in KEYS:
@@ -98,8 +108,8 @@ def load_all(cfg, no_private=False):
         except ls.SourceError as e:
             out[key], _ = None, notes.append(f"no data for {key} ({e})")
             continue
-        if not isinstance(data, dict) or data.get("none"):
-            out[key] = None
+        if not isinstance(data, dict) or data.get("none") or is_placeholder(data):
+            out[key] = None  # a docs / non-JSON / mcp source is no data too, never an empty list (HB-211)
             notes.append(f"no data for {key}")
         else:
             out[key] = data

@@ -76,4 +76,4 @@ being marked **needs their OK**.
 - Every "cut this" comes with where the information goes instead.
 - Adding a meeting is allowed if it owns a decision currently orphaned — net it against a cut.
 - No meeting with other attendees moves in a proposed layout unless it is marked **needs their OK**. Solo blocks are Marc's own; a meeting is someone else's time too.
-- Focus hours, gaps and counts are the script's, not estimates. If `calendar.events` is `none`, write "no data for calendar.events" and skip phases 6 and 8.
+- Focus hours, gaps and counts are the script's, not estimates. If `calendar.events` is `none`, write "no data for calendar.events" and skip phases 6 and 8 (the same for a `docs` or `mcp` calendar: the script gives no figures). If `org` or `career.engineers` has no data, the script leaves out the engineering-vs-outside split: say engineering can't be told apart from outside, and give only the per-organizer counts.

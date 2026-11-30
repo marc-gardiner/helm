@@ -41,7 +41,6 @@ def run(*args):
 
 
 class TestHB215(unittest.TestCase):
-    @bughunt
     def test_a_key_with_no_data_leaves_its_figures_out(self):  # HB-215: a none (or docs) key still gives its count as 0, exit 0
         cases = {
             # key with no data -> the figure that depends on it (each is 1 with the fixtures)
@@ -63,7 +62,6 @@ class TestHB215(unittest.TestCase):
                     # not compute must not be printed as 0 (claims-check would confirm "0 expiring").
                     self.assertEqual(code, 1, f"{fact} printed {out.strip()!r} with {key} = {entry}")
 
-    @bughunt
     def test_shout_out_draft_without_people_dates_is_not_nothing_to_celebrate(self):  # HB-215: --shout-outs says "Nothing to celebrate" with no people.dates
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"people.dates": NONE})

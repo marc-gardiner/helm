@@ -59,7 +59,6 @@ def fixture(rel):
 
 
 class TestHB211(unittest.TestCase):
-    @bughunt
     def test_non_json_sources_are_no_data_not_zero(self):  # HB-211: flow-stats reads a docs source as empty -> 0 outside-team, 0 escalation share, no flagged board
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"career.engineers": docs("mock-data/career/engineers.json"),
@@ -103,7 +102,6 @@ class TestHB212(unittest.TestCase):
 
 
 class TestHB213(unittest.TestCase):
-    @bughunt
     def test_non_json_calendar_is_no_data_not_zero(self):  # HB-213: rhythm-stats reads a docs calendar as empty -> 0 moves, 0 organizers, exit 0
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"calendar.events": docs("mock-data/calendar/events.json")})
@@ -113,7 +111,6 @@ class TestHB213(unittest.TestCase):
                 code, out, _ = run("rhythm-stats", "--config", cfg, "--fact", fact)
                 self.assertEqual(code, 1, f"{fact} printed {out.strip()!r}")
 
-    @bughunt
     def test_non_json_org_is_named_as_no_data(self):  # HB-213: a docs org silently counts every squad lead as outside engineering
         with tempfile.TemporaryDirectory() as t:
             cfg = config(t, {"org": docs("mock-data/org.json")})

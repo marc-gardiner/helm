@@ -134,7 +134,6 @@ class TestHB331(unittest.TestCase):
         # a before fact has no move, so no slug or receiving team either: drop the empty parts
         return re.sub(r"\.{2,}", ".", out).strip(".")
 
-    @bughunt
     def test_skill_fact_id_pattern_gives_each_option_its_own_id(self):  # HB-331: options A and B share ids
         sample = (BASELINE / "org-design-move.md").read_text(encoding="utf-8")
         rows = figures(sample)

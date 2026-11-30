@@ -155,7 +155,10 @@ change would overload a lead still ramping (in the mock data, Tomás), say that 
 Open with `templates/_header.md` (Config, As of, Tier — private, since it reads the
 lead levels and roster — Sources, Summary), then save to the path for the mode. End
 with the Figures table: one row per number from `org-move.py`, fact ids
-`org-move.<unit-slug>.<team>.<metric>.<before|after>`, Check
+`org-move.<unit-slug>.<to-team>[+<people>].<team>.<metric>.<before|after>` (each option of a
+proposal gets its own ids: `<to-team>` is the receiving team, `+<people>` the person ids joined
+with `+`, left out when nobody moves; a `before` row has no move, so it leaves out `<to-team>`
+and `+<people>`), Check
 `python scripts/org-move.py --unit <unit> --to <team> [--people <ids>] --fact <team>.<metric>.<before|after>`.
 End every run with the single most time-sensitive decision and its deadline.
 

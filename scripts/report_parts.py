@@ -23,6 +23,7 @@ FIELD = {
 }
 NUMBER = re.compile(r"^[-+]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?$")
 COLUMNS = {"fact id": "fact_id", "figure": "figure", "value": "value", "source": "source", "check": "check"}
+REQUIRED_COLUMNS = ("fact id", "value", "check")  # what claims-check and drift-check need per row
 
 
 def unwrap(cell):
@@ -45,17 +46,19 @@ def split_row(line):
 
 
 def parse_report(text):
-    """{title, config, as_of, tier, sources[], figures[], figures_found} from a report's text.
+    """{title, config, as_of, tier, sources[], figures[], figures_found, figures_problems[]} from a report's text.
 
     `sources` is every backticked key on every `Sources:` line of the header, and on
     the lines a long Sources line wraps onto (up to a blank line or another field),
     in order, without repeats. Each figure is {fact_id, figure, value, source, check,
-    line}. Missing header fields are None; a report with no `## Figures` heading has
-    figures_found False.
+    line}, from every table in the Figures section (outer pipes optional).
+    `figures_problems` lists what couldn't be read: a table header without a
+    Fact id, Value or Check column. Missing header fields are None; a report with
+    no `## Figures` heading has figures_found False.
     """
     lines = text.splitlines()
     out = {"title": None, "config": None, "as_of": None, "tier": None, "sources": [],
-           "figures": [], "figures_found": False}
+           "figures": [], "figures_found": False, "figures_problems": []}
     in_sources = False  # inside a Sources: line that may wrap onto the next lines
     for line in lines:  # the header: everything before the first "## " heading
         if line.startswith("## "):
@@ -84,25 +87,39 @@ def parse_report(text):
     if start is None:
         return out
     out["figures_found"] = True
+    # Every table in the section is read, each under its own header row, and a table
+    # line need not start with `|` (GFM allows no outer pipes). A table without the
+    # columns a check needs is a problem, never a set of rows quietly left out (HB-113).
     header = None
     for n in range(start + 1, len(lines)):
         line = lines[n]
         if line.startswith("## "):
             break
-        if not line.strip().startswith("|"):
-            if header is not None and line.strip():
-                break
+        if not is_table_line(line):
+            header = None  # a blank or prose line ends the table; the next one has its own header
             continue
         cells = [unwrap(c) for c in split_row(line)]
         if header is None:
             header = [COLUMNS.get(c.lower()) for c in cells]
+            missing = [c for c in REQUIRED_COLUMNS if COLUMNS[c] not in header]
+            if missing:
+                out["figures_problems"].append(
+                    f"the Figures table at line {n + 1} has no {', '.join(repr(c.capitalize()) for c in missing)} "
+                    "column (the template's columns are Fact id | Figure | Value | Source | Check), "
+                    "so its rows can't be checked")
             continue
-        if all(re.fullmatch(r":?-{3,}:?", c) for c in cells if c):
+        if all(re.fullmatch(r":?-{3,}:?", c.strip()) for c in cells if c.strip()):
             continue  # the |---|---| row
         row = {name: (cells[i] if i < len(cells) else "") for i, name in enumerate(header) if name}
         row["line"] = n + 1
         out["figures"].append(row)
     return out
+
+
+def is_table_line(line):
+    """True for a Markdown table line: it starts with `|`, or has an unescaped `|` in it."""
+    body = line.strip()
+    return bool(body) and (body.startswith("|") or re.search(r"(?<!\\)\|", body) is not None)
 
 
 def figure_keys(figure):

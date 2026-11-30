@@ -13,7 +13,8 @@ Fact id is the same. For each earlier report holding a fact this one states:
 
 Reports with a later As of date than this one are not compared. Values compare as
 text after trimming, or numerically when both are numbers. Exit code 0 when there
-is no contradiction, 1 otherwise. Read-only. Standard library only.
+is no contradiction, 1 otherwise - and 1 when this report's Figures section has a
+table without a Fact id, Value or Check column. Read-only. Standard library only.
 """
 
 import argparse
@@ -81,10 +82,13 @@ def main(argv=None):
         print("no earlier reports (folder does not exist)")
         return 0
     try:
+        problems = rp.read_report(report)["figures_problems"]
         contradictions, changes = compare(report, folder)
     except rp.ReportError as e:
         print(f"drift-check: {e}")
         return 1
+    for problem in problems:  # rows it can't read can't be compared (HB-113)
+        print(f"  ERROR          {problem}")
     for fact, now, before, path, as_of in contradictions:
         print(f"  CONTRADICTION  {fact}: this report says {now}, {ls.cc.shown(path)} says {before}"
               f" (as of {as_of or 'unknown'})")
@@ -92,7 +96,7 @@ def main(argv=None):
         print(f"  CHANGED        {fact}: now {now}, was {before} in {ls.cc.shown(path)} (as of {as_of})")
     print()
     print(f"{len(contradictions)} contradiction(s), {len(changes)} change(s)")
-    return 1 if contradictions or (args.strict and changes) else 0
+    return 1 if problems or contradictions or (args.strict and changes) else 0
 
 
 if __name__ == "__main__":

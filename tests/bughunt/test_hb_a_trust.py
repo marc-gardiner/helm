@@ -44,7 +44,6 @@ class TestHB112(unittest.TestCase):
 
 
 class TestHB113(unittest.TestCase):
-    @bughunt
     def test_a_figures_table_it_cannot_read_fails(self):  # HB-113: unread rows are skipped, so a wrong value passes
         wrong = "| policy.p1-sla | P1 pickup SLA, hours | 99 | `policies.incident` | " + P1_CHECK + " |\n"
         cases = {

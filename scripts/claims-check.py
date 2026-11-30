@@ -14,8 +14,10 @@ else is refused too. Checks run with HELM_CONFIG set
 to the config in force (--config, else HELM_CONFIG, local, example), and must be
 read-only and print only the value.
 
-Exit code 0 when every Check agrees (rows with no Check are listed as unchecked),
-1 on any wrong value, refused or failing Check, or a fact id given two values.
+Every table in the Figures section is read (outer pipes optional). Exit code 0
+when every Check agrees (rows with no Check are listed as unchecked), 1 on any
+wrong value, refused or failing Check, a fact id given two values, or a Figures
+table without a Fact id, Value or Check column (its rows can't be read).
 Standard library only.
 """
 
@@ -106,6 +108,9 @@ def main(argv=None):
         print("no Figures table - nothing to check")
         return 0
     counts = {}
+    for problem in parsed["figures_problems"]:  # a table it couldn't read fails (HB-113)
+        counts["error"] = counts.get("error", 0) + 1
+        print(f"  ERROR      {problem}")
     for status, row, detail in results:
         counts[status] = counts.get(status, 0) + 1
         fact, value = row.get("fact_id", ""), row.get("value", "")

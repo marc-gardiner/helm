@@ -575,3 +575,184 @@ listed in each section.
 - backlog-health `--team plaform` (a typo) gives every count 0, exit 0, instead of "unknown team".
 - release-readiness `--freeze` with END before START gives an empty window and no message.
 - decision-status: a notice whose only links are PRs is STALE (no ticket), as its docstring says, but that reads "no PR data" as "no activity". Tied to ROADMAP's missing PR-activity key.
+
+## Batch 4 — contracts of the lane C skills, and the backlog leads
+
+The backlog leads first (fact ids that leave out their parameters; risk-signals and a bus-factor-0
+system; org-move with `org` none), then area 6: each lane C SKILL.md against its script's
+`--fact` ids and flags, the keys in "Data it reads", its template and its sample report in
+`tests/baseline/`, and the `fact_tool.py` / `script_kit.py` edges. Every lane C sample report in
+`tests/baseline/` passes `claims-check.py` on the example config, and every key a lane C script
+loads is declared by the skill that runs it. The finds are where a skill's own instructions, or
+a valid config, lead somewhere the scripts don't handle: a fact-id scheme that gives two
+different numbers one id (org-design, backlog-health per team), a `none` or `docs` key that
+still stops a script (release-readiness, charter-check, org-move with `org`), a `today` that
+check-config accepts but six scripts can't read, a draft saved by a Windows editor, and flags
+that silently do nothing (`--previous` to a missing file, `--team all`).
+
+Repros: `tests/bughunt/test_hb_c_contracts.py` (HB-330..339, 13 tests). Every repro fails with
+`HELM_BUGHUNT=1` for the reason stated and is skipped without it (`python tests/run-tests.py`:
+22/22 passed; `check-config.py --strict --quiet`: 0 errors, 0 warnings).
+
+### Fix order
+
+| # | Bug | Id | Model | Why this order |
+|---|---|---|---|---|
+| 1 | release-readiness: a no-data per-release / freeze / rollout fact prints, then KeyError | HB-330 | sonnet | One missing `return 0` |
+| 2 | A TOML date-time `today` crashes six scripts | HB-335 | sonnet | One rule in `fact_tool.today`; three `today_of`s call it |
+| 3 | principles-gate and charter-check crash on a cp1252 draft | HB-336 | sonnet | Same message as HB-105 / HB-225 |
+| 4 | charter-check: `initiatives` none / docs gives exit 1, "no initiative" | HB-337 | sonnet | After 3 (same `main`) |
+| 5 | org-move: `org` none reads as 0 misplaced, 0 waits | HB-334 | sonnet | Add `org` to the HB-313 no-data handling |
+| 6 | world-model / repo-standards: `--previous` to a missing file is ignored | HB-338 | sonnet | Two `is_file()` checks |
+| 7 | backlog-health: `--team all` and an unknown team give 0s | HB-339 | sonnet | Before 8: a team report needs a working `--team` |
+| 8 | backlog-health: a team report reuses the all-teams Fact id | HB-332 | opus | Needs the id-scheme ruling below; template + SKILL |
+| 9 | org-design: the SKILL's Fact id pattern gives options A and B one id | HB-331 | sonnet | One line of SKILL.md (the sample already shows the scheme) |
+| 10 | risk-signals: a system nobody owns is in no risk fact | HB-333 | opus | **Park**: owner decision (threshold), with lane B's HB-222 |
+
+### Known-bug check (run for every bug below)
+
+Same known sources as batches 1-3 (`CHANGELOG.md`, `ROADMAP.md`, `tests/RESULTS.md`,
+`tests/bughunt/REMEDIATION.md`, this file, `D:/helm/.untracked/bug-loop/backlog.md`, all three
+lanes' `.untracked/bug-loop/ledger.md` and `backlog.md`, lane A's `REMEDIATION-a.md`, lane B's
+`REMEDIATION-b.md`), grepped for `no_data_fact`, `KeyError`, `fact id leaves`, `parameters`,
+`--team`, `unit-slug`, `bus factor 0` / `bus_factor: 0`, `org none` / `no data for org`,
+`misplaced`, `TOML datetime` / `datetime`, `cp1252` / `not UTF-8`, `find_initiative` /
+`no data for initiatives`, `--previous`, `latest_previous` / `read_answers`; plus
+`git log fix/bug-loop-a fix/bug-loop-b fix/bug-loop-c --oneline -i --grep=<kw>` with
+`release-readiness`, `fact id`, `backlog-health`, `risk-signals`, `bus factor`, `org-move`,
+`datetime`, `UTF-8`, `principles`, `charter`, `initiatives`, `previous`, `world-model`. Hits
+are named per bug; none is a duplicate.
+
+### HB-330 · release-readiness: with `release.checklists` none, a per-release, freeze or rollout fact prints "no data", then crashes
+
+- **Anchor:** `scripts/release-readiness.py:316-322` (`main`, the `--fact` branch).
+- **What the code does:** when the fact id isn't in the facts dict but `no_data_fact` gives a text, it prints the text, then falls out of the `if/elif` to `print(result["facts"][args.fact])`, which raises `KeyError`.
+- **Failure scenario:** `release.checklists = { kind = "none" }` (or `docs`: real checklists are wiki pages). `release-readiness --fact release.auth-v2-cutover.go-no-go` prints `no data for release.checklists`, then a `KeyError` traceback, exit 1. The same for `--freeze 2026-09-14 2026-09-27 --fact freeze.items` and `--rollout auth-v2-cutover --fact rollout.auth-v2-cutover.tickets-done`. All three are rows of the sample report, so claims-check on a report written on such a config reports an error for a Check that should print "no data". HB-320's test asked only for the fixed ids (`release.count` and friends), which are in the dict.
+- **Should:** print `no data for release.checklists` and exit 0.
+- **Rule broken:** the script's docstring (`scripts/release-readiness.py:46-52`: every `release.*`, `freeze.*` and `rollout.*` fact reads "no data for release.checklists" ... "Exit 0"); `CLAUDE.md:57-58`.
+- **Kind:** non-functional (traceback, exit 1) and functional (a report can't carry "no data").
+- **Fix:** add `return 0` after the no-data `print` (or make the last `print` an `else`). Why it works: the no-data branch ends there instead of reading a key it knows is missing.
+- **Ruling needed:** no. **Owner decision:** no.
+- **Greps:** `no_data_fact` (no hits), `KeyError` (hits: other scripts — HB-301's manager-insights, lane B); git log `release-readiness` (HB-320 / HB-325 only).
+
+### HB-331 · org-design: the Fact id pattern in SKILL.md gives the two options of one proposal the same id
+
+- **Anchor:** `.claude/skills/org-design/SKILL.md:157-159` (phase 5: "fact ids `org-move.<unit-slug>.<team>.<metric>.<before|after>`").
+- **What the code does:** the skill tells Claude to name every Figures row `org-move.<unit-slug>.<team>.<metric>.<before|after>`. That leaves out `--to` and `--people`, the two things that make the options differ.
+- **Failure scenario:** the sample report `tests/baseline/org-design-move.md` compares option A (move payment-intents-api to Platform, no people) with option B (the same, with devi-menon). Rebuild its Fact ids by the SKILL's pattern: A's "Platform net sprints, after" (15) and B's (18.8) both become `org-move.payment-intents-api.platform.net-sprints.after`, and claims-check fails the report: `DUPLICATE ... 18.8, also given as 15`, exit 1. A same-day report for a move to another team would also collide with this one in drift-check. The sample itself doesn't follow the pattern (`org-move.payment-intents-api.platform.…`, `…platform+devi-menon.…`), so the sample passes and the skill's own instruction doesn't.
+- **Should:** the pattern names the receiving team and the people who move, as the sample does: `org-move.<unit-slug>.<to-team>[+<people>].<team>.<metric>.<before|after>`. Each option's rows then have their own ids and claims-check passes.
+- **Rule broken:** `templates/_header.md:24-25` ("the same fact gets the same id in every run and every report", so two facts can't share one); the skill's definition of done (`.claude/skills/org-design/SKILL.md:51`: `claims-check.py` and `drift-check.py` pass).
+- **Kind:** functional (broken contract: following the skill fails its own check).
+- **Fix:** change line 158 to the sample's scheme, and say in one clause that `+<people>` is the person ids joined with `+`, left out when nobody moves. The test fills `<unit-slug>` from `--unit`, a placeholder naming `to`/`receiving` with `--to`, one naming `people` with `--people` (an optional `[...]` part dropped when there are none), and `<team>.<metric>.<before|after>` with the Check's `--fact`. Why it works: every parameter that changes the number is in the id.
+- **Ruling needed:** no (the sample report already shows the scheme). **Owner decision:** no.
+- **Greps:** `unit-slug` (no hits), `fact id leaves`, `parameters` (the lead in lane A's and this lane's backlog, unproven until now); git log `fact id`, `org-move`.
+
+### HB-332 · backlog-health: a team report built from the template reuses the all-teams Fact id
+
+- **Anchor:** `templates/backlog-health.md:52` (the Figures row: Fact id `backlog.stale`, Check `python scripts/backlog-health.py --fact backlog.stale`); `.claude/skills/backlog-health/SKILL.md:83` ("add `--team <id>` for one team") and `:104-107` (phase 5: Check `--fact <id>`, save to `backlog-health-<team>-<date>.md`).
+- **What the code does:** the skill's argument is a team id or `all`, and team reports are saved next to the all-teams one, but the template's only Figures example has no team in the Fact id or the Check.
+- **Failure scenario:** run backlog-health for `ledger`. Written as the template says, the row is `backlog.stale | ... | python scripts/backlog-health.py --fact backlog.stale`: its Check prints the department's **6**, so the Ledger report either states 6 as Ledger's stale count or fails claims-check with Ledger's real 1. Add `--team ledger` to the Check, as phase 1 says, and the row passes claims-check with 1, but its Fact id is still `backlog.stale`, so drift-check against the same day's all-teams report (`backlog.stale` = 6) says `CONTRADICTION backlog.stale: this report says 1, ... says 6`, exit 1, for two correct reports.
+- **Should:** a team report's rows carry the team in the Fact id and `--team <team>` in the Check, e.g. `backlog.{team}.stale` / `python scripts/backlog-health.py --team {team} --fact backlog.stale`; the all-teams report keeps `backlog.<fact>`, so its sample and the N5 tests don't change.
+- **Rule broken:** `templates/_header.md:24-25` (one id, one fact); `.claude/skills/backlog-health/SKILL.md:33` (each count in the Figures table "with its `--fact` Check"), which a team report can only meet with `--team`.
+- **Kind:** functional (a wrong number in a team report, or a false contradiction).
+- **Fix:** in the template, write the Figures example as `backlog.{team}.stale` with Check `python scripts/backlog-health.py --team {team} --fact backlog.stale`, plus a note: for all teams, drop `{team}.` and `--team`. Say the same in SKILL phase 5. The test fills `{team}` in the template row (and adds `--team <team>` before `--fact` when the Check has none). Why it works: the team is part of the id, so the two reports state different facts.
+- **Ruling needed:** yes, ordinary — where the scope goes. Pick the report's Fact id (the org-design sample already does this), not new script ids. **Owner decision:** no.
+- **Greps:** `--team` (hit: this lane's batch-3 lead on a typo'd team — HB-339 here), `fact id leaves`; git log `backlog-health`.
+
+### HB-333 · risk-signals: a system nobody owns (bus factor 0) is in no risk fact
+
+- **Anchor:** `scripts/risk-signals.py:64-65` (`bf1` keeps `bus_factor == 1` only).
+- **What the code does:** the bus-factor list keeps systems whose `bus_factor` is exactly 1; nothing else about ownership is reported.
+- **Failure scenario:** add `{"id": "orphan-svc", "squad": "ledger", "criticality": "critical", "primary": [], "secondary": [], "bus_factor": 0}` to `knowledge.ownership` — a system whose only owner has left. `docs/SOURCES.md:447` defines `bus_factor` as the "raw count of people who can own it", so 0 is valid. `risk.bus-factor-1` stays 3, `risk.bus-factor-1-ids` doesn't name it, and no other fact or table line does. risk-scan (and project-charter, which cites `risk.bus-factor-1`) walk a register with the department's worst ownership risk missing.
+- **Should:** the system is named in some risk fact — counted in `risk.bus-factor-1` (bus factor 1 or less), or in a new `risk.no-owner` / `risk.no-owner-ids`.
+- **Rule broken:** `.claude/skills/risk-scan/SKILL.md:39` and `:60` (bus-factor risk is walked as a risk source); `docs/SOURCES.md:447`.
+- **Kind:** functional.
+- **Fix:** my pick: add `risk.no-owner` and `risk.no-owner-ids` (systems with `bus_factor` 0 or no `primary`), listed first in the table, so `risk.bus-factor-1` keeps its meaning and no sample figure moves. Update the docstring and risk-scan's walk.
+- **Ruling needed:** yes. **Owner decision:** **yes** — it changes what risk-scan counts as a bus-factor risk (the runbook's "threshold" rule), the same question as lane B's HB-222 (parked) for knowledge-map. Park with HB-222 and decide both together.
+- **Greps:** `bus factor 0`, `bus_factor: 0`, `orphan` (hits: lane B's HB-222 and its lead to this lane — not a duplicate: another script and skill); git log `risk-signals`, `bus factor`.
+
+### HB-334 · org-move: with `org` none, "misplaced" and "cross-team waits" read 0 and nothing says "no data for org"
+
+- **Anchor:** `scripts/org-move.py:52-56` (`DEPENDS` has no `org`), `:174-178` (`misplaced` needs the team types from `org`), `:290` / `:297` (`cross-team-waits` sums an empty team list), `:183` (`org` is loaded with `missing` but `missing` is never checked for it).
+- **What the code does:** with no teams, the per-team table is empty, `misplaced.before` and `cross-team-waits.before` are 0, and the human output says "platform-shaped services held by non-platform teams: none". The no-data lines list only the keys in `DEPENDS`, so `org` is never mentioned.
+- **Failure scenario:** `org = { kind = "none" }` with a valid world-model snapshot in `output_dir` (so org-move reads it instead of rebuilding one, which would stop as world-model does since HB-307). `--fact misplaced.before` prints **0** (with `org` it is 3) and `--fact cross-team-waits.before` prints **0**, exit 0: a Check passes for a number that means "no data". `--fact growth.waits-on.before` exits 1 "no fact", and `--unit ... --to platform` says "--to 'platform' is not a team in org".
+- **Should:** every fact counted from the team list reads `no data for org` (the per-team ids too, as HB-328 did with a prefix), and the human output says `no data for org`. A move stops with "no data for org", not "not a team".
+- **Rule broken:** the org-move docstring ("A key with no data ... is never read as 0"); `CLAUDE.md:57-58`; HB-313's ruling (the same fault for four other keys).
+- **Kind:** functional.
+- **Fix:** if `org` is in `missing`, return a result whose facts all read `no data for org` (the fixed ids `misplaced.*`, `cross-team-waits.*`, `modules-moved`, and any `<team>.<metric>.<state>` id through a no-data answer in the `--fact` path), print one `no data for org` line, and raise `MoveError("no data for org: ...")` for a move. Why it works: without teams there is nothing to count, so no count is printed.
+- **Ruling needed:** no. **Owner decision:** no.
+- **Greps:** `org none`, `no data for org` (hits: HB-307, world-model; manager-insights' `org.sprints` text), `misplaced` (HB-313's scenario, service-map none); git log `org-move`.
+
+### HB-335 · A TOML date-time `today` crashes decision-status, release-readiness, risk-signals, backlog-health, ramp-tracker and manager-insights
+
+- **Anchor:** `scripts/fact_tool.py:62` (`today` returns a `datetime` as is, because a `datetime` is a `date`); `scripts/decision-status.py:58`, `scripts/release-readiness.py:77`, `scripts/risk-signals.py:47` (`date.fromisoformat(str(t))`).
+- **What the code does:** TOML reads `today = 2026-09-01T09:00:00` (no quotes) as a `datetime`, and check-config accepts it (`scripts/check-config.py:426-429`: any `dt.date`). `fact_tool.today` hands the `datetime` back; the three `today_of`s turn it into the text `2026-09-01 09:00:00`, which `date.fromisoformat` rejects.
+- **Failure scenario:** the example config with `today = 2026-09-01T09:00:00`; check-config: 0 errors. decision-status and risk-signals: `ValueError: Invalid isoformat string` traceback, exit 1; release-readiness: the same as a message, exit 1; backlog-health, ramp-tracker, manager-insights: "unsupported operand type(s) for -: 'datetime.datetime' and 'datetime.date'" (or "can't compare"), exit 1. Every figure of architecture-decision, release-readiness, risk-scan, backlog-health, ramp-tracker and the manager brief is gone. The `script_kit` scripts work (HB-305 takes a datetime's day).
+- **Should:** the same figures as `today = "2026-09-01"` (`decisions.idle-days.NOI-003` 112, `release.mobile-4.2.0.no-evidence` 1, `risk.escalations.total` 13, `backlog.stale` 6, `ramp.done` 3, `mgr.escalations` 7).
+- **Rule broken:** `CLAUDE.md:60` ("Today" is the config's `today`); check-config's acceptance; the ruling made twice already — HB-305 (`script_kit.today`) and lane B's HB-200 — that a datetime `today` means its day.
+- **Kind:** non-functional (resilience: a valid config crashes six scripts).
+- **Fix:** make `fact_tool.today` the one rule: a `datetime` → `.date()`, a `date` as is, a string → `date.fromisoformat(str(t)[:10])`, nothing → the real date. Have the three `today_of`s call `ft.today(cfg)` (and `script_kit.today` may too). Why it works: every script gets a plain `date` whatever form check-config allowed.
+- **Ruling needed:** no (HB-305 / HB-200). **Owner decision:** no. **Near miss:** the round-1 lead "a TOML datetime passes E1" (lane A's check-config). If lane A makes E1 reject a datetime, this goes away with it; until then the config is valid and six scripts crash.
+- **Greps:** `TOML datetime`, `datetime` (hits: the round-1 E1 lead; HB-305; lane B's HB-200 / HB-226 — other scripts), `fromisoformat`, `today_of`; git log `datetime`.
+
+### HB-336 · principles-gate and charter-check crash with a traceback on a draft saved as cp1252
+
+- **Anchor:** `scripts/principles-gate.py:205` and `scripts/charter-check.py:190` (`path.read_text(encoding="utf-8-sig")`, uncaught).
+- **What the code does:** reads the draft as UTF-8 with no error handling.
+- **Failure scenario:** an ADR draft or a charter saved by a Windows editor or PowerShell 5.1's `Set-Content` (cp1252): the samples' em dash becomes byte 0x97. `principles-gate <draft>` and `charter-check <charter>` die with `UnicodeDecodeError` and a traceback, exit 1 — the same exit code as a gate FAIL, so a caller can't tell "the draft breaks a principle" from "the gate never ran". Both are hand-edited files the skills ask Marc to gate.
+- **Should:** a one-line message naming the file and saying it isn't UTF-8 ("save it as UTF-8"), no traceback, a non-zero exit — as lane A's HB-105 (reports) and lane B's HB-225 (ladder) do.
+- **Rule broken:** the runbook's resilience class (a non-UTF-8 file); the gates' docstrings (exit 1 = a fail, "each reason printed").
+- **Kind:** non-functional (operability).
+- **Fix:** in both `main`s, catch `UnicodeDecodeError` and `OSError` around the read, print `<script>: can't read <path>: not UTF-8 text (<reason>); save it as UTF-8`, return 1 (or principles-gate's 2, its "can't run" code — pick one and put it in the docstring). Why it works: the failure is a message a person and a test can read.
+- **Ruling needed:** no. **Owner decision:** no.
+- **Greps:** `cp1252`, `not UTF-8` (hits: HB-007 / HB-009 check-config, HB-105 report checks, HB-202 / HB-225 lane B scripts — none of these two); git log `UTF-8`, `principles`, `charter`.
+
+### HB-337 · charter-check: `initiatives` none gives exit 1 for every charter fact; `docs` initiatives says the initiative doesn't exist
+
+- **Anchor:** `scripts/charter-check.py:100-108` (`find_initiative`: `none` raises "no data for initiatives"; a `docs` placeholder falls through to "no initiative <id> in initiatives"); `:171-176` (the `--fact` path is never reached).
+- **What the code does:** `find_initiative` raises `SourceError` for `none`, and treats a loader placeholder (a `docs` source, whose `files` is a list) as one record, so no id matches. `main` prints the error to stderr and exits 1.
+- **Failure scenario:** (a) `initiatives = { kind = "none" }`: `charter-check --initiative unified-checkout --fact charter.unified-checkout.milestones` prints nothing on stdout, exit 1 — the five charter rows of the sample report become Check errors. (b) `initiatives` as `docs` (project plans in a wiki or Markdown, the likely real source): the same facts, and `charter-check <charter> --initiative unified-checkout`, say **"no initiative unified-checkout in initiatives"**, exit 1 — a false statement — and the charter isn't checked at all (principles gate and owners included).
+- **Should:** each charter fact prints `no data for initiatives`, exit 0; checking a charter with `--initiative` runs every check that doesn't need the initiative, skips milestone coverage, and says `no data for initiatives` (as charter-check already does for `org`, and principles-gate for `decisions`).
+- **Rule broken:** `CLAUDE.md:57-58`; `scripts/fact_tool.py:10-14` ("not an error ... 'no data for <key>'"); HB-318 / HB-328's ruling (every fact id prints the text, exit 0); the HB-301 class (a `docs` key read as data).
+- **Kind:** functional (false "no initiative", no check) and non-functional (exit 1).
+- **Fix:** in `main`, load `initiatives`; if `fact_tool.no_data(data)`, then for `--fact` print `no data for initiatives` for any `charter.` id (exit 0), and for a charter run `check(..., None, ...)` with `"initiatives"` in `no_data` and a printed `no data for initiatives: milestone coverage not checked`. Keep "no initiative <id>" for real data that lacks the id. Why it works: no data is said, and the checks that don't need it still run.
+- **Ruling needed:** no. **Owner decision:** no.
+- **Greps:** `find_initiative`, `no data for initiatives`, `initiatives.*none` (no hits); git log `charter`, `initiatives`.
+
+### HB-338 · world-model and repo-standards: a `--previous` path that doesn't exist is read as "no earlier file"
+
+- **Anchor:** `scripts/world-model.py:84` (`read_answers`: `if not path or not Path(path).is_file(): return {}`) and `:370`; `scripts/repo-standards.py:279-288` (`if prev_path and prev_path.is_file(): ... else: prev_path = None`).
+- **What the code does:** both treat a `--previous` the user typed the same as no `--previous` when the file isn't there.
+- **Failure scenario:** (a) Marc records an answer in `world-model-2026-09-01.json`, then runs `world-model.py --previous <output_dir>/world-model-2026-9-01.json --write` (one digit short). `read_answers` returns `{}`, the build has no answers, and `--write` overwrites `world-model-2026-09-01.json`: the recorded answer is gone and the conflict is back, exit 0 — HB-306's harm (answers dropped, file overwritten) through another input. (b) `repo-standards.py --previous <missing file> --json` gives `"previous": null` and no changes, exit 0: a "first run" report although there is an earlier scorecard.
+- **Should:** an explicit `--previous` that isn't a file stops the run with a message naming it (exit 1), before anything is written; the default (latest in `output_dir`, or none) is unchanged.
+- **Rule broken:** HB-306's ruling (an earlier snapshot that can't be read is an error, not "no answers"); `.claude/skills/repo-standards/SKILL.md:33` ("first run" only when there is no previous scorecard).
+- **Kind:** non-functional (operability: a flag silently ignored) and functional (a lost answer, a false "first run").
+- **Fix:** in both `main`s, `if args.previous and not Path(args.previous).is_file():` print `<script>: no such file for --previous: <path>` and return 1 before building or writing. Why it works: only a missing default means "no earlier file".
+- **Ruling needed:** no. **Owner decision:** no.
+- **Greps:** `--previous`, `latest_previous`, `read_answers` (hits: HB-306, an unreadable file; this lane's batch-2 lead on file-name order); git log `previous` (none), `world-model`.
+
+### HB-339 · backlog-health: `--team all`, or a team id that isn't one, gives every count 0, exit 0
+
+- **Anchor:** `scripts/backlog-health.py:146-148` (`tickets = [t for t in tickets if t["team"] == args.team]`, no check).
+- **What the code does:** keeps the tickets whose team equals the argument, whatever it is.
+- **Failure scenario:** the skill's argument is "a team id, or `all`" (`.claude/skills/backlog-health/SKILL.md:3`, `:75`; template title `{team | all}`), so `--team all` is the natural command for the default. It prints `backlog.stale` **0** (all teams: 6), `backlog.open` 0, an empty ranking, exit 0 — a clean backlog. A typo (`--team plaform`) does the same. release-readiness already treats `--release all` as every release.
+- **Should:** `--team all` is every team (the same figures as no `--team`); a team id no ticket has is refused with a message naming it, exit 1.
+- **Rule broken:** `.claude/skills/backlog-health/SKILL.md:75` (`all` is the default scope); `CLAUDE.md:57-58` (no number from no data).
+- **Kind:** functional (false all-clear) and non-functional (exit 0 on an argument that matches nothing).
+- **Fix:** in `compute`, treat `args.team in (None, "all")` as all teams; otherwise, if no ticket has that team, raise `ValueError(f"no team {args.team!r} in work.tickets (teams: ...)")` (fact_tool.run prints it, exit 1). Why it works: a scope that names nothing can't print counts.
+- **Ruling needed:** yes, ordinary — "all" means every team (the skill says so; release-readiness does the same). **Owner decision:** no.
+- **Greps:** `--team` (hit: this lane's batch-3 lead, the typo — now proven, with "all" as the reachable case); git log `backlog-health`.
+
+### Areas swept, nothing found
+
+- **Sample reports:** every lane C sample in `tests/baseline/` with a Figures table passes `claims-check.py` on the example config (world-model 9, org-design 15, repo-standards 8, quality-review 12, finops-review-ci 11, architecture-decision-reconcile 9, release-readiness 16, project-charter 8, risk-scan 9, security-posture 6, backlog-health 15, ramp-tracker 11, exec-brief-manager 17, okr-review 25, vendor-renewals 14, support-triage 10).
+- **Data it reads:** every key a lane C script loads is declared by the skill that runs it (project-charter's risk-signals also loads `incidents.escalations`, but the charter cites only the bus-factor fact; okr-review's `planning.capacity` is lane A's HB-014). Every script and template a lane C SKILL.md names exists; every `--fact` id a lane C SKILL.md or template names prints.
+- **script_kit / fact_tool:** `--fact list`, `cell()` for lists / bools / floats / None, `no_data_prefix`, `pct` halves; `--previous` to an unreadable file (HB-306); org-move `--snapshot` to a missing file (a message, exit 1); release-readiness unknown `--rollout` / `--release` (a message).
+- **The fact-id lead (lane A):** org-move proven as HB-331 (and the same class in backlog-health as HB-332); release-readiness left as a lead below.
+
+### Leads (not proven, or not lane C)
+
+- release-readiness `--release <v>` changes `release.count`, `release.gaps.*`, `release.skipped` (5 / 1 / 2 → 1 / 0 / 0 for mobile-4.2.0) under the same ids, and `freeze.*` ids don't name the window: two same-day reports with different scopes would contradict in drift-check. Not filed: a one-release report would more naturally cite `release.<v>.*`. Use HB-332's scheme if it shows up.
+- security-findings: a severity outside critical / high / medium / low (`CRITICAL`, `Critical`, Sonar's `BLOCKER`) is P4 low, silently. `docs/SOURCES.md:893` fixes the values and `fields` renames only keys, so such an export can't be mapped. Needs a ruling (refuse vs case-fold).
+- okr-scorecard: a KR with `current: null` (not measured yet) makes the whole run exit 1 (`TypeError`); SOURCES lists `current` as required.
+- risk-signals `--days 0` or negative gives 0 escalations, exit 0.

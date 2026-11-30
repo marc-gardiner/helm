@@ -1,5 +1,7 @@
 # Onboarding plan — {name} — {role}, {squad}
 
+Config: {config}
+
 Start date: {date}. Buddy: {name}. Manager: {lead}.
 
 ## Week 1 — access and orientation
@@ -25,4 +27,4 @@ Start date: {date}. Buddy: {name}. Manager: {lead}.
 - [ ] 90-day review: confirm the fit, set the first growth focus
 
 ## Role-specific ramp
-{The one or two things unique to this hire — e.g. for the QA engineer: "by day 30, the Ledger merge coverage gate is reinstated and owned."}
+{The one or two things unique to this hire — e.g., in the mock data, for the QA engineer: "by day 30, the Ledger merge coverage gate is reinstated and owned."}

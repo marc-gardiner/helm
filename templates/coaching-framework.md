@@ -1,5 +1,7 @@
 # Coaching framework — {lead name}
 
+Config: {config}
+
 One growth area at a time. A coaching thread runs for a quarter, not a week.
 
 ## Growth area

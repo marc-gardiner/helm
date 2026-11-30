@@ -1,5 +1,7 @@
 # 1:1 — {lead name} — {date}
 
+Config: {config}
+
 Cadence: {from profile}. Last 1:1: {date, or "n/a"}.
 
 ## 1. Their agenda first

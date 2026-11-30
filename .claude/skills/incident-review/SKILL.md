@@ -5,15 +5,15 @@ description: >
   Audit incident handling across the department: score each post-mortem against a rubric and cite
   the gaps by line, flag on-call coverage holes and single points of failure, check runbook
   coverage, and produce a chase list of what Marc follows up, with whom, by when. Reads the
-  incident files and the on-call rota directly. Activate on "incident review", "/incident-review",
+  incident post-mortems and the on-call rota sources directly. Activate on "incident review", "/incident-review",
   "audit our post-mortems", "on-call coverage check", "runbook health", "are our post-mortems any
-  good". Produces a report in .untracked/.
+  good". Produces a report in the configured output_dir.
 ---
 
 # incident-review
 
 A check on whether the department is actually learning from incidents, or just
-closing them. Saved to `.untracked/incident-review-<date>.md`.
+closing them. Saved to `<output_dir>/incident-review-<date>.md`.
 
 ## Does / does not
 
@@ -30,14 +30,14 @@ It tells Marc what to chase.
 - [ ] On-call table: pool size per squad, SPOFs, unassigned weeks, lead-escalation collapse.
 - [ ] Runbook coverage: which in-scope incidents have a linked, current runbook and which do not.
 - [ ] Chase list: action, who owns it, who Marc asks, by when.
-- [ ] Report written to `.untracked/incident-review-<date>.md`.
+- [ ] Report written to `<output_dir>/incident-review-<date>.md`.
 
 ## Data it reads
 
-- `mock-data/incidents/INC-*.md` — the post-mortems (or Slack-thread stand-ins)
-- `mock-data/incidents/oncall-rota.json` — rota + pools + recent load
-- `mock-data/runbooks/*.md` — existing runbooks
-- `mock-data/metrics/dora.json` — MTTR / CFR context
+- `incidents.postmortems` — the post-mortems (or Slack-thread stand-ins)
+- `incidents.oncall-rota` — rota + pools + recent load
+- `runbooks` — existing runbooks
+- `metrics.dora` — MTTR / CFR context
 
 ## The rubric
 
@@ -54,23 +54,23 @@ Score each post-mortem 0–2 on each dimension (0 absent, 1 partial, 2 solid):
 
 Bands: 10–12 reference · 7–9 adequate · 0–6 deficient · **absent** = no
 post-mortem document exists. A pasted chat thread is not a post-mortem: band it
-absent whatever it would score (INC-252's thread scores ~4 because the cause is
-in the chat). A real document that scores 0–3 is still deficient, not absent —
+absent whatever it would score (in the mock data, INC-252's thread scores ~4
+because the cause is in the chat). A real document that scores 0–3 is still deficient, not absent —
 otherwise a weak write-up ranks below no write-up at all.
 
 ## Phases
 
 ### 0 — Scope
 Parse `$ARGUMENTS`. An `INC-id` → that one. `all` / no argument → every incident
-file present.
+in `incidents.postmortems`.
 
 ### 1 — Score the post-mortems
-Apply the rubric. For every point lost, cite where: "INC-247 — Action items (0):
-four actions listed, none has an owner or a date (see the Action items section)."
+Apply the rubric. For every point lost, cite where (in the mock data: "INC-247 — Action items (0):
+four actions listed, none has an owner or a date (see the Action items section).")
 Rank the set into the four bands.
 
 ### 2 — On-call coverage
-From the rota: pool size per squad (flag < 4), any week with no squad assigned,
+From `incidents.oncall-rota`: pool size per squad (flag < 4), any week with no squad assigned,
 any pool where the lead is one of only two responders (escalation collapse).
 Cross-reference `recent_load` — a small pool carrying high incident load is worse.
 
@@ -85,7 +85,7 @@ post-mortem is absent or deficient, the chase item is to write (or rewrite) it
 using `templates/post-mortem.md`.
 
 ### 5 — Write the report
-Save to `.untracked/incident-review-<date>.md`. End with the single most important
+Put the `Config:` line under the title. Save to `<output_dir>/incident-review-<date>.md`. End with the single most important
 follow-up and why.
 
 ## House rules

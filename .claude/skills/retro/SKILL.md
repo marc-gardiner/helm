@@ -6,15 +6,15 @@ description: >
   from the metrics and history, separate what went well and badly with root causes (blameless),
   extract the learnings, and — mandatory — check whether the previous retro's action items actually
   landed. Ends with checkable action items and hand-offs to risk-scan, coaching, and okr-review.
-  Reads the metrics, initiative, incident, and prior-retro fixtures directly. Activate on "retro",
+  Reads the metrics, initiative, incident, and prior-retro sources directly. Activate on "retro",
   "/retro", "retrospective", "run a retro on <sprint/initiative>", "what did we learn from", "post-
-  project review". Produces a report in .untracked/.
+  project review". Produces a report in the configured output_dir.
 ---
 
 # retro
 
 A retrospective that starts from the record, not from memory, and always closes
-the loop on the last one. Saved to `.untracked/retro-<scope>-<date>.md`.
+the loop on the last one. Saved to `<output_dir>/retro-<scope>-<date>.md`.
 
 ## Does / does not
 
@@ -33,23 +33,23 @@ leads through.
 - [ ] **Continuity table** — every action item from the previous retro in scope, marked landed / partial / not, with the evidence.
 - [ ] New action items, each with an owner, a due date, and which skill or metric will confirm it next time.
 - [ ] "Feeds forward" — items that should become a risk, a coaching thread, or an OKR change.
-- [ ] Report written to `.untracked/retro-<scope>-<date>.md` using `templates/retro.md`.
+- [ ] Report written to `<output_dir>/retro-<scope>-<date>.md` using `templates/retro.md`.
 
 ## Data it reads
 
-- `mock-data/metrics/*.json` + `mock-data/quality/*.json` — the metric window for the scope
-- `mock-data/initiatives/*.json` — milestone original vs current dates, blockers
-- `mock-data/incidents/*` — incidents in the window (referenced, not re-postmortemed)
-- `mock-data/retros/*.md` — the previous retro at the same or broader scope, for the continuity check
-- `mock-data/org.json` — sprint calendar, to resolve the window
+- `metrics.*` + `quality.*` — the metric window for the scope
+- `initiatives` — milestone original vs current dates, blockers
+- `incidents.*` — incidents in the window (referenced, not re-postmortemed)
+- `retros` — the previous retro at the same or broader scope, for the continuity check
+- `org` — sprint calendar, to resolve the window
 
 ## Phases
 
 ### 0 — Scope & window
 Parse `$ARGUMENTS`: `sprint <id>`, `initiative <id>`, `quarter <q>`, or
-`milestone <id>`. No argument → `sprint <the last sprint in org.json>` (the most
-recently completed one). Resolve the date/sprint window from `org.json`. Find the most
-recent prior retro at this scope or broader in `mock-data/retros/`; if the
+`milestone <id>`. No argument → `sprint <id>` for the most recently completed sprint in
+`org`. Resolve the date/sprint window from `org`. Find the most
+recent prior retro at this scope or broader in `retros`; if the
 rhythm says retros are fortnightly and one is missing in between, say so.
 
 ### 1 — Reconstruct what happened
@@ -64,7 +64,7 @@ and what went badly (specific, with the cost). Situation, never person.
 
 ### 3 — Root causes
 For the 2–3 that matter, a why-chain to a systemic cause. Blameless: "the QA seat
-was empty" not "Priya let coverage slip".
+was empty" not "<name> let coverage slip".
 
 ### 4 — Continuity check (mandatory)
 Open the previous retro. For every action item, pull the current data and decide:
@@ -79,7 +79,7 @@ List what should leave the retro: a new risk for `risk-scan`, a coaching thread 
 `one-on-one-kit`, an OKR confidence change for `okr-review`.
 
 ### 7 — Write the report
-Save to `.untracked/retro-<scope>-<date>.md`. End with the single most important
+Put the `Config:` line under the title, then the report. Save to `<output_dir>/retro-<scope>-<date>.md`. End with the single most important
 learning and the one action that matters most.
 
 ## House rules

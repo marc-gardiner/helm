@@ -1,11 +1,12 @@
 # Helm — feature inventory
 
 Every capability Helm has, what it reads, what it produces, and how to trigger it.
-22 skills across the four pillars. All reports are written to `.untracked/`
-(Markdown by default, HTML on request).
+22 skills across the four pillars. All reports are written to the config's
+`output_dir` (`.untracked/` in the example config; Markdown by default, HTML on request).
 
 For how the project is built and how to add a skill, see `ARCHITECTURE.md`.
-For the fixture data, see `../mock-data/README.md`.
+For the source keys skills read, see `SOURCES.md`; for the mock test data the
+example config points at, see `../mock-data/README.md`.
 
 ---
 

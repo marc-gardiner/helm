@@ -1,5 +1,7 @@
 # Exec brief — {period} — audience: {VP | CTO | Board}
 
+Config: {config}
+
 > Fill every `{…}`. Delete the mode you are not using. Nothing above the appendix
 > uses engineering jargon — no service names, no "deploy", no "PR". Say the
 > business effect.

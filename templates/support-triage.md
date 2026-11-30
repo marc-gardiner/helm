@@ -1,7 +1,9 @@
 # Support triage — most impactful fixes — {date}
 
+Config: {config}
+
 Window: {start}–{end}. Backlog: {N} open tickets across {M} clusters.
-Source: `mock-data/support/tickets.json` (+ incidents, initiatives, quality signals).
+Sources: `support.tickets` (+ incidents, initiatives, quality signals).
 
 ## Ranked clusters
 
@@ -27,7 +29,7 @@ Source: `mock-data/support/tickets.json` (+ incidents, initiatives, quality sign
 
 ## Strategic fixes (the backlog is the business case)
 
-{Clusters whose real fix is an initiative already in flight — e.g. finishing Unified Checkout closes the drifted-checkout cluster. Quantify what shipping it removes from support load.}
+{Clusters whose real fix is an initiative already in flight — e.g., in the mock data, finishing Unified Checkout closes the drifted-checkout cluster. Quantify what shipping it removes from support load.}
 
 ## Not worth prioritising now
 

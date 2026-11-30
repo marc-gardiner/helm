@@ -1,11 +1,13 @@
 # Growth plan — {name} — {quarter}
 
+Config: {config}
+
 Current level: **{TLn | En}** · Target: **{next level or "hold + deepen"}** · Last promotion: {date}
 Promotion readiness: **{ready now | 1–2 quarters | not yet}**
 
 ## Where they are (against the ladder)
 
-{Leads: the five dimensions below, scored 1–3 from `lead-levels.json`.
+{Leads: the five dimensions below, scored 1–3 from `career.lead-levels`.
 Engineers: replace with the four engineer-ladder dimensions (Craft, Scope,
 Impact through others, Collaboration & communication). No scores are on file,
 so the Score column says "Helm's read: emerging / solid".}

@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Prove the source-key rewrite didn't drop or widen any skill's inputs.
+
+For every skill, compare two sets of files:
+
+  before — the mock-data paths the skill named before the config change,
+           read from git at the base commit (default 49b3387, the last commit
+           before the change), expanded against mock-data/ on disk.
+  after  — the source keys in the skill's "Data it reads" section now,
+           resolved through a config (default helm.config.example.toml).
+
+The two sets must be identical, apart from the deliberate changes listed in
+ALLOWED_WIDENING below (each one must actually occur, so the list can't rot).
+
+Usage:
+    python tests/test_equivalence.py [--base REF] [--config PATH] [--verbose]
+
+Exit code 0 if every skill matches, 1 otherwise. Standard library only.
+"""
+
+import argparse
+import importlib.util
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("check_config", REPO / "scripts" / "check-config.py")
+cc = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cc)
+
+BASE = "49b3387"
+
+# Inputs the old text named in words the path regex can't see.
+BEFORE_EXTRA = {
+    "operating-rhythm": ["mock-data/retros/*.md"],  # "`.../oncall-rota.json` + retros"
+}
+
+# Deliberate widenings: the old skill read one mock file by its mock name; the
+# new one names the whole source and describes the record, so it works on real data.
+ALLOWED_WIDENING = {
+    "security-posture": {
+        "mock-data/incidents/INC-241.md",
+        "mock-data/incidents/INC-252.md",
+    },  # was INC-247.md only; now `incidents.postmortems`
+}
+
+# The same deliberate change seen at the key level. A file-set comparison can't
+# see a widening when the mock glob happens to hold one file (initiatives/ has
+# only unified-checkout.json), so this also fails when an old single-file read
+# now maps to a multi-file (glob) key that the old text didn't already cover.
+ALLOWED_KEY_WIDENING = {
+    "security-posture": {"incidents.postmortems", "initiatives"},
+    "operating-rhythm": {"initiatives"},
+}
+
+
+def key_widenings(paths, config):
+    """Glob keys that an old single-file path now pulls in whole."""
+    single, globbed = [], set()
+    for p in paths:
+        p = p.replace("<lead-id>", "*")
+        if any(ch in p for ch in "*?[") or p.endswith("/"):
+            globbed |= expand_before([p])
+        else:
+            single.append((REPO / p).resolve())
+    out = set()
+    for k, src in config["sources"].items():
+        if not isinstance(src, dict) or src.get("kind") != "glob":
+            continue
+        files = set(cc.resolve_files(src))
+        if any(f in files for f in single) and not files <= globbed:
+            out.add(k)
+    return out
+
+TOKEN = re.compile(r"`([^`]+)`")
+
+
+def git_show(ref, path):
+    r = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=REPO,
+                       capture_output=True, text=True, encoding="utf-8")
+    return r.stdout if r.returncode == 0 else None
+
+
+def base_skills(ref):
+    r = subprocess.run(["git", "ls-tree", "-r", "--name-only", ref, ".claude/skills"],
+                       cwd=REPO, capture_output=True, text=True)
+    return sorted(p for p in r.stdout.split() if p.endswith("/SKILL.md"))
+
+
+def before_paths(text):
+    """mock-data paths named in a skill's old text, including the short forms
+    used after a full path on the same line (`flow.json`, `career/engineers.json`)."""
+    paths = []
+    for line in text.splitlines():
+        if "mock-data/" not in line:
+            continue
+        prev_dir = None
+        for tok in TOKEN.findall(line):
+            if tok.startswith("mock-data/"):
+                paths.append(tok)
+                prev_dir = tok.rstrip("/").rsplit("/", 1)[0] if not tok.endswith("/") else tok.rstrip("/")
+            elif prev_dir and re.search(r"\.(json|md)$", tok):
+                paths.append(("mock-data/" + tok) if "/" in tok else f"{prev_dir}/{tok}")
+    return paths
+
+
+def expand_before(paths):
+    files = set()
+    for p in paths:
+        p = p.replace("<lead-id>", "*")
+        if p.endswith("/"):
+            p += "*"
+        if any(ch in p for ch in "*?["):
+            files |= {f.resolve() for f in REPO.glob(p) if f.is_file()}
+        elif (REPO / p).is_file():
+            files.add((REPO / p).resolve())
+        else:
+            raise SystemExit(f"old path does not exist on disk: {p}")
+    return files
+
+
+def after_files(text, config, keys):
+    refs, _ = cc.skill_refs(text)
+    files = set()
+    for ref in refs:
+        for k in cc.expand_ref(ref, keys):
+            src = config["sources"].get(k)
+            if src:
+                files |= set(cc.resolve_files(src))
+    return files
+
+
+def rel(paths):
+    return sorted(p.relative_to(REPO).as_posix() for p in paths)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", default=BASE)
+    ap.add_argument("--config", default=str(cc.EXAMPLE_CONFIG))
+    ap.add_argument("--verbose", action="store_true")
+    args = ap.parse_args(argv)
+
+    config = tomllib.load(open(args.config, "rb"))
+    keys = cc.load_source_keys()
+    old_skills = base_skills(args.base)
+    if not old_skills:
+        print(f"no skills found at {args.base}")
+        return 1
+    new_skills = {f.parent.name for f in cc.skill_files()}
+
+    failures = 0
+    print(f"{'skill':<22} {'before':>6} {'after':>6}  result")
+    print("-" * 50)
+    for path in old_skills:
+        skill = Path(path).parent.name
+        old = git_show(args.base, path) or ""
+        before = expand_before(before_paths(old) + BEFORE_EXTRA.get(skill, []))
+        if skill not in new_skills:
+            print(f"{skill:<22} {len(before):>6} {'-':>6}  FAIL (skill removed)")
+            failures += 1
+            continue
+        new = (REPO / path).read_text(encoding="utf-8")
+        after = after_files(new, config, keys)
+        allowed = {(REPO / p).resolve() for p in ALLOWED_WIDENING.get(skill, set())}
+        dropped = before - after
+        widened = after - before - allowed
+        unused = allowed - (after - before)
+        refs, _ = cc.skill_refs(new)
+        after_keys = {k for r in refs for k in cc.expand_ref(r, keys)}
+        old_paths = before_paths(old) + BEFORE_EXTRA.get(skill, [])
+        kw = key_widenings(old_paths, config) & after_keys
+        allowed_kw = ALLOWED_KEY_WIDENING.get(skill, set())
+        key_widened = kw - allowed_kw
+        key_unused = allowed_kw - kw
+        ok = not (dropped or widened or unused or key_widened or key_unused)
+        note = "ok" + (" (allowed widening)" if (allowed or allowed_kw) and ok else "")
+        print(f"{skill:<22} {len(before):>6} {len(after):>6}  {note if ok else 'FAIL'}")
+        if not ok:
+            failures += 1
+            for label, s in (("dropped", dropped), ("widened", widened), ("allowance not used", unused)):
+                for p in rel(s):
+                    print(f"    {label}: {p}")
+            for k in sorted(key_widened):
+                print(f"    widened to whole key (old text named one file): {k}")
+            for k in sorted(key_unused):
+                print(f"    key allowance not used: {k}")
+        elif args.verbose:
+            for p in rel(after):
+                print(f"    {p}")
+    print()
+    print(f"{len(old_skills) - failures}/{len(old_skills)} skills match")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

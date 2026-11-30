@@ -1,5 +1,7 @@
 # Hiring rubric — {role title} — {level}
 
+Config: {config}
+
 Squad: {squad}. Req: {REQ-id}. Hiring manager: {name}.
 
 ## What this role must do in the first 6 months

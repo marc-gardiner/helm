@@ -1,5 +1,7 @@
 # Ops calendar — as of {date} — horizon {N} days
 
+Config: {config}
+
 ## Forward calendar
 
 | Date | Event | Type | Owner | What Helm must prepare |
@@ -10,7 +12,7 @@
 
 | By | Decision | Recommendation on file | Cost of missing it |
 |---|---|---|---|
-| {date} | {e.g. Datawatch seat count} | {e.g. cut to 120 seats} | {e.g. auto-renews at 250, +$60k/yr} |
+| {date} | {e.g., in the mock data, Datawatch seat count} | {e.g., cut to 120 seats} | {e.g., auto-renews at 250, +$60k/yr} |
 
 ## Collisions
 

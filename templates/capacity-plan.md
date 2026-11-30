@@ -1,5 +1,7 @@
 # Capacity plan — {planning horizon} — {date}
 
+Config: {config}
+
 ## Capacity (engineer-sprints available)
 
 | Squad | Engineers | Gross | On-call | BAU/support | Meetings | Leave | Ramp | **Net feature** | Debt allocation |

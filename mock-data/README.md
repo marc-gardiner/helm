@@ -69,7 +69,7 @@ of this file.
 
 `career/engineers.json` also carries a `performance` field on every record. It is a Drop field: the loader removes it, no skill reads it, and `check-fixtures.py` fails if any other fixture carries a `performance` field (a JSON key at any depth, or a line in a Markdown fixture's header block).
 
-### Operations, delivery and code files (added for `plans/riva-todo-features.md`)
+### Operations, delivery and code files (added for `plans/todo-list-features.md`)
 
 | Path | What it holds |
 |---|---|

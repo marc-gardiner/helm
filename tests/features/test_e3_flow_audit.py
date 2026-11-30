@@ -1,6 +1,6 @@
 """E3, flow-audit: ticket flow and the dated metrics baseline (scripts/flow-stats.py).
 
-Done when (plans/riva-todo-features.md): baseline file written; a second run shows
+Done when (plans/todo-list-features.md): baseline file written; a second run shows
 the change against it; no per-person workload figures appear in any output.
 The commit-vs-done table, stuck tickets, the outside-team ticket and the board
 order are the ones mock-data/README.md "Planted for tests" states.

@@ -1,7 +1,7 @@
 """tests/test_equivalence.py allows widening by keys the plan adds (PLAN_KEYS).
 
 Keys defined in docs/SOURCES.md that did not exist at commit 57efcc6 come from
-plans/riva-todo-features.md, so a skill that starts reading one is a deliberate
+plans/todo-list-features.md, so a skill that starts reading one is a deliberate
 widening. Dropping an input, or widening by an old key, must still fail. Runs the
 equivalence test on a copy of the skills and mock data in a temporary folder.
 """

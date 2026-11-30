@@ -1,6 +1,6 @@
 """F3, the report trust layer: claims-check.py and drift-check.py.
 
-Done when (plans/riva-todo-features.md): a test report with one wrong figure and
+Done when (plans/todo-list-features.md): a test report with one wrong figure and
 one contradicted fact fails both checks. tests/fixtures/reports/trust-bad.md is that
 report; trust-ok.md is the same report with every figure right; history/ holds the
 earlier reports drift-check compares against.

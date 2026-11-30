@@ -85,7 +85,7 @@ planned work the escalations displaced. One or two lines.}
 - {Where load lands on people, at team level only: stuck work, uncovered on-call weeks, thin pools.}
 
 ### Decks
-A branded deck is made from this Markdown in the Riva workspace with its brand skill;
+A branded deck is made from this Markdown in the company workspace with its brand skill;
 Helm does not make it.
 
 ## Figures

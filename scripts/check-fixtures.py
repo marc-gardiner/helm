@@ -897,7 +897,7 @@ def check_weekend_dates(c):
 
 
 # ----------------------------------------------------------------------
-# New source keys (plan riva-todo-features, Formats A): field lists and
+# New source keys (plan todo-list-features, Formats A): field lists and
 # the figures each fixture states. One function per key.
 # ----------------------------------------------------------------------
 HORIZON_DAYS = 90  # ops-calendar's forward view
@@ -2055,7 +2055,7 @@ CHECKS = [
     check_support, check_risks, check_knowledge, check_vendors, check_oncall, check_quality,
     check_hiring, check_meetings, check_initiative, check_weekend_dates,
 ]
-CHECKS += F_DATA1_CHECKS  # new source keys (riva-todo-features)
+CHECKS += F_DATA1_CHECKS  # new source keys (todo-list-features)
 CHECKS += OPS_CHECKS
 
 

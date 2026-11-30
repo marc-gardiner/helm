@@ -1,6 +1,6 @@
 """E12, architecture-decision: decision-log reconciliation and the principles gate.
 
-Done when (plans/riva-todo-features.md): a planted notice with no activity for 90
+Done when (plans/todo-list-features.md): a planted notice with no activity for 90
 days is flagged; a draft that breaks a fixture principle says so. Planted:
 NOI-003 (PLT-208 last updated 2026-05-12, 112 days), DEC-004 breaks P3.
 Item 3 (a pull-request source key): each PR link resolves through `code.pull-requests`

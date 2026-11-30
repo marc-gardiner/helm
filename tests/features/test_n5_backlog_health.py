@@ -1,6 +1,6 @@
 """N5 backlog-health: counts per rule recomputed by script; the planted duplicate pair is found.
 
-Done when (plans/riva-todo-features.md): counts per rule recomputed by script; a planted
+Done when (plans/todo-list-features.md): counts per rule recomputed by script; a planted
 duplicate pair is found. Also: proposes only, and the sample report's figures pass
 claims-check and carry no names.
 """

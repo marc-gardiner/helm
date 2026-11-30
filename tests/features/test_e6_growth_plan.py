@@ -1,6 +1,6 @@
 """E6 growth-plan goal: one goal in the HR system's goal shape, with dated milestones.
 
-Done when (plans/riva-todo-features.md): a goal with dated milestones, each mapped
+Done when (plans/todo-list-features.md): a goal with dated milestones, each mapped
 to a framework competency. The mock ladders stand in for the department's career
 framework (career.lead-ladder / career.engineer-ladder). The sample run
 (tests/baseline/growth-plan-goal.md) is checked by scripts/goal-check.py: dates

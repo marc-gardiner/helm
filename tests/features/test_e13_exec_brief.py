@@ -1,7 +1,7 @@
 """E13 exec-brief manager mode: every figure passes claims-check; the shareable version
 passes share-check --share manager.
 
-Done when (plans/riva-todo-features.md): a deck (here: the Markdown the Riva workspace's
+Done when (plans/todo-list-features.md): a deck (here: the Markdown the company workspace's
 deck step starts from) with every figure passing F3's claims check and the leak check.
 The tests also prove the share step would catch a private source or a planted name.
 """
@@ -61,7 +61,7 @@ class TestSampleBrief(unittest.TestCase):
     def test_five_insight_parts_and_the_deck_note(self):
         for heading in ("## Top themes", "## Quick wins", "## Risks", "## Capacity", "## Stressors"):
             self.assertIn(heading, self.text)
-        self.assertIn("Riva workspace", self.text)
+        self.assertIn("company workspace", self.text)
 
     def test_share_step_catches_a_private_source_or_a_name(self):
         names = json.loads((REPO / "mock-data/people/names.json").read_text(encoding="utf-8-sig"))

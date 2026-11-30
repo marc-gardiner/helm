@@ -18,7 +18,7 @@ Every check names its own config, so the result is the same whatever config is a
 | `scripts/check-config.py --strict` on the example config | Every key is set, every path exists, no skill or template names a `mock-data/` path, reports land somewhere git ignores |
 | Each file in `configs/` | The negative configs fail with the expected error, and only that error; the positive ones pass |
 | `--skills tests/skills-bad` | Four broken skill files — an unknown key, no "Data it reads", an empty group in a `*` bullet, a Windows-style mock path — are each caught once (E3 x3, E5) |
-| `test_equivalence.py` | Every skill reads exactly the files it read before the change (commit `49b3387`), resolved through the example config, and no old single-file read has silently become a whole multi-file key. The deliberate widenings are listed in the script by source key (plus keys the Riva TODO plan added), so a new fixture file under an allowed key is not a widening |
+| `test_equivalence.py` | Every skill reads exactly the files it read before the change (commit `49b3387`), resolved through the example config, and no old single-file read has silently become a whole multi-file key. The deliberate widenings are listed in the script by source key (plus keys the company TODO plan added), so a new fixture file under an allowed key is not a widening |
 
 ## Test configs (`configs/`)
 
@@ -56,7 +56,7 @@ config here too (one line per file, the same line as in `helm.config.example.tom
 
 ## Feature tests (`features/`)
 
-One `test_<id>.py` per feature of `plans/riva-todo-features.md`, run by `run-tests.py`
+One `test_<id>.py` per feature of `plans/todo-list-features.md`, run by `run-tests.py`
 (`python -m unittest discover -s tests/features`). Fixtures they use live in `fixtures/`.
 A test that asserts what a script does when `output_dir` holds no earlier file (no
 world-model snapshot, no flow baseline) runs it with `helm_test_support.clean_config()`, an

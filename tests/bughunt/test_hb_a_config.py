@@ -82,14 +82,14 @@ class TestHB120(unittest.TestCase):
     def test_a_link_inside_mock_data_to_real_data_is_not_test_data(self):  # HB-120: is_test_path compares paths without following links
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            base, real = d / "helm", d / "riva-workspace" / "exports"
+            base, real = d / "helm", d / "company-workspace" / "exports"
             (base / "mock-data").mkdir(parents=True)
             real.mkdir(parents=True)
             (real / "tickets.json").write_text('{"tickets": []}', encoding="utf-8")
-            if not make_link(base / "mock-data" / "riva", real):
+            if not make_link(base / "mock-data" / "company", real):
                 self.skipTest("can't make a folder link here")
-            self.assertTrue((base / "mock-data" / "riva" / "tickets.json").is_file())
-            self.assertFalse(cc.is_test_path("mock-data/riva/tickets.json", base=base),
+            self.assertTrue((base / "mock-data" / "company" / "tickets.json").is_file())
+            self.assertFalse(cc.is_test_path("mock-data/company/tickets.json", base=base),
                              "a path through a link to a folder outside the repo counted as mock data, so E9 is quiet")
 
 
@@ -97,8 +97,8 @@ class TestHB121(unittest.TestCase):
     def test_a_context_file_outside_the_repo_makes_the_config_real(self):  # HB-121: real_data_reasons never looks at `context`
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            ctx = d / "riva-team-context.md"
-            ctx.write_text("# Riva teams\n\nPayments: Rosa Real (lead), Sam Real.\n", encoding="utf-8")
+            ctx = d / "company-team-context.md"
+            ctx.write_text("# Company teams\n\nPayments: Rosa Real (lead), Sam Real.\n", encoding="utf-8")
             text = config_text()
             self.assertIn("context = []", text)
             cfg = d / "config.toml"
@@ -111,10 +111,10 @@ class TestHB121(unittest.TestCase):
 class TestHB122(unittest.TestCase):
     def test_a_real_config_inside_the_repo_that_git_does_not_ignore_fails(self):  # HB-122: E7 checks only helm.config.local.toml
         with tempfile.TemporaryDirectory() as d:
-            text = config_text({"work.tickets": '{ kind = "command", run = "riva-jira tickets --json", '
+            text = config_text({"work.tickets": '{ kind = "command", run = "work-jira tickets --json", '
                                                 'notes = "Read-only Jira export" }'},
                                output_dir=Path(d).as_posix())
-            inside = REPO / "riva.config.toml"  # never created: the checker is handed the parsed text
+            inside = REPO / "company.config.toml"  # never created: the checker is handed the parsed text
             self.assertFalse(inside.exists())
             self.assertIs(cc.git_ignored(inside), False, "the test needs a path git does not ignore")
 
@@ -124,7 +124,7 @@ class TestHB122(unittest.TestCase):
                 ch.run()
                 return ch.errors
 
-            self.assertEqual(errors_for(Path(d) / "riva.config.toml"), [])  # control: the same config outside the repo
+            self.assertEqual(errors_for(Path(d) / "company.config.toml"), [])  # control: the same config outside the repo
             errors = errors_for(inside)
             self.assertTrue(errors, "a config that reads real data sits in the repo where `git add .` commits it, "
                                     "and check-config says nothing")

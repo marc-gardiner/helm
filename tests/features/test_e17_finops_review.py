@@ -1,4 +1,4 @@
-"""E17 finops-review: CI minutes as a spend line (plans/riva-todo-features.md, E17).
+"""E17 finops-review: CI minutes as a spend line (plans/todo-list-features.md, E17).
 
 Done when: the waste estimate is recomputed by script from fixture run data. The
 planted figures in mock-data/README.md ("ci.usage" rows: 106 waste minutes = 62

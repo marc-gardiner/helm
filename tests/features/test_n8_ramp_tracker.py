@@ -1,6 +1,6 @@
 """N8 ramp-tracker: each goal shows done / open / no evidence, with the evidence's source.
 
-Done when (plans/riva-todo-features.md): each goal shows done / open / no evidence, with
+Done when (plans/todo-list-features.md): each goal shows done / open / no evidence, with
 the source of the evidence. The planted G60-3 has no evidence. The report is private.
 Item 3 (a pull-request source key): time to the plan owner's first merged PR, from
 `code.pull-requests`. Planted: ci-pipeline#72, merged 2026-07-15, 9 days after the

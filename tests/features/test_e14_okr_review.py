@@ -1,6 +1,6 @@
 """E14 okr-review: scorecard numbers trace to a source line; OKR-retro prep.
 
-Done when (plans/riva-todo-features.md): scorecard numbers trace to a source line.
+Done when (plans/todo-list-features.md): scorecard numbers trace to a source line.
 Each scorecard row in the sample report cites file:line, and that line holds the KR's
 current value; every score passes claims-check.
 """

@@ -1,6 +1,6 @@
 """E21 tech-debt: the paydown plan check — lead, reviewer, cover, or "gap", and the seniority rule.
 
-Done when (plans/riva-todo-features.md): each package shows lead, reviewer, cover,
+Done when (plans/todo-list-features.md): each package shows lead, reviewer, cover,
 or "gap". scripts/paydown-check.py reads the paydown plan in quality.tech-debt;
 this test checks every package has all three cells, the planted gaps are found
 (PD-05 no reviewer; PD-01 and PD-05 no cover; PD-01 led by Ledger's most senior

@@ -1,6 +1,6 @@
 """E4 capacity-plan hours mode: capacity in hours over a window, and a scenario compare.
 
-Done when (plans/riva-todo-features.md): per-team headroom in hours for two
+Done when (plans/todo-list-features.md): per-team headroom in hours for two
 scenarios, recomputed by script from the fixture. scripts/capacity-hours.py does
 the computation; this test recomputes the key figures straight from the JSON
 fixtures and checks the script agrees, that the planted leave hours over the

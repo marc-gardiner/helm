@@ -1,6 +1,6 @@
 """E8 hiring-kit case: a requisition business case from capacity and escalation-load data.
 
-Done when (plans/riva-todo-features.md): every claim in the case cites an E4 or E2
+Done when (plans/todo-list-features.md): every claim in the case cites an E4 or E2
 figure. The sample case (tests/baseline/hiring-kit-case.md, a skill run on the
 example config) is checked mechanically: every bullet in the three case sections
 cites at least one fact id in square brackets; every cited id is a Figures row

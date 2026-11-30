@@ -176,3 +176,137 @@ Line numbers are for `scripts/check-config.py` at commit `8954131`.
 - **Config selection order** (`--config` → `HELM_CONFIG` → local → example) matches `CLAUDE.md:46-48`.
 - **TOML shapes:** `[sources."x"]` sub-tables behave the same as inline tables; unquoted dotted keys (`[sources.knowledge.ownership]`) give loud E1/E3/E4 errors, not a silent pass. A plain-string source is already handled (fixed in `73eea76`).
 - **`today`:** `2026-02-30`, `""`, and non-padded dates all get E1 (but see the datetime lead in the backlog).
+
+---
+
+## Batch 2 — the regression suite (`tests/test_equivalence.py`, `tests/run-tests.py`) and `scripts/check-fixtures.py`
+
+Test files: `tests/bughunt/test_hb_regression_suite.py` (HB-013 to HB-017),
+`tests/bughunt/test_hb_check_fixtures.py` (HB-018, HB-019) and
+`tests/bughunt/test_hb_check_config_readonly.py` (HB-020, from the read-only leads in the backlog).
+The run-tests tests either build a throwaway copy of `run-tests.py` with stand-in scripts, or run
+the real one with `HELM_BUGHUNT` removed from the child's environment so it can't call itself.
+HB-017 runs `test_equivalence.main()` on a copy of `mock-data/` and the skills, reading the base
+commit from this repo's git. The check-fixtures tests edit a copy of `mock-data/` and pass it
+with `--data`.
+
+```
+HELM_BUGHUNT=1 python -m unittest discover -s tests/bughunt -p "test_hb_regression_suite.py" -v
+HELM_BUGHUNT=1 python -m unittest discover -s tests/bughunt -p "test_hb_check_fixtures.py" -v
+HELM_BUGHUNT=1 python -m unittest discover -s tests/bughunt -p "test_hb_check_config_readonly.py" -v
+```
+
+Line numbers are for commit `dbfc105`.
+
+### Fix groups and order
+
+| Order | Group | Bugs | Model | Why this order |
+|---|---|---|---|---|
+| 1 | okr-review's dropped capacity input | HB-013, HB-014 | opus | **Fix both in one commit.** Fixing HB-013 alone makes `test_equivalence.py` report okr-review as "dropped" (red suite); fixing HB-014 alone makes it report "widened". Needs a judgement on how `before_paths` reads short paths |
+| 2 | run-tests checks | HB-015, HB-016 | sonnet | Both in `tests/run-tests.py`; small, independent of the rest |
+| 3 | Equivalence allowances | HB-017 | opus | Changes how `test_equivalence.py` decides a widening is allowed; do after group 1 so the okr-review fix is already green |
+| 4 | check-fixtures | HB-018, HB-019 | sonnet | Two separate small changes in `scripts/check-fixtures.py` |
+| 5 | Read-only check (W1) | HB-020 | opus | Grows W1 again (after HB-002/003); needs judgement on false alarms |
+
+---
+
+### HB-013 · The equivalence test can't see an input the old skill named by a short path on a line without `mock-data/`
+
+- **Anchor:** `tests/test_equivalence.py:93-107` (`before_paths`; the skip is at `:98`, `if "mock-data/" not in line: continue`).
+- **Failure scenario:** the equivalence test builds the "before" set (the files a skill read at commit `49b3387`) only from lines that contain the text `mock-data/`. At that commit, okr-review's draft mode said "`roadmap-candidates.json` covers the `planning_horizon` in `planning/capacity.json` (FY27 Q1)". That line has no `mock-data/`, so `planning/capacity.json` never enters okr-review's "before" set. Today okr-review's "Data it reads" doesn't list `planning.capacity` either (HB-014), so the file *was dropped* — and the test still prints `okr-review 9 9 ok` and `22/22 skills match`. A scan of every base skill finds this is the only such file today (the other short names on such lines are already in the "before" set from another line). Expected: `mock-data/planning/capacity.json` is in okr-review's "before" set. Test: `TestHB013.test_old_okr_review_capacity_read_is_in_the_before_set`.
+- **Rule broken:** `tests/test_equivalence.py:6-8` ("before — the mock-data paths the skill named before the config change") and `tests/README.md:19` ("Every skill reads exactly the files it read before the change").
+- **Kind:** functional (false pass — a dropped input passes the guard).
+- **Fix:** in `before_paths`, also accept a backticked token on any line when it looks like a fixture path with a folder — `dir/name.json` or `dir/name.md` — and `mock-data/<token>` is a real file (check `(REPO / "mock-data" / tok).is_file()`, so `templates/okr-scorecard.md` and other non-fixture paths are skipped). Keep the current rule for bare names (`flow.json`): those still need a full path earlier on the same line to know their folder. Why it works: the old text named the file by folder and name, which is enough to find it; the test just wasn't looking on that line. (A `BEFORE_EXTRA` entry for okr-review would also pass the test, but would miss the next case.) Fix together with HB-014, or the suite goes red.
+- **Needs a ruling:** yes — the exact pattern for "looks like a fixture path". **Needs an owner decision:** no.
+- **Greps run:** `before_paths`, `BEFORE_EXTRA`, `planning/capacity`, `planning.capacity`, `okr-review` over CHANGELOG.md, ROADMAP.md, tests/RESULTS.md, plans/config-sources.md, ledger.md, debrief.md, batch 1 of this file and the 2026-11 smoke-test summary; `git log feat/config-sources|main --oneline -i --grep` for `equivalence`, `widening`, `okr-review`. Only hits: `plans/config-sources.md:123` (the key table) and commits `73eea76`, `ac9ed7c`, `fab7742`, none about this.
+
+### HB-014 · okr-review's draft mode uses `planning.capacity`, but its "Data it reads" doesn't list it
+
+- **Anchor:** `.claude/skills/okr-review/SKILL.md:39-45` ("Data it reads") and `:59-60` (draft mode: "`planning.roadmap-candidates` covers the `planning_horizon` in `planning.capacity`").
+- **Failure scenario:** `okr-review draft` reads `planning_horizon` from `planning.capacity` to decide whether the draft quarter comes before the roadmap's horizon. The resolution rule only resolves the keys in "Data it reads", and that list doesn't include `planning.capacity`. Under a real config nothing tells the skill to load that source, so the horizon check silently has no data (or the model takes "FY27 Q1" from the "(in the mock data, FY27 Q1)" hint — a mock fact used as a real one). No checker notices: check-config only checks that a key named in the body *exists* (`scripts/check-config.py:416-421`), not that it is declared, and the equivalence test misses it because of HB-013. The test scans every skill; `okr-review: ['planning.capacity']` is the only case. Expected: every source key a skill's phases name is in its "Data it reads". Test: `TestHB014.test_every_key_a_skill_uses_is_declared_in_data_it_reads`.
+- **Rule broken:** `CLAUDE.md:50` ("Resolve each key in the skill's "Data it reads" through `[sources]`"); the runbook's broken-contract class ("a skill phase that uses a source its "Data it reads" doesn't declare").
+- **Kind:** functional (broken contract).
+- **Fix:** add `planning.capacity` to okr-review's draft-mode bullet: ``- `planning.roadmap-candidates` + `planning.capacity` + `risks.register` + `metrics.standards` — inputs for **draft** mode``. Do it in the same commit as HB-013 (with HB-013 fixed the "before" set has `capacity.json`, so adding it here makes the two sets match again). Optional, and a ruling: also make check-config report this — in `check_skills`, after the body scan, report `E3 skill '<name>': a phase names source key '<k>' that "Data it reads" doesn't list` when a body key isn't in `resolved`. If you add it, update the E3 line in the docstring; the test passes either way.
+- **Needs a ruling:** yes — whether to add the check-config rule as well. **Needs an owner decision:** no (it declares an input the skill already uses; no rubric changes).
+- **Greps run:** `planning.capacity`, `planning_horizon`, `draft mode`, `undeclared`, `Data it reads` over the known sources and both logs. No hits about okr-review's inputs.
+
+### HB-015 · `run-tests.py`'s skills-bad case checks against whatever config is active, so a set `HELM_CONFIG` or a real local config fails it
+
+- **Anchor:** `tests/run-tests.py:73` (`run(["scripts/check-config.py", "--quiet", "--skills", "tests/skills-bad"])` — no `--config`) and `:43` (`run()` passes the whole environment on).
+- **Failure scenario:** every other check-config call in `run-tests.py` passes `--config`, but the skills-bad one doesn't, so check-config picks the config the normal way: `HELM_CONFIG`, else `helm.config.local.toml`, else the example. `tests/README.md:46` tells a session to set `HELM_CONFIG=<config>` for the skill-run tests, and a real user has a `helm.config.local.toml`. Run `HELM_CONFIG=tests/configs/missing-key.toml python tests/run-tests.py`: the skills-bad case picks up that config's own `ERROR [E4]` as a fifth error, fails "4 expected skill errors", and the suite prints `15/16 passed` — though nothing is wrong with the skills or the checker. With a real local config, any error in it (a key added to `docs/SOURCES.md` but not yet to the local config, a drive not mounted) does the same. Expected: `16/16 passed` whatever config is active. Test: `TestHB015.test_suite_result_does_not_depend_on_the_active_config`.
+- **Rule broken:** `tests/README.md:7` ("Mechanical tests — run any time"); the `tests/run-tests.py` docstring (each check is fixed: the example config, the test configs, the skills-bad files).
+- **Kind:** functional (false fail on valid input).
+- **Fix:** add `"--config", "helm.config.example.toml"` to the skills-bad call at `:73`. Also drop `HELM_CONFIG` from the child environment in `run()` (`env.pop("HELM_CONFIG", None)`) so no future call can pick it up by accident. Why it works: the skills-bad case is about the skill files; pinning the config leaves only the four planted errors.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `HELM_CONFIG`, `skills-bad`, `run-tests`, `choose_config` over the known sources and both logs. Hits: HB-008 (a different bug, `--config` naming a folder), batch 1's note that the config order is right, and `73eea76` (which added skills-bad). Nothing about this.
+
+### HB-016 · `run-tests.py` passes `command-confirm.toml` even when that config also has an error
+
+- **Anchor:** `tests/run-tests.py:35` (the case runs only with `--strict` and only checks exit 1 and the W1 text) and `:66` (the "exactly one ERROR" rule is skipped for any case with extra args).
+- **Failure scenario:** `command-confirm.toml` is meant to prove two things (`tests/README.md:34`): W1 only *warns* (the config passes without `--strict`), and `--strict` turns the warning into a failure. run-tests checks only the second, so it can't tell a warning from an error. If check-config started treating W1 as an error, or the config picked up a second fault, the strict run still exits 1 and still prints the W1 line, and the case passes. The test copies `run-tests.py` into a temporary folder with a stand-in checker. With the stand-in giving correct output, the copy passes (the control). With the stand-in also printing `ERROR [E2] ...` for command-confirm — so it fails even without `--strict` — run-tests still prints `PASS  tests/configs/command-confirm.toml -> exit 1` and `15/15 passed`. Expected: `FAIL  tests/configs/command-confirm.toml`, exit 1. Test: `TestHB016.test_command_confirm_case_fails_when_the_config_has_an_error`.
+- **Rule broken:** `tests/README.md:34` ("warns W1; fails with `--strict`") and `:23` ("Each is `helm.config.example.toml` with one change"); `scripts/check-config.py:24-25` (warnings fail only with `--strict`).
+- **Kind:** functional (false pass).
+- **Fix:** run command-confirm twice. Without `--strict`: expect exit 0, the W1 text, and no `ERROR` lines. With `--strict`: expect exit 1, the W1 text, and still no `ERROR` lines. The simplest way: apply the "no other errors" rule to every case (`len(errors) == 0` for a case whose expected text is a `WARN`, `== 1` for an `ERROR` case), and add the non-strict run for any `WARN` case. Why it works: the case then proves the planted fault is a warning and is the only fault.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `command-confirm`, `--strict`, `extra`, `run-tests` over the known sources and both logs. No hits about this.
+
+### HB-017 · Adding a fixture file fails the equivalence test, because the allowed widening lists today's files
+
+- **Anchor:** `tests/test_equivalence.py:43-48` (`ALLOWED_WIDENING` names `INC-241.md` and `INC-252.md`) and `:168-171` (anything outside that list counts as "widened").
+- **Failure scenario:** security-posture's deliberate widening is at the *key* level — it now reads all of `incidents.postmortems` and `initiatives` (`ALLOWED_KEY_WIDENING`, `:54-57`). But the file-level allowance is a fixed list of the files those keys hold today. Add a valid fourth post-mortem `mock-data/incidents/INC-260.md`, or a second initiative `mock-data/initiatives/pricing-revamp.json`, change no skill, and the test fails: `security-posture ... FAIL  widened: mock-data/incidents/INC-260.md` (for the initiative, operating-rhythm fails too — it has a key allowance but no file allowance at all). The test copies `mock-data/` and the skills to a temporary folder, checks the unchanged copy passes (the control), then adds each file. The usual way out is to add the new file to the list, which is how an allow list turns into a rubber stamp. ROADMAP.md plans a fixture generator, so new fixture files are expected. Expected: `22/22 skills match` both times. Test: `TestHB017.test_adding_a_fixture_file_is_not_a_skill_widening` (sub-tests `a fourth post-mortem`, `a second initiative`).
+- **Rule broken:** `tests/test_equivalence.py:12-13` ("apart from the deliberate changes listed in ALLOWED_WIDENING ... so the list can't rot") and `:41-42` (the deliberate change is that the new skill "names the whole source").
+- **Kind:** functional (false fail on valid input).
+- **Fix:** derive the allowed files from the allowed keys instead of listing files: for each skill, `allowed = (files of every key in ALLOWED_KEY_WIDENING[skill], resolved through the config) - before`, then delete `ALLOWED_WIDENING`. Subtract `before`, or the "allowance not used" check (`:171`) fires for files the old text already read (INC-247). Keep the key-level "allowance not used" check (`:178`) so the list still can't rot. Update the docstring's `ALLOWED_WIDENING` sentence (and `tests/README.md:19` if the wording changes). Why it works: the allowance then means "this skill may read all of this key", which is the deliberate change, so a new file under that key is covered and a new file under any other key still fails.
+- **Needs a ruling:** yes — confirm the key-level reading is the intended meaning (the comment at `:41-42` says it is). **Needs an owner decision:** no.
+- **Greps run:** `ALLOWED_WIDENING`, `allowance`, `INC-241`, `widening` over the known sources and both logs. Hits: `73eea76` (added the key-level check) and the CHANGELOG lines naming the two widenings. Nothing about new fixture files.
+
+### HB-018 · check-fixtures accepts an annualised attrition rate one point away from what the rows give
+
+- **Anchor:** `scripts/check-fixtures.py:232-235` (`c.check(..., a["annualised_rate_pct"], rnd(annualised), tol=1)`).
+- **Failure scenario:** 3 leavers over 8 months in a department of 27 is 3 × 12 ÷ 8 ÷ 27 = 16.7%, which the script already rounds to 17 with `rnd`. It then allows ±1 more, so a fixture that says `"annualised_rate_pct": 18` or `16` passes with `0 failed`, and every skill that quotes attrition (attrition-watch, exec-brief) reports 18% to the board. This is the exact field the 2026-11 smoke test found wrong (11 → 17, `CHANGELOG.md:105`); the checker exists to stop that coming back. `annualised_rate_pct` is a plain number, not a "~" claim like the notes that use `tol` elsewhere. Expected: exit 1 with `FAIL  career/retention-signals.json: attrition_ytd.annualised_rate_pct ...` for 16 and for 18. Test: `TestHB018.test_annualised_attrition_one_point_off_fails` (sub-tests 16 and 18; the unchanged copy passing is the control).
+- **Rule broken:** `scripts/check-fixtures.py:3-7` ("recomputes each summary from its rows and reports any mismatch"); `CHANGELOG.md:105`.
+- **Kind:** functional (false pass — wrong number).
+- **Fix:** drop `tol=1` at `:235`; the default `tol=0` compares the rounded whole numbers exactly. Leave `tol` on the two "~" note checks (`:348`, the Jan-Apr "~5% under", and the "~7.5 hours/week" meeting load) — those are approximate by design. Why it works: `rnd` already absorbs the rounding; the extra point only let wrong values through.
+- **Needs a ruling:** no. **Needs an owner decision:** no (it is the checker's tolerance, not a skill's threshold).
+- **Greps run:** `annualised`, `tol`, `tolerance`, `attrition` over the known sources and both logs. Hits: `CHANGELOG.md:105` (the 17% fix) and `fab7742`; nothing about the tolerance.
+
+### HB-019 · check-fixtures can't read valid meeting cadences: a quarterly meeting is "not as expected", a 1:1 in hours crashes, a monthly 1:1 counts as weekly
+
+- **Anchor:** `scripts/check-fixtures.py:538-560` (`check_meetings`): `:550` (any 1:1 cadence not starting `fortnightly` counts as weekly), `:551` (`re.search(r"(\d+)\s*min", cad).group(1)`), `:553-554` (`per_week[cadence]` knows only daily/weekly/fortnightly/monthly).
+- **Failure scenario:** the function rebuilds Marc's weekly meeting hours to check the "~7.5 hours/week" claim. `cadence` and `one_on_one_cadence` are free text (`docs/SOURCES.md:261`, `:275`), and three valid values break it:
+  1. Add a quarterly meeting Marc attends (`"cadence": "quarterly"`, a QBR prep): `per_week["quarterly"]` raises `KeyError`, and the script exits 2 with `ERROR fixture shape not as expected in check_meetings: KeyError('quarterly')`, telling the user a valid file is broken. Expected: exit 0 (the meeting adds ~0.08 h/week). Test: `TestHB019.test_quarterly_meeting_is_valid`.
+  2. Write Tomás's 1:1 as `weekly, Thursdays 1 hour`: the `min` search finds nothing, `.group` is called on `None`, and the run ends in an `AttributeError` traceback with exit 1 — the code for "a check failed", not 2. Expected: exit 0 (~7.9 h/week, inside the claim's tolerance) and no traceback. Test: `TestHB019.test_one_on_one_cadence_in_hours_is_valid`.
+  3. Make Dana's, Priya's and Tomás's 1:1s `monthly, ... 30/30/45 min`: they are counted as weekly, so the script computes ~7.6 h/week and passes. The real load is ~6.3 h/week, so "~7.5" is now 1.2 h too high and slips through. Expected: exit 1 with `FAIL  meetings.json: observations: Marc's recurring hours/week`. Test: `TestHB019.test_monthly_one_on_ones_are_not_counted_as_weekly`.
+- **Rule broken:** `scripts/check-fixtures.py:3-7` (recompute and report mismatches) and `:15-16` (exit 2 only "if a fixture file is missing or is not valid JSON"); `docs/SOURCES.md:261`, `:275` (cadence is free text).
+- **Kind:** functional (false fail and false pass) and non-functional (crash with no code).
+- **Fix:** write one helper, `per_week_of(text)`, for both meeting cadences and lead 1:1 cadences: find the first known word anywhere in the text — `daily` 5, `weekly` 1, `fortnightly`/`biweekly`/`bi-weekly` 0.5, `monthly` 12/52, `quarterly` 4/52 — and raise a `ValueError` naming the meeting or lead when none is found (`main` already turns `ValueError` into exit 2). Do the same for the length: accept `N min` and `N hour`/`N hours`/`N h` (× 60), and raise `ValueError` when neither is there. Why it works: every valid cadence gets the right weight, and anything the script truly can't read becomes the coded exit 2 instead of a traceback or a silent "weekly" guess. The `weekly-1-1s` meeting's own `cadence` is `"weekly (Kai fortnightly)"`; it is skipped before the helper runs, so keep that `continue`.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `check_meetings`, `cadence`, `one_on_one_cadence`, `quarterly`, `hours/week` over the known sources and both logs. Hits: `ROADMAP.md:38` ("quarterly pack", unrelated) and the CHANGELOG/smoke-test lines about the 7.5 h figure. Nothing about cadence parsing.
+
+### HB-020 · W1 still passes commands that obviously write: SQL `DROP`/`INSERT`/`TRUNCATE`, curl with a request body, `gh api -f`, `gh issue comment`, `gh secret set`
+
+- **Anchor:** `scripts/check-config.py:82-101` (`WRITE_WORDS`, `write_word`), used for `command` sources at `:372-376`.
+- **Failure scenario:** each of these `run` values on `hiring.pipeline` passes `--strict` with `0 error(s), 0 warning(s)`:
+  - `psql "$HIRING_DB" -c "DROP TABLE open_reqs"`, `... "INSERT INTO audit_log VALUES (1)"`, `... "TRUNCATE open_reqs"` — SQL that destroys or changes data; none of `drop`, `insert`, `truncate` is in the word list.
+  - `curl -s -d '{"state":"closed"}' https://...`, `curl -s --data @reqs.json ...`, `curl -s -F file=@reqs.csv ...`, `curl -s -T reqs.csv ...` — curl sends a POST when given `-d`/`--data*`/`-F`/`--form`/`--json`, and a PUT with `-T`/`--upload-file`, with no `-X` and no write word in sight. HB-003 only covered the spelled-out `-X POST`.
+  - `gh api repos/acme/hiring/issues/4 -f state=closed` — `gh api` switches to POST when given a field (`-f`/`-F`/`--field`/`--raw-field`/`--input`).
+  - `gh issue comment 12 --body "..."` and `gh secret set HIRING_TOKEN --body x` — `comment` and `set` used as verbs.
+
+  Expected: a W1 warning and exit 1 under `--strict` for each, while `psql ... "SELECT ..."`, a curl GET with `--write-out` and `gh pr list --state=closed` stay quiet (they already do; they are in the test as guards against false alarms). Test: `TestHB020.test_obvious_write_commands_warn_w1` (one sub-test per command).
+- **Rule broken:** `CLAUDE.md:53` and `:63` (`command`: "run it (read-only)"; "no config entry makes a skill change a real system"); `docs/SOURCES.md:10`, `:16`; `plans/config-sources.md:93` ("warns on `command` entries that contain obvious write verbs").
+- **Kind:** functional (read-only rule — a false pass).
+- **Fix:** (1) add `drop`, `insert`, `truncate`, `upsert`, `set` and — **for `run` only** — `comment` to the words W1 looks for. HB-003's ruling left `comment` out because in *notes* it is nearly always the noun; in a command it is the verb, so keep notes as they are. (2) Add a flag rule for `command` runs: when the command is `curl`, warn on `-d`, `--data`, `--data-*`, `--json`, `-F`, `--form`, `-T`, `--upload-file` unless `-G`/`--get` is also there (curl then sends the data as a query string, a GET); when it is `gh api`, warn on `-f`, `-F`, `--field`, `--raw-field`, `--input` unless `--method GET`/`-X GET` is given. Report the flag as the write word, e.g. `command contains a write word '-d'`. Keep W1 a warning and update its docstring line. Why it works: the new words cover SQL and CLI verbs that mean "change"; the flag rule covers the two common tools that write without any verb. (Optional, same ruling: `write` as a whole word, still skipping `--write-out`, would also catch `vault write`.)
+- **Needs a ruling:** yes — the final word and flag list, weighed against false alarms (whole-word matching already keeps `--settings`, `dataset`, `closed` quiet). **Needs an owner decision:** no.
+- **Greps run:** `DROP`, `INSERT`, `TRUNCATE`, `curl -d`, `--data`, `comment`, `secret set`, `write_word`, `WRITE_WORDS` over the known sources and both logs. Hits: HB-003's ruling (which left out `comment` and `write` on purpose; this bug keeps that for notes) and the backlog lead from the HB-002..004 fixer. Not a duplicate: none of these commands was in HB-003's list.
+
+---
+
+### Batch 2 — areas swept, nothing found
+
+- **`test_equivalence.py` base handling.** A bad or missing `--base` ref prints `no skills found` and exits 1; `--base HEAD` fails every skill as "widened" (loud and correct); a skill removed since the base fails as "skill removed". A skill added since the base isn't compared (it has no "before"), which matches the test's stated purpose; check-config still covers it.
+- **Equivalence key resolution.** No two keys in the example config share a file, so a dropped key can't hide behind another key's files. Group refs (`finops.*`) and `none`/non-file kinds behave correctly (a `none` key shows as "dropped").
+- **`BEFORE_EXTRA` / `ALLOWED_KEY_WIDENING` rot.** Both are in use; the key allowance has an "allowance not used" check, and an unused `BEFORE_EXTRA` entry would show as "dropped", so neither can hide a change.
+- **run-tests crash handling.** A crash in any script exits 1 without the expected text, so its case fails as it should; `0 error(s)` can't be matched by `10 error(s)` because the exit code is checked too; a missing or unlisted config file fails; a bughunt folder of only skipped tests exits 0 on Python 3.12, so the gate doesn't break the suite.
+- **check-fixtures numbers re-derived by hand** from the JSON: org totals; engineer levels and lists; tenure bands; attrition; capacity gross/draws/net, the debt-adjusted 67 and the 1.2x; demand tiers; the debt ratio (289/23 = 12.6 → 13); each month's spend sums and variance, YTD and the Jan-Apr "~5% under"; unit economics and the "−9.5% / +17% / +29%" read lines; the waste total, recoverable and the "~7%" note; the OKR `current` values (say/do 83.3, CFR 17.6, lead time 58.4); support counts; risk exposures; bus factors; vendor notice dates and utilisation; on-call pools; the hiring funnel and ask; Marc's 7.6 h/week. All agree; nothing new beyond ROADMAP's listed judgement calls.
+- **check-fixtures rounding and tolerances.** `rnd` rounds half away from zero, as the fixtures do, negatives included; the unit-economics tolerances only absorb float error. Only the attrition tolerance (HB-018) lets a wrong value through.
+- **Backlog read-only leads.** `curl -d` and the missing `comment` verb are filed as HB-020. `command` sources' `notes` not being scanned stays a lead: for a `command` the skill runs `run`, and the notes only describe its output (`docs/SOURCES.md:10`), so no reachable path makes notes cause a write today.

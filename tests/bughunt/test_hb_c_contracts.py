@@ -313,14 +313,12 @@ class TestHB338(unittest.TestCase):
 class TestHB339(unittest.TestCase):
     """backlog-health: --team all (the skill's own word) or a team id that isn't one gives every count 0, exit 0."""
 
-    @bughunt
     def test_team_all_is_every_team(self):  # HB-339: --team all -> backlog.stale 0 (all teams: 6)
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d)
             self.assertEqual(fact("backlog-health", cfg, "backlog.stale", "--team", "all")[:2],
                              fact("backlog-health", cfg, "backlog.stale")[:2])
 
-    @bughunt
     def test_unknown_team_is_refused(self):  # HB-339: --team plaform -> 0, exit 0
         with tempfile.TemporaryDirectory() as d:
             cfg = config(d)

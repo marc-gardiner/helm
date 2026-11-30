@@ -5,7 +5,8 @@
 
 Reads `work.tickets` (and `decisions`, for tickets a decision or notice links).
 Today is the config's `today`. "Open" = status_category is not done; "backlog" =
-status_category to-do. Idle days = today - updated.
+status_category to-do. Idle days = today - updated. `--team all` is every team (the
+default); a team id that no ticket has stops the run (exit 1, naming it).
 
 Hygiene rules (open tickets):
   stale                 idle >= 90 days
@@ -143,8 +144,13 @@ def compute(cfg, args):
     today = ft.today(cfg)
     linked = decision_links(decisions)
     tickets = tickets_src.get("tickets", [])
+    if args.team == "all":  # the skill's word for the default: every team
+        args.team = None
     if args.team:
         tickets_all = tickets
+        if "work.tickets" not in no_data and not any(t["team"] == args.team for t in tickets):
+            raise ValueError(f"no team {args.team!r} in work.tickets (teams: "
+                             f"{', '.join(sorted({t['team'] for t in tickets})) or 'none'})")
         tickets = [t for t in tickets if t["team"] == args.team]
     else:
         tickets_all = tickets

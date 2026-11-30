@@ -240,6 +240,7 @@ Line numbers are for commit `dbfc105`.
 - **Kind:** functional (false fail on valid input).
 - **Fix:** add `"--config", "helm.config.example.toml"` to the skills-bad call at `:73`. Also drop `HELM_CONFIG` from the child environment in `run()` (`env.pop("HELM_CONFIG", None)`) so no future call can pick it up by accident. Why it works: the skills-bad case is about the skill files; pinning the config leaves only the four planted errors.
 - **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Status:** fixed. The skills-bad call now passes `--config helm.config.example.toml`, and `run()` drops `HELM_CONFIG` from the child environment. The repro was reworked (same assertion): it loads the real `run-tests.py`, sets `HELM_CONFIG`, and runs `main()` with its real check-config calls but the other steps stubbed — running the whole suite from inside the suite would re-run this test inside itself without end once ungated. Without the fix it fails with the fifth `ERROR [E4]`; with it, `PASS  tests/skills-bad/`. `tests/README.md` says the result no longer depends on the active config.
 - **Greps run:** `HELM_CONFIG`, `skills-bad`, `run-tests`, `choose_config` over the known sources and both logs. Hits: HB-008 (a different bug, `--config` naming a folder), batch 1's note that the config order is right, and `73eea76` (which added skills-bad). Nothing about this.
 
 ### HB-016 · `run-tests.py` passes `command-confirm.toml` even when that config also has an error

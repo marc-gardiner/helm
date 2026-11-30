@@ -10,6 +10,8 @@ answers they gave when they read `mock-data/` paths directly.
 python tests/run-tests.py
 ```
 
+Every check names its own config, so the result is the same whatever config is active: the config checks pass `--config`, and `HELM_CONFIG` is removed from every step's environment.
+
 | Check | What it proves |
 |---|---|
 | `scripts/check-fixtures.py` | The mock data's summary totals match its detail rows |

@@ -75,10 +75,25 @@ class TestHB014(unittest.TestCase):
 
 
 class TestHB015(unittest.TestCase):
-    @bughunt
     def test_suite_result_does_not_depend_on_the_active_config(self):  # HB-015: the skills-bad case checks against HELM_CONFIG / helm.config.local.toml
-        env = {**ENV, "HELM_CONFIG": "tests/configs/missing-key.toml"}
-        code, out = run_py(["tests/run-tests.py"], REPO, env)
+        # Drive the real run-tests.py main() with HELM_CONFIG set, running its real
+        # check-config cases but stubbing the other steps: running the whole suite here
+        # would re-run this test inside itself, without end, now that it is ungated.
+        rt = load("rt_hb015", REPO / "tests" / "run-tests.py")
+        real_run = rt.run
+        rt.run = lambda args: real_run(args) if args[0] == "scripts/check-config.py" else (0, "stubbed")
+        saved = os.environ.get("HELM_CONFIG")
+        os.environ["HELM_CONFIG"] = "tests/configs/missing-key.toml"
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                code = rt.main()
+        finally:
+            if saved is None:
+                os.environ.pop("HELM_CONFIG", None)
+            else:
+                os.environ["HELM_CONFIG"] = saved
+        out = buf.getvalue()
         self.assertIn("PASS  tests/skills-bad/", out,
                       "with HELM_CONFIG set (as the skill-run tests tell a session to do), the "
                       "skills-bad case picks up that config's own error")

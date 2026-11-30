@@ -48,6 +48,7 @@ CONFIG_CASES = {
 
 def run(args):
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    env.pop("HELM_CONFIG", None)  # every check names its config; the active one must not leak in
     r = subprocess.run([PY, *args], cwd=REPO, capture_output=True, text=True, encoding="utf-8", env=env)
     return r.returncode, r.stdout + r.stderr
 
@@ -77,7 +78,8 @@ def main():
         results.append((f"tests/configs/{name}", False, "listed in run-tests.py but missing on disk"))
 
     # Broken skill files: each must be caught once, and nothing else reported.
-    code, out = run(["scripts/check-config.py", "--quiet", "--skills", "tests/skills-bad"])
+    code, out = run(["scripts/check-config.py", "--quiet", "--config", "helm.config.example.toml",
+                     "--skills", "tests/skills-bad"])
     errors = [l for l in out.splitlines() if l.startswith("ERROR")]
     want = [
         "ERROR [E3] skill 'bad-key': source key 'knowledge.owners' is not defined",

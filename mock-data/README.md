@@ -69,6 +69,28 @@ of this file.
 
 `career/engineers.json` also carries a `performance` field on every record. It is a Drop field: the loader removes it, no skill reads it, and `check-fixtures.py` fails if any other fixture carries a `performance` field.
 
+### Operations, delivery and code files (added for `plans/riva-todo-features.md`)
+
+| Path | What it holds |
+|---|---|
+| `incidents/escalations.json` | 13 top-priority escalations over 90 days (Ledger 5, Platform 4, Mobile 4), with first response, updates, status history, linked tickets and incidents; derived pickup hours and time in status |
+| `incidents/reviews.json` | 4 PIR/RCA pages and their 13 actions, each matched (or not) to a ticket |
+| `policies/incident.json` | The escalation policy: pickup SLA and update interval per priority, which priorities need a channel, severity triggers and who they pull in |
+| `alerts/rules.json` | 9 alert rules: owner, route, fires and actions in 30 days. No crash-rate alert for mobile (see INC-252) |
+| `work/tickets.json` | 74 tickets for the 4 squads: S16-S18 sprint work, escalation fixes, review actions, backlog |
+| `work/boards.json` | One board per squad: what it orders by, columns, WIP limits. Growth orders by creation date |
+| `repos/settings.json` | 9 repos: branch protection, required checks, Dependabot, CODEOWNERS, PR template, branch count, workflow files |
+| `quality/sonar.json` | One code-quality project per repo: gate, conditions, coverage, issues, scanner version, mutation score (Ledger, Platform) |
+| `ci/usage.json` | August CI minutes and cost by repo, workflow and runner, the rates, and the 34 runs the totals come from |
+| `decisions/decisions.json` | 3 decision records and 2 notices of intent, with principles upheld or broken and linked tickets |
+| `org/ownership-claims.json` | 66 ownership claims from CODEOWNERS, repo pages, the data-flow diagram and the team-topology config (repos, paths, systems, workstreams, people) |
+| `release/checklists.json` | 5 team checklists (seven stages each) and 4 releases with the steps done, evidence and skip reasons |
+| `security/findings.json` | 5 findings from the repo maps, with owner team and ticket where known |
+| `code/activity.json` | 11 code modules: 90-day churn, defect fixes, owner, co-change |
+| `tools/ai-adoption.json` | 4 AI tools: seats, SDLC stages, 30-day active users where an export exists |
+
+Through-line hooks: ESC-104 is INC-241 and ESC-111 is INC-252; REV-04's untracked crash-rate alert is why INC-252 was found from store reviews; the `payments-api` ownership conflict is through-line 16; NOI-003 is the CI-runner spike that stalled after the S16 retro (ADR-017); DEC-004 (defer the Ledger QA backfill) is the decision behind through-line 7; the activity-feed duplicate pair is the dashboard-latency cluster nobody prioritised.
+
 ## Conventions
 
 - **Dates** are ISO `YYYY-MM-DD`. "Today" for the fixtures is **2026-09-01**.
@@ -123,3 +145,70 @@ Items planted on purpose so a skill's "done when" check has something definite t
 | `people.names` | 30 person ids, including `marc`, `vp-morgan` (Morgan Hayes), `pm-lee` (Jordan Lee); customers Kestrel Freight, Marlow Dental Group, Opal Street Bakery | The leak check catches each name. One `incidents.escalations` record must carry the customer "Kestrel Freight" |
 | `principles` | `P2` (no batching beyond a week), `P4` (buy commodity), `P6` (platform owner for shared capabilities) | Platform's release batching breaks `P2`; ADR-018 is a `P4` decision; `payment-intents-api` inside Ledger breaks `P6` |
 | `career.engineers` | A `performance` field on all 23 records | The loader drops it: `load-source.py career.engineers` prints no `performance` field. No other fixture carries one |
+Expected results a test should find in the fixtures. "Today" is 2026-09-01; open escalations are measured to 2026-09-01T00:00:00Z. The numbers were computed by script from the files, not by hand; `scripts/check-fixtures.py` checks the fields, cross-references and stated figures they rest on.
+
+### Operations, delivery and code keys
+
+| Key | Planted item | Rule | Expected result |
+|---|---|---|---|
+| `incidents.escalations` | P1 pickup breach | first_response - created > `pickup_sla_hours` | exactly 1: **ESC-107** (P1, 2.25 h vs 1 h). No P2 breaches |
+| `incidents.escalations` | Update gap | longest gap between first response, updates and resolved (or now) > `update_interval_hours` | exactly 1: **ESC-105** (P2, 40 h vs 24 h) |
+| `incidents.escalations` | No channel | priority in `channel_required` and no `channel` | exactly 1: **ESC-110** |
+| `incidents.escalations` | Counts | | 13 escalations, 2026-06-09 to 2026-08-28; P1 5, P2 8; bug 6, integration 3, performance 2, data 1, outage 1; 1 open (ESC-113) |
+| `incidents.escalations` | Customer name (leak check) | `customer` field | exactly 1: **ESC-104**, `Kestrel Freight` |
+| `incidents.reviews` | Action follow-through | ticket done = done; not done and not updated for 30+ days = stale; other not-done = open; no ticket = never tracked | **done 4** (LED-110, LED-111, LED-104, PLT-202), **open 3** (LED-112, PLT-205, MOB-402), **stale 3** (LED-103, PLT-206, MOB-403), **never tracked 3** (REV-02 reconciliation alert, REV-03 auth runbook, REV-04 crash-rate alert); 13 actions in 4 reviews |
+| `alerts.rules` | Unrouted alert | no `owner_team` and no `route` | exactly 1: **AL-07** (warehouse ingest lag) |
+| `alerts.rules` | Noisy alert | `fires_30d` >= 50 and `actioned_30d` <= 2 | exactly 1: **AL-06** (88 fires, 1 actioned) |
+| `work.tickets` | Duplicate pair | near-identical summary, same component | **GRW-315 / GRW-316** (`activity-feed`); no other pair of summaries is over 0.7 similar |
+| `work.tickets` | Stale | not done and no update for 90+ days | 6: LED-130, PLT-208, PLT-216, GRW-317, GRW-318, MOB-420 |
+| `work.tickets` | Planned with no activity | status `Planned` and updated = created | 3: LED-131, PLT-217, GRW-319 |
+| `work.tickets` | Missing acceptance criteria | `has_acceptance_criteria` false | 12 in all; 8 not done: LED-130, LED-131, PLT-217, GRW-304, GRW-311, GRW-315, GRW-319, MOB-420 |
+| `work.tickets` | Stuck | in-progress category and over 10 days in the current status | 4: PLT-205 (In Progress 29), LED-125 (Blocked 14), GRW-307 (In Review 13), PLT-212 (In Review 11) |
+| `work.tickets` | Assignee outside the team | assignee's squad (career.engineers / org leads) differs from the ticket's team | exactly 1: **LED-125** (owen-blake, Platform) |
+| `work.tickets` | Escalation-linked tickets | tickets an escalation links (all labelled `escalation`) | 13, one per escalation |
+| `work.boards` | Board order | `order_by` | Growth orders by `created` (not rank or priority) |
+| `repos.settings` | Protected branch without the quality gate | protected branch whose `required_checks` lack `sonar/quality-gate` | exactly 1: **auth-service** `main` |
+| `repos.settings` | Release branch not scanned | protected `release/*` that no sonar workflow's `branches` includes | exactly 1: **settlement-engine** `release/*` |
+| `repos.settings` | Dependabot off | `dependabot_alerts` false | **data-pipelines** |
+| `repos.settings` | No CODEOWNERS | `codeowners` false | **ci-pipeline** |
+| `repos.settings` | No PR template | `pr_template` false | **experimentation** |
+| `repos.settings` | Too many branches | `branch_count` > 50 | **growth-web** (87) |
+| `repos.settings` | No cancel-in-progress | workflow `cancel_in_progress` false | **growth-web** `ci.yml` |
+| `repos.settings` | Full-history checkout | workflow `fetch_depth` 0 | **payments-api** `release.yml` |
+| `repos.settings` | Windows runner | workflow `runner_os` windows | **ci-pipeline** `tools.yml` |
+| `quality.sonar` | Condition that can't fail | `new_coverage lt 0` (coverage is never below 0) | exactly 1: **helm-eng_growth-web**, gate "Growth fast lane" |
+| `quality.sonar` | Scanner version drift | `scanner_version` | 5.0.1 on 6 projects; 4.8.0 on experimentation and data-pipelines; none stated for ci-pipeline |
+| `ci.usage` | Waste minutes | minutes of superseded runs + minutes of duplicate runs | **106** = superseded 62 (growth-web 60, payments-api 2) + duplicates 44 (payments-api `pr-checks.yml`). Total 485 minutes, $11.04 |
+| `ci.usage` | Windows premium | Windows minutes x (windows rate - linux 2-core rate) | 100 minutes, **$0.80** |
+| `decisions` | Notice with no activity | notice whose linked tickets were last updated 90+ days ago | **NOI-003** (PLT-208, last updated 2026-05-12, 112 days). NOI-002 is active (8 days) |
+| `decisions` | Breaks a principle | `principles[].stance` = breaks | **DEC-004** breaks `P3` (quality gates block the merge) |
+| `org.ownership-claims` | Conflicts | two sources name different non-null owners for one unit | exactly 3: **repo payments-api** (CODEOWNERS ledger vs team-topology platform), **path mobile-app/sdk/analytics/** (CODEOWNERS growth vs team-topology mobile), **system experimentation-platform** (repo page growth vs data-flow diagram platform) |
+| `org.ownership-claims` | No owner anywhere | every claim's `owner_team` is null | exactly 1: **system checkout-flow** |
+| `org.ownership-claims` | Roster drift | person claims vs career.engineers + org leads | in claims, not on the roster: **jo-reyes** (left in June); on the roster, not in claims: **sam-okafor** |
+| `org.ownership-claims` | Claim on a repo that isn't there | repo claim not in `repos.settings` | **legacy-billing** (archived; team-topology config only) |
+| `release.checklists` | Release with no go/no-go owner, spanning teams | release's checklist has no `go_no_go_owner` | **auth-v2-cutover** (ledger + platform, 2026-09-10, platform checklist) |
+| `release.checklists` | No rollback step | `has_rollback` false | the **platform release** checklist (so both flags fire on auth-v2-cutover) |
+| `release.checklists` | No post-release monitoring | `has_post_release_monitoring` false | the **mobile release** checklist (mobile-4.2.0 shipped without it) |
+| `release.checklists` | Skipped on purpose | step with `skipped_reason` | ledger-2026.08.2 and growth-2026.08.3 each skip "tester entry" |
+| `security.findings` | No ticket | no `ticket` | exactly 1: **SF-03** |
+| `security.findings` | No owner team | no `owner_team` | exactly 1: **SF-02** |
+| `code.activity` | Hot spots vs support pain | hot = churn_90d >= 40 and defects_90d >= 5; pain = mapped support cluster count >= 20 (map: `CODE_SUPPORT_MAP` in `scripts/check-fixtures.py`) | hot 5, pain 5, **match 3** (payments-api/src/webhooks/, web-checkout/src/decline/, mobile-app/sdk/analytics/); hot without pain 2 (ci-pipeline/runners/, experimentation/src/assignment/); pain without a hot spot 2 (auth-service/src/refresh/, growth-web/src/activity-feed/) |
+| `code.activity` | Cross-team co-change | co_change between modules owned by different teams | 2 pairs: web-checkout/src/decline/ <-> auth-service/src/refresh/ (9), experimentation/src/assignment/ <-> mobile-app/sdk/analytics/ (12) |
+| `tools.ai-adoption` | No usage data | no `usage` block | exactly 1: **TestForge** (10 seats). Others active/seats: CodeMate 21/27, ReviewLens 4/12, SpecDraft 5/5 |
+
+Commit vs done per squad per sprint, in story points. Committed = points of tickets whose `sprints` include the sprint; done = points of done tickets resolved inside the sprint's dates; escalation share = escalation-linked done points / done points.
+
+| Squad | Sprint | Committed | Done | Escalation points done | Escalation share |
+|---|---|---|---|---|---|
+| ledger | 2026-S16 | 19 | 14 | 0 | 0% |
+| ledger | 2026-S17 | 28 | 13 | 3 | 23% |
+| ledger | 2026-S18 | 39 | 16 | 3 | 19% |
+| platform | 2026-S16 | 24 | 8 | 3 | 38% |
+| platform | 2026-S17 | 28 | 7 | 2 | 29% |
+| platform | 2026-S18 | 38 | 11 | 3 | 27% |
+| growth | 2026-S16 | 21 | 8 | 0 | 0% |
+| growth | 2026-S17 | 29 | 16 | 0 | 0% |
+| growth | 2026-S18 | 30 | 6 | 0 | 0% |
+| mobile | 2026-S16 | 21 | 13 | 5 | 38% |
+| mobile | 2026-S17 | 17 | 17 | 2 | 12% |
+| mobile | 2026-S18 | 19 | 8 | 5 | 63% |

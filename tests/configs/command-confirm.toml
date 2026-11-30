@@ -8,6 +8,7 @@ context = []                  # files read before any skill runs (team names, te
 private = []                  # paths that may be read but never sent to an external tool
 
 [sources]
+"alerts.rules"                = { kind = "file", path = "mock-data/alerts/rules.json" }
 "architecture.service-map"    = { kind = "file", path = "mock-data/architecture/service-map.json" }
 "calendar.business-events"    = { kind = "file", path = "mock-data/calendar/business-events.json" }
 "calendar.events"             = { kind = "file", path = "mock-data/calendar/events.json" }
@@ -18,15 +19,20 @@ private = []                  # paths that may be read but never sent to an exte
 "career.retention-signals"    = { kind = "file", path = "mock-data/career/retention-signals.json" }
 "checks.claims"               = { kind = "command", run = "python scripts/claims-check.py", notes = "Pass the report path last. Re-runs every Check in the report's Figures table; exit 1 lists each mismatch." }
 "checks.leak"                 = { kind = "command", run = "python scripts/leak-check.py", notes = "Pass the report path last. Names come from people.names; prints each hit with its line number, exit 1 on any hit." }
+"ci.usage"                    = { kind = "file", path = "mock-data/ci/usage.json" }
+"code.activity"               = { kind = "file", path = "mock-data/code/activity.json" }
 "commitments.todo"            = { kind = "file", path = "mock-data/commitments/todo.json" }
 "credentials.expiry"          = { kind = "file", path = "mock-data/credentials/expiry.json" }
+"decisions"                   = { kind = "file", path = "mock-data/decisions/decisions.json" }
 "finops.cloud-spend"          = { kind = "file", path = "mock-data/finops/cloud-spend.json" }
 "finops.commitments"          = { kind = "file", path = "mock-data/finops/commitments.json" }
 "finops.unit-economics"       = { kind = "file", path = "mock-data/finops/unit-economics.json" }
 "finops.waste"                = { kind = "file", path = "mock-data/finops/waste.json" }
 "hiring.pipeline"             = { kind = "command", run = "ats export --reqs open --confirm", notes = "Fictional ATS CLI; prints open reqs as JSON" }
-"incidents.postmortems"       = { kind = "glob", path = "mock-data/incidents/INC-*.md" }
+"incidents.escalations"       = { kind = "file", path = "mock-data/incidents/escalations.json" }
 "incidents.oncall-rota"       = { kind = "file", path = "mock-data/incidents/oncall-rota.json" }
+"incidents.postmortems"       = { kind = "glob", path = "mock-data/incidents/INC-*.md" }
+"incidents.reviews"           = { kind = "file", path = "mock-data/incidents/reviews.json" }
 "initiatives"                 = { kind = "glob", path = "mock-data/initiatives/*.json" }
 "knowledge.ownership"         = { kind = "file", path = "mock-data/knowledge/ownership.json" }
 "leads.profiles"              = { kind = "glob", path = "mock-data/leads/*.md" }
@@ -37,6 +43,7 @@ private = []                  # paths that may be read but never sent to an exte
 "metrics.standards"           = { kind = "file", path = "mock-data/metrics/standards.json" }
 "okrs"                        = { kind = "file", path = "mock-data/okrs/okrs.json" }
 "org"                         = { kind = "file", path = "mock-data/org.json" }
+"org.ownership-claims"        = { kind = "file", path = "mock-data/org/ownership-claims.json" }
 "people.dates"                = { kind = "file", path = "mock-data/people/dates.json" }
 "people.leave"                = { kind = "file", path = "mock-data/people/leave.json" }
 "people.names"                = { kind = "file", path = "mock-data/people/names.json" }
@@ -44,15 +51,23 @@ private = []                  # paths that may be read but never sent to an exte
 "plan.onboarding"             = { kind = "file", path = "mock-data/plan/onboarding.json" }
 "planning.capacity"           = { kind = "file", path = "mock-data/planning/capacity.json" }
 "planning.roadmap-candidates" = { kind = "file", path = "mock-data/planning/roadmap-candidates.json" }
+"policies.incident"           = { kind = "file", path = "mock-data/policies/incident.json" }
 "principles"                  = { kind = "file", path = "mock-data/principles.json" }
 "quality.adr-log"             = { kind = "file", path = "mock-data/quality/adr-log.json" }
 "quality.quality-signals"     = { kind = "file", path = "mock-data/quality/quality-signals.json" }
 "quality.shift-left"          = { kind = "file", path = "mock-data/quality/shift-left.json" }
+"quality.sonar"               = { kind = "file", path = "mock-data/quality/sonar.json" }
 "quality.tech-debt"           = { kind = "file", path = "mock-data/quality/tech-debt.json" }
+"release.checklists"          = { kind = "file", path = "mock-data/release/checklists.json" }
+"repos.settings"              = { kind = "file", path = "mock-data/repos/settings.json" }
 "retros"                      = { kind = "glob", path = "mock-data/retros/*.md" }
 "risks.register"              = { kind = "file", path = "mock-data/risks/register.json" }
 "runbooks"                    = { kind = "glob", path = "mock-data/runbooks/*.md" }
+"security.findings"           = { kind = "file", path = "mock-data/security/findings.json" }
 "security.posture"            = { kind = "file", path = "mock-data/security/posture.json" }
 "support.tickets"             = { kind = "file", path = "mock-data/support/tickets.json" }
+"tools.ai-adoption"           = { kind = "file", path = "mock-data/tools/ai-adoption.json" }
 "vendors.usage-history"       = { kind = "file", path = "mock-data/vendors/usage-history.json" }
 "vendors.vendors"             = { kind = "file", path = "mock-data/vendors/vendors.json" }
+"work.boards"                 = { kind = "file", path = "mock-data/work/boards.json" }
+"work.tickets"                = { kind = "file", path = "mock-data/work/tickets.json" }

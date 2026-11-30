@@ -1,0 +1,113 @@
+{
+  "as_of": "2026-09-01",
+  "description": "Post-incident reviews (PIR), root-cause analyses (RCA) and incident retros, with their action lists. An action's ticket, when present, is a work.tickets key.",
+  "reviews": [
+    {
+      "id": "REV-01",
+      "date": "2026-08-14",
+      "kind": "pir",
+      "title": "PIR: payment confirmations delayed (INC-241)",
+      "escalation_keys": [
+        "ESC-104"
+      ],
+      "actions": [
+        {
+          "text": "Raise consumer autoscaling max and load-test it",
+          "owner_id": "devi-menon",
+          "ticket": "LED-110"
+        },
+        {
+          "text": "Alert when consumers sit at max for more than 5 minutes",
+          "owner_id": "sam-okafor",
+          "ticket": "LED-111"
+        },
+        {
+          "text": "Add a batch-pattern question to partner onboarding",
+          "owner_id": "priya-raman",
+          "ticket": "LED-112"
+        }
+      ],
+      "source": "confluence:LED-PIR-0814"
+    },
+    {
+      "id": "REV-02",
+      "date": "2026-07-10",
+      "kind": "rca",
+      "title": "RCA: duplicate settlement after provider retry",
+      "escalation_keys": [
+        "ESC-102"
+      ],
+      "actions": [
+        {
+          "text": "Add an idempotency key to the settlement retry path",
+          "ticket": "LED-103"
+        },
+        {
+          "text": "Add a daily settlement reconciliation alert",
+          "owner_id": "sam-okafor"
+        },
+        {
+          "text": "Contract test for the refund API",
+          "owner_id": "mia-toivonen",
+          "ticket": "LED-104"
+        }
+      ],
+      "source": "confluence:LED-RCA-0710"
+    },
+    {
+      "id": "REV-03",
+      "date": "2026-07-28",
+      "kind": "rca",
+      "title": "RCA: login loop after token refresh",
+      "escalation_keys": [
+        "ESC-106",
+        "ESC-103"
+      ],
+      "actions": [
+        {
+          "text": "Patch the v1 token refresh edge case",
+          "owner_id": "nadia-rahman",
+          "ticket": "PLT-202"
+        },
+        {
+          "text": "Move clients to the auth-service-v2 refresh flow",
+          "owner_id": "nadia-rahman",
+          "ticket": "PLT-205"
+        },
+        {
+          "text": "Write a runbook for auth refresh failures"
+        },
+        {
+          "text": "Monitor password reset email delivery",
+          "ticket": "PLT-206"
+        }
+      ],
+      "source": "confluence:PLT-RCA-0728"
+    },
+    {
+      "id": "REV-04",
+      "date": "2026-06-30",
+      "kind": "pir",
+      "title": "PIR: iOS push notifications not delivered",
+      "escalation_keys": [
+        "ESC-105"
+      ],
+      "actions": [
+        {
+          "text": "Device matrix test for push notifications",
+          "owner_id": "bea-santos",
+          "ticket": "MOB-402"
+        },
+        {
+          "text": "Alert on crash rate after each release",
+          "owner_id": "kai-nakamura"
+        },
+        {
+          "text": "Make a 10 percent staged rollout the default",
+          "ticket": "MOB-403"
+        }
+      ],
+      "source": "confluence:MOB-PIR-0630"
+    }
+  ]
+}

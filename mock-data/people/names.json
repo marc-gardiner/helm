@@ -32,7 +32,12 @@
     "tim-fletcher": "Tim Fletcher",
     "bea-santos": "Bea Santos",
     "carl-nguyen": "Carl Nguyen",
-    "deni-ok": "Deni Ok"
+    "deni-ok": "Deni Ok",
+    "jo-reyes": "Jo Reyes"
   },
-  "customers": ["Kestrel Freight", "Marlow Dental Group", "Opal Street Bakery"]
+  "customers": [
+    "Kestrel Freight",
+    "Marlow Dental Group",
+    "Opal Street Bakery"
+  ]
 }

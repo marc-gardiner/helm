@@ -102,6 +102,9 @@ class TestShareCheck(SharingTest):
 
     def test_no_leak_check_configured_fails(self):
         cfg = write_config(self.tmp.name, {"people.names": LEAK_SOURCES["people.names"]}, name="noleak.toml")
+        text = cfg.read_text(encoding="utf-8")
+        kept = [l for l in text.splitlines() if not l.startswith('"checks.leak"')]
+        cfg.write_text("\n".join(kept) + "\n", encoding="utf-8")
         code, out, err = self.share(REPORTS / "share-ok.md", cfg=cfg)
         self.assertEqual(code, 1, out + err)
         self.assertIn("checks.leak is missing from the config", out)

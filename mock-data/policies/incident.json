@@ -1,0 +1,48 @@
+{
+  "as_of": "2026-09-01",
+  "source": "confluence:ENG-POL-7 (Incident and escalation policy v3)",
+  "description": "The department's incident and escalation policy. Pickup = first human response on the escalation ticket. Update interval = the longest allowed gap between status updates while the escalation is open.",
+  "pickup_sla_hours": {
+    "P1": 1,
+    "P2": 4,
+    "P3": 24
+  },
+  "update_interval_hours": {
+    "P1": 4,
+    "P2": 24,
+    "P3": 72
+  },
+  "channel_required": [
+    "P1",
+    "P2"
+  ],
+  "severity_triggers": [
+    {
+      "severity": "SEV-1",
+      "escalate_to": [
+        "on-call primary",
+        "squad lead",
+        "director"
+      ],
+      "within_minutes": 30,
+      "source": "confluence:ENG-POL-7#sev-1"
+    },
+    {
+      "severity": "SEV-2",
+      "escalate_to": [
+        "on-call primary",
+        "squad lead"
+      ],
+      "within_minutes": 60,
+      "source": "confluence:ENG-POL-7#sev-2"
+    },
+    {
+      "severity": "SEV-3",
+      "escalate_to": [
+        "owning squad queue"
+      ],
+      "within_minutes": 480,
+      "source": "confluence:ENG-POL-7#sev-3"
+    }
+  ]
+}

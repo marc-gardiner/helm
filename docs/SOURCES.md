@@ -26,20 +26,33 @@ A config entry may also carry a `fields` map, `fields = { helm_name = "source_na
 
 ## Groups
 
-A skill reference ending in `.*` (for example `finops.*`) means every key with that prefix. Groups exist only where a skill already reads a whole folder, so they never widen what a skill reads.
+A skill reference ending in `.*` (for example `finops.*`) means every key with that prefix. Groups exist only where a skill already reads a whole folder. A new key with a group's prefix widens every skill that names the group, so when one is added, the skills that read the group list its old members by name instead (no skill now names `incidents.*` or `quality.*`).
 
 | Group | Member keys |
 |---|---|
 | `finops.*` | `finops.cloud-spend`, `finops.commitments`, `finops.unit-economics`, `finops.waste` |
 | `metrics.*` | `metrics.dora`, `metrics.flow`, `metrics.standards` |
-| `quality.*` | `quality.adr-log`, `quality.quality-signals`, `quality.shift-left`, `quality.tech-debt` |
-| `incidents.*` | `incidents.postmortems`, `incidents.oncall-rota` |
+| `quality.*` | `quality.adr-log`, `quality.quality-signals`, `quality.shift-left`, `quality.sonar`, `quality.tech-debt` |
+| `incidents.*` | `incidents.escalations`, `incidents.oncall-rota`, `incidents.postmortems`, `incidents.reviews` |
 
 ## Item references
 
 Skills always name the whole source key; when a phase needs one record, it describes it in words (for example, "the initiative that triggers PCI scoping") instead of naming an item inside the key.
 
 ## Keys
+
+### `alerts.rules`
+
+Mock: `mock-data/alerts/rules.json`
+Tier: internal
+Drop fields: none
+
+Alert rules with their owner and route, and how often each fired and was acted on in the last 30 days.
+
+Fields skills rely on:
+- `alerts[]`: `id`, `name`, `service`, `fires_30d`, `actioned_30d`, `source`
+- `alerts[].owner_team`, `route` (optional): an alert with neither is unrouted
+- `as_of`
 
 ### `architecture.service-map`
 
@@ -218,6 +231,48 @@ API tokens, certificates and keys that expire, with the team that must rotate ea
 
 Fields skills rely on:
 - `credentials[]`: `id`, `system`, `owner_team` (squad id), `expires`, `kind` (api-token / certificate / service-account-key), `source`
+### `ci.usage`
+
+Mock: `mock-data/ci/usage.json`
+Tier: internal
+Drop fields: none
+
+CI minutes and cost by repo, workflow and runner, with the per-minute rates and the run list the totals come from.
+
+Fields skills rely on:
+- `usage[]`: `repo`, `workflow`, `runner_sku`, `minutes`, `cost`, `period[]` (start and end date), `source`
+- `rates`: cost per minute for each `runner_sku`
+- `runs[]`: `repo`, `workflow`, `runner_os`, `minutes`, `cancelled_superseded`, `source`
+- `runs[].cancelled_superseded`: a newer push to the same branch overtook this run; its minutes are waste
+- `runs[].duplicate_of` (optional): the run (same commit, other workflow) whose checks this one repeats; its minutes are waste
+- `as_of`
+
+### `code.activity`
+
+Mock: `mock-data/code/activity.json`
+Tier: internal
+Drop fields: none
+
+Code hot spots over the last 90 days: how often each module changes, how many of those changes fixed defects, who owns it and what it changes together with.
+
+Fields skills rely on:
+- `modules[]`: `repo`, `path`, `churn_90d` (commits), `defects_90d` (defect-fix commits), `owner_team`, `source`
+- `modules[].co_change[]`: `path` (written `<repo>/<path>`), `count` (commits that touched both)
+- `as_of`
+
+### `decisions`
+
+Mock: `mock-data/decisions/decisions.json`
+Tier: internal
+Drop fields: none
+
+Decision records and notices of intent (a change announced before it is decided).
+
+Fields skills rely on:
+- `decisions[]`: `id`, `kind` (decision / notice), `date`, `title`, `question`, `options[]`, `status` (proposed / decided / superseded), `source`
+- `decisions[].decision` (when decided), `measure` (how we'll know), `open[]` (open questions), `owner_id`
+- `decisions[].principles[]`: `id` (a `principles` id), `stance` (upholds / breaks)
+- `decisions[].links[]` (optional): `work.tickets` keys or pull requests (`pr:<repo>#<n>`) that show activity
 - `as_of`
 
 ### `finops.cloud-spend`
@@ -296,6 +351,23 @@ Fields skills rely on:
 - `interviewer_pool`: `trained_interviewers`, `note`
 - `fy27_headcount_ask`: `requested`, `rationale`, `status`
 
+### `incidents.escalations`
+
+Mock: `mock-data/incidents/escalations.json`
+Tier: internal
+Drop fields: none
+
+Top-priority escalation tickets with their history. `customer` and `customer_impact` are private-only: a report that uses them takes the private tier.
+
+Fields skills rely on:
+- `escalations[]`: `key`, `summary`, `created`, `resolved` (optional), `priority`, `severity` (optional), `team`, `type`, `status`, `source`
+- `escalations[].root_cause`, `product` (optional); `linked[]`: `work.tickets` keys and incident ids
+- `escalations[].channel` (optional): the incident chat channel; missing means none was opened
+- `escalations[].first_response`, `updates[]` (timestamps of status updates), `history[]` (`status`, `at`)
+- Derived by script: `pickup_hours` (first response minus created), `time_in_status` (hours per status; an open escalation counts up to `as_of`)
+- Private-only: `customer`, `customer_impact`
+- `as_of`
+
 ### `incidents.postmortems`
 
 Mock: `mock-data/incidents/INC-*.md`
@@ -327,6 +399,19 @@ Fields skills rely on:
 - `rota[]`: `week_of`, `squad`, `primary`, `secondary` (a week can be unassigned)
 - `pools.<squad>`: `responders[]`, `size`, `healthy`, `note`
 - `recent_load`: incidents per squad over the last four sprints
+- `as_of`
+
+### `incidents.reviews`
+
+Mock: `mock-data/incidents/reviews.json`
+Tier: internal
+Drop fields: none
+
+Post-incident reviews (PIR), root-cause analyses (RCA) and incident retros, with their action lists.
+
+Fields skills rely on:
+- `reviews[]`: `id`, `date`, `kind` (pir / rca / retro), `escalation_keys[]`, `title` (optional), `source`
+- `reviews[].actions[]`: `text`, `owner_id` (optional), `ticket` (optional, a `work.tickets` key; missing means never tracked)
 - `as_of`
 
 ### `initiatives`
@@ -564,6 +649,20 @@ Fields skills rely on:
 - `goals[]`: `goal_id`, `text`, `plan_ref` (line in the plan), `phase` (30 / 60 / 90), `deadline`, `evidence_rule`, `linked_items[]` (`commitments.todo` ids), `source`
 - `measures[]`: `text`, `baseline_by`, `linked_items[]`, `source`
 
+### `org.ownership-claims`
+
+Mock: `mock-data/org/ownership-claims.json`
+Tier: private
+Drop fields: none
+
+Every claim about who owns what, one record per claim: CODEOWNERS files, repo pages, the data-flow diagram, the team-topology config.
+
+Fields skills rely on:
+- `claims[]`: `unit_kind` (repo / path / system / workstream / person), `unit_id`, `owner_team` (null when the source names the unit but no owner), `source`, `as_of`
+- `claims[].workstream` (optional)
+- `person` claims say which team a person is in; compare them with the HR roster (`career.engineers` plus the leads in `org`) for roster drift
+- `as_of`
+
 ### `planning.capacity`
 
 Mock: `mock-data/planning/capacity.json`
@@ -607,6 +706,20 @@ The engineering principles, and the tests every initiative must pass before it i
 
 Fields skills rely on:
 - `principles[]`: `id`, `text`, `kind` (principle / initiative test), `source`
+### `policies.incident`
+
+Mock: `mock-data/policies/incident.json`
+Tier: shareable
+Drop fields: none
+
+The incident and escalation policy: how fast an escalation must be picked up and updated, when a channel is needed, and who each severity pulls in.
+
+Fields skills rely on:
+- `pickup_sla_hours`: hours allowed to first response, per priority
+- `update_interval_hours`: longest allowed gap between updates while open, per priority
+- `channel_required[]`: priorities that need an incident channel
+- `severity_triggers[]`: `severity`, `escalate_to[]` (the escalation path), `within_minutes`, `source`
+- `source`, `as_of`
 
 ### `quality.adr-log`
 
@@ -652,6 +765,21 @@ Fields skills rely on:
 - `squads.<squad>.trend`: stable / regressed / and similar
 - `squads.<squad>.note`: the mechanism behind the squad's defect numbers
 
+### `quality.sonar`
+
+Mock: `mock-data/quality/sonar.json`
+Tier: shareable
+Drop fields: none
+
+Quality gate, gate conditions, coverage and open issues per code-quality project.
+
+Fields skills rely on:
+- `projects[]`: `project`, `repo`, `gate`, `gate_builtin`, `issues_by_severity`, `as_of`, `source`
+- `projects[].conditions[]`: `metric`, `op` (lt / gt), `threshold`; a condition fails the gate when `metric op threshold` is true
+- `projects[].coverage`, `new_coverage`, `scanner_version` (optional)
+- `projects[].mutation_score`, `team` (optional): mutation score only where the squad measures it
+- `as_of`
+
 ### `quality.tech-debt`
 
 Mock: `mock-data/quality/tech-debt.json`
@@ -668,6 +796,36 @@ Fields skills rely on:
 - `items[].risk_if_unaddressed`
 - `items[].linked[]`: related risks, incidents or initiatives
 - `items[].recommendation`: includes what is already funded
+
+### `release.checklists`
+
+Mock: `mock-data/release/checklists.json`
+Tier: internal
+Drop fields: none
+
+Each team's release and hotfix checklist, and recent or upcoming releases with the steps done so far.
+
+Fields skills rely on:
+- `checklists[]`: `team`, `kind` (release / hotfix), `go_no_go_owner` (optional; missing means nobody owns the call), `has_rollback`, `has_post_release_monitoring`, `source`
+- `checklists[].stages[]`: `name` (scope, handoff, tester entry, PO sign-off, tester exit, go/no-go and deploy, post-release), `items[]` (`text`, `evidence_required`)
+- `releases[]`: `version`, `teams[]`, `date`, `checklist_team`, `source`
+- `releases[].steps_done[]`: `stage`, `item`, and either `evidence` or `skipped_reason`
+- `as_of`
+
+### `repos.settings`
+
+Mock: `mock-data/repos/settings.json`
+Tier: internal
+Drop fields: none
+
+Per-repo settings from the code host: branch protection, required checks, Dependabot, CODEOWNERS, PR template, branch count and workflow files.
+
+Fields skills rely on:
+- `repos[]`: `repo`, `teams[]`, `default_branch`, `branch_count`, `dependabot_alerts` (on / off), `open_alerts` (optional), `codeowners`, `pr_template`, `as_of`, `source`
+- `repos[].protected[]`: `branch`, `required_checks[]` (the quality gate is `sonar/quality-gate`), `bypass[]`
+- `repos[].workflows[]`: `file`, `runner_os`, `fetch_depth` (0 = full history), `cancel_in_progress`, `path_filters[]`
+- `repos[].workflows[].branches` (optional): the push branches the workflow runs on; a protected branch no scan workflow runs on is not scanned
+- `as_of`
 
 ### `retros`
 
@@ -718,6 +876,19 @@ Fields skills rely on:
 - Escalation section: who is called, in order
 - Related section: linked incidents and alerts
 
+### `security.findings`
+
+Mock: `mock-data/security/findings.json`
+Tier: private
+Drop fields: none
+
+Security findings from the local repo maps. The detail stays local until security has it.
+
+Fields skills rely on:
+- `findings[]`: `id`, `repo`, `summary`, `severity` (critical / high / medium / low), `source`
+- `findings[].owner_team`, `ticket` (optional): missing means no owner, or not tracked
+- `as_of`
+
 ### `security.posture`
 
 Mock: `mock-data/security/posture.json`
@@ -753,6 +924,19 @@ Fields skills rely on:
 - `clusters[].est_fix_effort`: S / M / L
 - `clusters[].already_addressed`, `links[]`: the incident, initiative or ADR that covers it
 
+### `tools.ai-adoption`
+
+Mock: `mock-data/tools/ai-adoption.json`
+Tier: internal
+Drop fields: none
+
+AI tools the department pays for: seats, the SDLC stages each is used in, and usage where an admin export exists.
+
+Fields skills rely on:
+- `tools[]`: `tool`, `seats`, `sdlc_stages[]`, `source`
+- `tools[].usage` (optional): `active_users_30d`, `source`; missing means no usage data, not zero use
+- `as_of`
+
 ### `vendors.usage-history`
 
 Mock: `mock-data/vendors/usage-history.json`
@@ -784,4 +968,32 @@ Fields skills rely on:
 - `renewal_date`, `notice_period_days`, `notice_deadline`: the dates that drive the decision
 - `auto_renew`
 - `notes`
+- `as_of`
+
+### `work.boards`
+
+Mock: `mock-data/work/boards.json`
+Tier: internal
+Drop fields: none
+
+One board per team: what the backlog is ordered by, its columns and WIP limits (board configuration, read only).
+
+Fields skills rely on:
+- `boards[]`: `id`, `team`, `order_by`, `columns[]`, `wip_limits` (column → limit), `source`
+- `as_of`
+
+### `work.tickets`
+
+Mock: `mock-data/work/tickets.json`
+Tier: internal
+Drop fields: none
+
+All tickets with status, assignee, team, sprint and time in each status.
+
+Fields skills rely on:
+- `tickets[]`: `key`, `summary`, `type`, `priority`, `status`, `status_category` (to-do / in-progress / done), `created`, `updated`, `team`, `source`
+- `tickets[].resolution`, `resolved` (done tickets), `story_points`, `parent`, `assignee_id` (optional)
+- `tickets[].labels[]`, `components[]`, `fix_versions[]`, `sprints[]`
+- `tickets[].time_in_status`: whole days per status (open tickets count to today)
+- `tickets[].has_acceptance_criteria`, `description_words` (optional)
 - `as_of`

@@ -37,9 +37,9 @@ leads through.
 
 ## Data it reads
 
-- `metrics.*` + `quality.*` — the metric window for the scope
+- `metrics.*` + `quality.adr-log` + `quality.quality-signals` + `quality.shift-left` + `quality.tech-debt` — the metric window for the scope
 - `initiatives` — milestone original vs current dates, blockers
-- `incidents.*` — incidents in the window (referenced, not re-postmortemed)
+- `incidents.postmortems` + `incidents.oncall-rota` — incidents in the window (referenced, not re-postmortemed)
 - `retros` — the previous retro at the same or broader scope, for the continuity check
 - `org` — sprint calendar, to resolve the window
 

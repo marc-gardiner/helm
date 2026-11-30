@@ -20,8 +20,8 @@ private = []                  # paths that may be read but never sent to an exte
 "finops.unit-economics"       = { kind = "file", path = "mock-data/finops/unit-economics.json" }
 "finops.waste"                = { kind = "file", path = "mock-data/finops/waste.json" }
 "hiring.pipeline"             = { kind = "file", path = "mock-data/hiring/pipeline.json" }
-"incidents.postmortems"       = { kind = "glob", path = "mock-data/incidents/INC-*.md" }
 "incidents.oncall-rota"       = { kind = "file", path = "mock-data/incidents/oncall-rota.json" }
+"incidents.postmortems"       = { kind = "glob", path = "mock-data/incidents/INC-*.md" }
 "initiatives"                 = { kind = "glob", path = "mock-data/initiatives/*.json" }
 "knowledge.ownership"         = { kind = "file", path = "mock-data/knowledge/ownership.json" }
 "leads.profiles"              = { kind = "glob", path = "mock-data/leads/*.md" }
@@ -44,3 +44,30 @@ private = []                  # paths that may be read but never sent to an exte
 "support.tickets"             = { kind = "file", path = "mock-data/support/tickets.json" }
 "vendors.usage-history"       = { kind = "file", path = "mock-data/vendors/usage-history.json" }
 "vendors.vendors"             = { kind = "file", path = "mock-data/vendors/vendors.json" }
+"alerts.rules"                = { kind = "file", path = "mock-data/alerts/rules.json" }
+"calendar.events"             = { kind = "file", path = "mock-data/calendar/events.json" }
+"checks.claims"               = { kind = "command", run = "python scripts/claims-check.py", notes = "Pass the report path last. Re-runs every Check in the report's Figures table; exit 1 lists each mismatch." }
+"checks.leak"                 = { kind = "command", run = "python scripts/leak-check.py", notes = "Pass the report path last. Names come from people.names; prints each hit with its line number, exit 1 on any hit." }
+"ci.usage"                    = { kind = "file", path = "mock-data/ci/usage.json" }
+"code.activity"               = { kind = "file", path = "mock-data/code/activity.json" }
+"commitments.todo"            = { kind = "file", path = "mock-data/commitments/todo.json" }
+"credentials.expiry"          = { kind = "file", path = "mock-data/credentials/expiry.json" }
+"decisions"                   = { kind = "file", path = "mock-data/decisions/decisions.json" }
+"incidents.escalations"       = { kind = "file", path = "mock-data/incidents/escalations.json" }
+"incidents.reviews"           = { kind = "file", path = "mock-data/incidents/reviews.json" }
+"meetings.transcripts"        = { kind = "glob", path = "mock-data/transcripts/*.md" }
+"org.ownership-claims"        = { kind = "file", path = "mock-data/org/ownership-claims.json" }
+"people.dates"                = { kind = "file", path = "mock-data/people/dates.json" }
+"people.leave"                = { kind = "file", path = "mock-data/people/leave.json" }
+"people.names"                = { kind = "file", path = "mock-data/people/names.json" }
+"people.one-on-ones"          = { kind = "glob", path = "mock-data/one-on-ones/*.json" }
+"plan.onboarding"             = { kind = "file", path = "mock-data/plan/onboarding.json" }
+"policies.incident"           = { kind = "file", path = "mock-data/policies/incident.json" }
+"principles"                  = { kind = "file", path = "mock-data/principles.json" }
+"quality.sonar"               = { kind = "file", path = "mock-data/quality/sonar.json" }
+"release.checklists"          = { kind = "file", path = "mock-data/release/checklists.json" }
+"repos.settings"              = { kind = "file", path = "mock-data/repos/settings.json" }
+"security.findings"           = { kind = "file", path = "mock-data/security/findings.json" }
+"tools.ai-adoption"           = { kind = "file", path = "mock-data/tools/ai-adoption.json" }
+"work.boards"                 = { kind = "file", path = "mock-data/work/boards.json" }
+"work.tickets"                = { kind = "file", path = "mock-data/work/tickets.json" }

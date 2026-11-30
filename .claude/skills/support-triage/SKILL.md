@@ -37,7 +37,7 @@ it hands Marc and the leads the ranked list to pull from.
 ## Data it reads
 
 - `support.tickets` — the clustered backlog, weights, per-cluster metadata
-- `incidents.*` — incidents a cluster traces back to (e.g., in the mock data, TICK-MOB-01 ↔ INC-252)
+- `incidents.postmortems` + `incidents.oncall-rota` — incidents a cluster traces back to (e.g., in the mock data, TICK-MOB-01 ↔ INC-252)
 - `initiatives` — initiatives that would close a cluster (e.g., in the mock data, TICK-CHK-01 ↔ Unified Checkout)
 - `quality.quality-signals` — escaped-defect corroboration
 - `metrics.dora` — CFR context for regression-driven clusters

@@ -52,7 +52,9 @@ class TestRenameAndDrop(unittest.TestCase):
 
     def test_real_engineers_never_carry_performance(self):
         data = ls.load("career.engineers", str(REPO / "helm.config.example.toml"))
-        self.assertNotIn("performance", json.dumps(data))
+        for e in data["engineers"]:
+            self.assertNotIn("performance", e, e["id"])
+        self.assertNotIn('"performance":', json.dumps(data))
 
 
 class TestKinds(unittest.TestCase):

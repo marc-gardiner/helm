@@ -143,3 +143,120 @@ report that should be refused pass the share step, or let data the rules keep ou
 - **`career.engineers` names** all match `people.names`; no fixture JSON carries a display name missing from it.
 - **`report_parts` Figures parsing**: separator rows, escaped pipes, backtick unwrapping, short rows, number comparison (`12` = `12.0` = `12.00`, `1,234` = `1234`).
 - **Loader**: drops before and after renames, renames at depth and in lists, BOM, bad JSON, `none` / missing keys, glob output, mcp placeholder, `--get` / `--count` paths used by the sample reports.
+
+## Batch 2 — the loader's command and drop edges, then the report checks (HB-108..HB-115)
+
+Area: the rest of `scripts/load-source.py` (area 2: command output that isn't one JSON document,
+`mcp`, `--get` / `--count`, the batch-1 leads), then `claims-check.py`, `drift-check.py`,
+`check-snapshot.py` and the shared `report_parts.py` (area 3). Repros: new classes at the end of
+`tests/bughunt/test_hb_a_loader.py` (HB-108..HB-111) and `tests/bughunt/test_hb_a_trust.py`
+(HB-112..HB-115). 8 bugs, all proven by a failing test. Four let data the rules keep out reach a
+skill or a shared report (HB-108, HB-109, HB-110, HB-114), one lets a planted wrong figure pass
+(HB-113), two break the read-only rule (HB-111, HB-112), and one is a crash (HB-115).
+
+### Fix order
+
+| Order | Group | Ids | Model | Why together |
+|---|---|---|---|---|
+| 1 | Loader: command output | HB-108, HB-110 | opus | Both in `load()`'s `command` branch and `run_command`; the placeholder shape lanes B and C test for (`stdout` + `drop_fields`) must stay recognisable |
+| 2 | Loader: unreadable drop line | HB-109 | sonnet | One check in `drop_list` |
+| 3 | Writes | HB-111, HB-112 | opus | One wider `command_write_word` (check-config W1 and the loader share it), then claims-check calls it too; needs the word/flag ruling and guards against false alarms |
+| 4 | Figures rows not read | HB-113 | opus | `report_parts.parse_report` + `claims-check`; drift-check reads the same rows |
+| 5 | Config mismatch | HB-114 | opus | `share-check.py` (a helper in `report_parts` so claims/drift can reuse it) |
+| 6 | Snapshot crash | HB-115 | sonnet | Hashable guards in `check-snapshot.check` |
+
+### HB-108 · A command source's output that isn't one JSON document reaches the skill with its dropped fields in it
+
+- **Anchor:** `scripts/load-source.py:193-197` (`except json.JSONDecodeError: return {"stdout": r.stdout, ...}`).
+- **What the code does:** for a `command` source it runs the command and tries `json.loads` on the whole output. If that fails, it returns the raw output text under `stdout`, with a note asking the skill not to read the fields in `drop_fields`. The drop is never applied to that text.
+- **Failure scenario:** `career.engineers` (Drop fields: `performance`) is a read-only CLI that prints JSON Lines — one JSON record per line, the usual export shape (`jq -c`, most `--jsonl` flags) — or prints `fetched 1 record` before its JSON. `load-source.py career.engineers` exits 0 and prints `{"stdout": "{\"id\": \"e1\", ..., \"performance\": \"on a plan\"}\n...", "drop_fields": ["performance"], ...}`; `--get stdout` prints the raw lines. Every engineer's last review outcome is now in front of the skill. Expected: the value `on a plan` appears nowhere in the loader's output. Test: `TestHB108.test_non_json_command_output_never_carries_a_dropped_field` (JSON Lines, and a log line then JSON; whole output and `--get stdout`).
+- **Rule broken:** `plans/riva-todo-features.md:160-161` ("The loader removes them before any skill sees the data") and `:297` ("no fixture or loader output contains a `drop_fields` field"); the loader's own docstring, line 6 ("a dropped field never arrives").
+- **Kind:** functional — privacy.
+- **Fix:** in the `command` branch, when `json.loads` fails: (1) try JSON Lines — if every non-blank line parses as JSON, `clean()` the list of records and return it; (2) otherwise, when `names` (the drop list) is non-empty, raise `SourceError(f"source '{key}': the command's output is not JSON, so its dropped fields ({', '.join(names)}) can't be removed")` — exit 1, nothing printed; (3) only when nothing is dropped, keep today's `{"stdout": ...}` placeholder (lanes B and C detect it). Update the docstring's `command` line and `docs/SOURCES.md:23` ("For a non-JSON source the loader lists them") to say a command with dropped fields must print JSON or JSON Lines. Why it works: the loader either removes the field itself or prints nothing, so the field can never pass through as text.
+- **Needs a ruling:** yes (ordinary) — the docstring and `docs/SOURCES.md:23` describe the placeholder; the plan's definition of done (`:297`) is the contract, so it wins. Suggested: JSON Lines parsed, other text refused when there is anything to drop. **Owner decision:** no.
+- **Greps run:** `JSON Lines`, `stdout`, `not JSON`, `drop_fields`, `placeholder`, `load-source` over the known sources; `git log fix/bug-loop-a fix/bug-loop-b fix/bug-loop-c -i --grep` for `stdout`, `not JSON`, `drop`. Hits: lane A's own batch-1 lead (this bug, unproven), and lanes B/C's HB-203/HB-210/HB-301, which make *their* scripts treat the placeholder as no data — they never look at what the placeholder carries. Not a duplicate.
+
+### HB-109 · A `Drop fields:` line the loader can't read means "drop nothing", so `performance` arrives
+
+- **Anchor:** `scripts/load-source.py:73-76` (`drop_list`: `return list(entry.get("drop_fields") or [])`).
+- **What the code does:** `check-config.load_source_meta` returns `drop_fields = None` when a key's `Drop fields:` line is missing or malformed (and `[]` only for `none`). `drop_list` turns that `None` into `[]`, so the loader drops nothing and carries on.
+- **Failure scenario:** someone edits `docs/SOURCES.md` and writes `` Drop fields: `performance` (HR only) ``, `Drop fields: performance` (no backticks), or deletes the line while moving a section. Until `check-config` is next run (E8 would catch it), every `load-source.py career.engineers` returns all 23 engineers with `performance`. Expected: the loader refuses (`SourceError`, exit 1, e.g. "docs/SOURCES.md has no readable Drop fields line for career.engineers") or still drops. Test: `TestHB109.test_a_broken_drop_fields_line_fails_closed` (three edits, through `load(..., sources_doc=<temp copy>)`).
+- **Rule broken:** `docs/SOURCES.md:23` (the line is `none` or a backticked list; the loader removes those fields); `plans/riva-todo-features.md:297`. Unknown is not the same as none: a privacy gate must fail closed.
+- **Kind:** functional — privacy (fail-open).
+- **Fix:** in `drop_list`, when the key is in SOURCES.md and its `drop_fields` is `None`, raise `SourceError` naming the key and quoting its `errors`. Keep `[]` for `none`. (A key that isn't in SOURCES.md at all is E3's business; leave it.) Why it works: the loader only runs when it knows exactly what to remove.
+- **Needs a ruling:** no. **Owner decision:** no.
+- **Greps run:** `malformed`, `drop_list`, `Drop fields`, `fail-open`, `E8` over the known sources; `git log ... --grep` for `drop`, `E8`. Hit: lane A's batch-1 lead (this bug; it said "E8 catches it", but E8 runs only when check-config does, and the loader never runs it). Not known.
+
+### HB-110 · Command output that isn't UTF-8 is silently mangled, so an accented name in `people.names` stops being caught
+
+- **Anchor:** `scripts/load-source.py:147-148` (`subprocess.run(..., encoding="utf-8", errors="replace", ...)`).
+- **What the code does:** it decodes the command's output as UTF-8 and replaces every byte that isn't valid UTF-8 with `U+FFFD`, without saying so.
+- **Failure scenario:** on Windows a CLI writes its piped output in the ANSI code page (cp1252) — the same habit HB-006/HB-009 met. `people.names` is a command that prints `{"people": {"jose-ramon": "José Ramón"}}` in cp1252. The loader returns `"Jos� Ram�n"`, exit 0. `leak-check.py` on a report saying "José Ramón owns the contract." prints `0 name(s) found`, exit 0, so the share step would pass a named person. Expected: no `U+FFFD` in the loader's output (decode it right, or refuse), and the leak check does not pass. Test: `TestHB110.test_command_output_that_is_not_utf8_is_not_silently_mangled`.
+- **Rule broken:** `plans/riva-todo-features.md:166` ("read as UTF-8 with an optional byte-order mark"); `leak-check.py` docstring (a person's full name is a hit); F2 Done when (`:80`).
+- **Kind:** non-functional (resilience), with a privacy effect.
+- **Fix:** run the command in bytes (drop `text`/`encoding`), decode `stdout` with `utf-8-sig` strictly, and on `UnicodeDecodeError` raise `SourceError(f"source '{key}': the command's output is not UTF-8 ({e.reason} at byte {e.start}); make it print UTF-8")`. Decode `stderr` with `errors="replace"` (it is only shown in messages). `share-check.leak_check` uses `r.stdout` / `r.stderr` as text, so return them decoded (for example a small result object, or `CompletedProcess` with the decoded strings put back). Why it works: a name is either read exactly or the read fails closed — never quietly changed.
+- **Needs a ruling:** yes (ordinary) — refuse vs. fall back to the locale encoding. Refusing is suggested: a fallback guesses, and a wrong guess is the same silent failure. **Owner decision:** no.
+- **Greps run:** `cp1252`, `errors=`, `replace`, `run_command`, `UTF-8`, `encoding` over the known sources; `git log ... --grep` for `UTF-8`, `encoding`, `cp1252`. Hits: HB-006/HB-009 (check-config), HB-105 (reports), HB-202 (transcripts) — all files, none command output. Not known.
+
+### HB-111 · The loader runs a command that writes a file: shell redirects, `tee`, and `--write` / `--save` flags pass the read-only check
+
+- **Anchor:** `scripts/check-config.py:164-181` (`command_write_word`), used by `scripts/load-source.py:142` (refuse) and by check-config W1.
+- **What the code does:** it looks for write *words* (`delete`, `post`, `set`, ...) and the curl / `gh api` flags that send data. It never looks at shell output redirection (`>`, `>>`), `tee`, or a `--write…` / `--save` flag; `write` was left out on purpose because of curl's read-only `--write-out` (HB-003 ruling).
+- **Failure scenario:** each of these runs, exit 0, and leaves a file behind: `run = 'echo x> "%HB111_TARGET%"'` (the shape of any `riva-jira tickets --json > cache.json && type cache.json` cache), and `run = "python scripts/flow-stats.py --write-baseline --json"`, which saves `flow-baseline-2026-09-01.json` into `output_dir` — the file later flow-audit runs compare against. `check-config --strict` gives no W1 for either. `command_write_word` also returns `None` for `... | tee tickets.json`, `... >> tickets.json`, `python scripts/world-model.py --write` and `riva-jira export --save tickets.json`. Expected: the loader refuses (exit 1) and writes nothing; W1 warns. Test: `TestHB111.test_a_command_that_writes_a_file_is_refused` (two run sub-tests, four word sub-tests; the runs hold no temp path, so a random temp-folder name can't trip a write word).
+- **Rule broken:** `CLAUDE.md:53` (`command`: "run it (read-only)") and `:77` ("Sources are read-only, whatever the kind"); `load-source.py` docstring ("Refused (exit 1) if `run` has a write word").
+- **Kind:** functional — read-only rule.
+- **Fix:** in `command_write_word`, per pipeline segment (split on `|`, `||`, `;`, `&&`, `&` before tokenising, so `tee` starts its own segment): (1) a `>`/`>>` redirect — a token that is or starts with `>`, `>>`, `1>`, or a word with `>` inside it (`x>file`) — unless its target is a null device (`/dev/null`, `nul`, `NUL`) or it is `2>&1` → return `">"`; (2) a segment whose command name is `tee` → `"tee"`; (3) a flag `--write`, `--write-<anything>` except `--write-out`, or `--save` → that flag. Keep W1 a warning. Why it works: these are how a read command most often turns into a write with no write verb in sight.
+- **Needs a ruling:** yes (ordinary, like HB-020's word list) — the exact redirect and flag set, weighed against false alarms: `2>/dev/null`, `2>nul`, `2>&1` and curl's `--write-out` must stay quiet (add them to the test as guards when fixing). **Owner decision:** no.
+- **Greps run:** `redirect`, `tee`, `--write`, `--save`, `write word`, `command_write_word`, `write-baseline` over the known sources; `git log ... --grep` for `write`, `W1`. Hits: HB-003/HB-020 rulings (left `write` out for `--write-out`; no redirect or `tee` ever listed), the round-1 lead "`vault write` is still unflagged" (a verb — a different input), lane B HB-209 (world-model `--write` in tests, not the loader). Not a duplicate.
+
+### HB-112 · claims-check runs a Check that writes a file, and passes it
+
+- **Anchor:** `scripts/claims-check.py:35-45` (`check_command`: only the `python scripts/<file>.py` shape is checked; the flags are never looked at), run at `:61-67`.
+- **What the code does:** any Check that starts `python scripts/` and names a real script runs with whatever flags follow.
+- **Failure scenario:** a flow-audit report's Figures row has Check `python scripts/flow-stats.py --write-baseline --fact flow.outside-team` (the skill's documented command is `flow-stats.py --write-baseline`, `.claude/skills/flow-audit/SKILL.md:104`, so copying it into a Check is an easy slip). `claims-check.py` prints `OK flow.outside-team = 1`, exit 0, and has written `flow-baseline-2026-09-01.json` into `output_dir` — every re-check writes again, and the next flow-audit compares against it. `python scripts/world-model.py --write` as a Check also writes a snapshot (then reports WRONG). Expected: `REFUSED` (a Check must be read-only), exit 1, nothing written. Test: `TestHB112.test_a_check_that_writes_a_file_is_refused`.
+- **Rule broken:** `claims-check.py:11-12` (Checks "must be read-only and print only the value"); `CLAUDE.md:77`.
+- **Kind:** functional — read-only rule.
+- **Fix:** in `check_command`, after the shape checks, `w = ls.cc.command_write_word(check)`; if set, return `(None, f"a Check must be read-only; it has '{w}'")`. Depends on HB-111 for `--write*` / `--save`. Why it works: claims-check then refuses exactly what the loader refuses.
+- **Needs a ruling:** no (follows HB-111's list). **Owner decision:** no.
+- **Greps run:** `claims-check`, `Check command`, `read-only`, `check_command` over the known sources; `git log ... --grep` for `claims`, `Check`. Hit: lane A's batch-1 lead (this bug, unproven). Not known.
+
+### HB-113 · claims-check passes Figures rows it never read, so a wrong figure goes through
+
+- **Anchor:** `scripts/report_parts.py:86-104` (the Figures scan: the header maps only exact column names, lines not starting with `|` are skipped, the first non-table line after a table ends the scan), used by `scripts/claims-check.py:56-60`.
+- **What the code does:** it reads one pipe-led table under `## Figures`. A column it doesn't know is ignored, so a row with no recognised Check cell counts as "unchecked" (allowed, exit 0); a table without outer pipes gives zero rows; a second table is never reached.
+- **Failure scenario:** a report states `P1 pickup SLA, hours = 99` (the source says 1) in a Figures table that is (a) headed `Check command` instead of `Check` → `UNCHECKED ... 0 wrong`, exit 0; (b) written without the outer pipes (`Fact id | Figure | ...`, valid GitHub Markdown) → `0 ok, 0 wrong, ... 0 unchecked`, exit 0; (c) the second of two tables (a note, then "From the earlier run:" and another table) → only the first is checked, exit 0. drift-check can't see those rows either. Expected: exit 1 for all three. Test: `TestHB113.test_a_figures_table_it_cannot_read_fails`.
+- **Rule broken:** F3 Done when (`plans/riva-todo-features.md:81`: "A test report with one wrong figure ... fails"); `templates/_header.md` (the Figures table's five columns).
+- **Kind:** functional — false pass.
+- **Fix:** make `parse_report` record what it couldn't read and make claims-check (and drift-check) fail on it: (1) a header row missing `fact id`, `value` or `check` → a `figures_problems` entry ("the Figures table has no 'Check' column"); (2) read a table whose lines don't start with `|` (while in the section, a line with an unescaped `|` is a table line); (3) keep scanning to the next `## ` heading, so every table in the section is read (each with its own header row), instead of stopping at the first non-table line. claims-check prints each problem as `ERROR` and exits 1. Why it works: no row in the Figures section can be silently left out.
+- **Needs a ruling:** no. **Owner decision:** no.
+- **Greps run:** `Figures table`, `column`, `unchecked`, `leading pipe`, `parse_report` over the known sources; `git log ... --grep` for `figures`, `claims`. Hits: HB-104 (Source column, share-check — a different column and check) and batch 1's "areas swept" note (separator rows, escaped pipes, short rows only). Not known.
+
+### HB-114 · share-check never compares the report's `Config:` line with the config in force, so a real report is leak-checked against the wrong names
+
+- **Anchor:** `scripts/share-check.py:105-119` (`choose_config` → `leak_check(report, config, ...)`; `parsed["config"]` is never used).
+- **What the code does:** the leak check reads `people.names` from whatever config is in force (`--config`, then `HELM_CONFIG`, local, example). The report's header says which config built it (`Config: local`, or a path), but share-check never reads that.
+- **Failure scenario:** a report built from a real config (`people.names` → real names) says `Config: <that path>` (or `Config: local`) and mentions "Rosa Real". Checked with its own config: `FAIL leak check`, exit 1 (the test's control). Checked with `--config` pointing at a test config — or with `HELM_CONFIG=helm.config.example.toml` still set in the shell from a test run — the names list is the fictional one: `0 name(s) found`, `safe to share with the leads`, exit 0. Expected: exit 1, saying the report was built with another config. Test: `TestHB114.test_share_check_with_another_config_than_the_report_fails` (a path and `local`).
+- **Rule broken:** `CLAUDE.md:63` (rule 7: the header names the config used — the one the report's data came from); F2 Done when (`plans/riva-todo-features.md:80`); `share-check.py` docstring ("the leak check finds a person's or customer's name").
+- **Kind:** functional — privacy (false pass of the share gate).
+- **Fix:** add `report_parts.config_matches(header_value, config_path)`: `example` ↔ `cc.EXAMPLE_CONFIG`, `local` ↔ `cc.LOCAL_CONFIG`, anything else is a path (resolved against the repo root when relative) compared after `Path.resolve()` and `os.path.normcase`. In share-check, a missing `Config:` or a mismatch is a `FAIL` ("the report was built with config X, but this check uses Y; run it with --config X"). claims-check and drift-check may use the same helper (not needed for the test). Why it works: the names the leak check uses are always the ones that sit beside the report's data.
+- **Needs a ruling:** yes (ordinary) — how labels map to paths (above), and whether a header with no `Config:` fails (suggested: yes, fail closed, as a missing `Tier:` does). **Owner decision:** no (no change to the resolution rule; it only reads what rule 7 already makes every report write).
+- **Greps run:** `config in force`, `Config: line`, `mismatch`, `choose_config`, `share-check` over the known sources; `git log ... --grep` for `share`, `config`. Hit: lane A's batch-1 lead (this bug, unproven). Not known.
+
+### HB-115 · A snapshot with a list or object where a name should be crashes check-snapshot with a traceback
+
+- **Anchor:** `scripts/check-snapshot.py:94-96` (`key in ids` / `ids.add(key)`), `:100` (`t.get("type") not in TEAM_TYPES`), `:105` (`p.get("team") not in teams`), `:111` (the `in_conflict` set).
+- **What the code does:** after recording "should be str" for a bad field, it still uses the value as a set member. A list or dict there raises `TypeError: unhashable type`.
+- **Failure scenario:** the snapshot is hand-edited to record answers (lane C's HB-306 calls it "the hand-edited snapshot"). Writing `"id": ["platform"]` on a team, `"type": ["platform"]`, a person's `"team": {"id": "ledger"}`, or a conflict's `"unit": ["repo:x"]` gives a Python traceback, exit 1, and none of the snapshot's problems listed. Expected: `ERROR ... should be str: [...]` lines and `N error(s)`, exit 1. Test: `TestHB115.test_a_wrong_type_is_listed_not_a_traceback` (four edits).
+- **Rule broken:** `check-snapshot.py` docstring ("exit 1 with every problem listed").
+- **Kind:** non-functional — operability.
+- **Fix:** use a value as a set member only when it is a `str`: skip the duplicate check for a non-string id (it already has a type error), test membership as `isinstance(v, str) and v in TEAM_TYPES` / `... in teams`, and build `teams`, `people`, `in_conflict` and `unit_ids` from string values only. Why it works: a wrong-typed value is reported once by the shape check and never reaches a hash.
+- **Needs a ruling:** no. **Owner decision:** no.
+- **Greps run:** `check-snapshot`, `unhashable`, `TypeError`, `traceback` over the known sources; `git log ... --grep` for `snapshot`, `unhashable`. Hits: HB-005 (`kind = ["file"]` in check-config — another script) and lanes B/C's snapshot readers (HB-307, HB-314, which call check-snapshot but never with these inputs). Not known.
+
+### Areas swept, nothing found
+
+- **claims-check Check refusal:** `python scripts/../x.py`, `python scripts/sub/../../tests/x.py`, `python scripts/"../x.py"`, a script that doesn't exist, `python3 ...`, `python -c`, and shell metacharacters (`;`, `&&`, `>`, `|`) — all refused or harmless, because a Check never runs through a shell (`command_argv` gives an argv list for `python`).
+- **Value comparison:** `12`/`12.0`/`+12`/`.5`/`0.5`, `1,234`/`1234`, `1,2`, `1.234` vs `1,234`, trailing text, `**13**`, `%` and `$` — each either compares right or fails closed (a formatting difference reads as WRONG, never as a pass). Floats only collide above 2^53, which no figure reaches.
+- **drift-check:** ran every `tests/baseline/*.md` against the folder — no contradictions. As-of dates compare as strings, but every report uses the template's `YYYY-MM-DD` (all 33 baseline headers), so `2026-9-1` isn't reachable; a later report is skipped; a missing date counts as a contradiction, as documented.
+- **check-snapshot owner rule:** agreeing claims, disagreeing claims, an answer overriding claims, an answer still in conflicts, no claims with an owner, an invalid claim beside a valid one, an answer team not in teams — all reported.
+- **Loader `mcp`, `--get`, `--count`:** mcp placeholder, `--get` through a dropped field (refused), `--get` on a renamed field, a negative list index, `--count` on a dict or a string, `--get` on a `none` source (exit 1). Not filed (no reachable harm today): `--get` can't reach into a file of a glob source, because the file path holds dots (`files.mock-data/initiatives/x.json.id`); no Check uses it. Kept as a lead.

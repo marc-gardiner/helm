@@ -361,10 +361,11 @@ def drift_files(ctx):
     if not root.is_dir():
         return []
     out = []
+    real_root = root.resolve()
     for p in sorted(root.rglob("*.md")):
         try:
-            if not p.is_file():
-                continue
+            if not p.is_file() or real_root not in p.resolve().parents:
+                continue  # reached through a link or junction to a folder outside output_dir (drift-check skips it too)
             st = p.stat()
         except OSError:
             continue
@@ -674,7 +675,10 @@ def post_recheck_all(ctx, req):
 @route("POST", r"/api/share/(?P<id>.+)")
 def post_share(ctx, req):
     e = _entry(ctx, req)
-    return run_share(ctx, e, (req.json().get("audience") or "").strip())
+    audience = req.json().get("audience")
+    if not isinstance(audience, str):
+        raise HttpError(400, f"audience must be one of {', '.join(AUDIENCES)}")
+    return run_share(ctx, e, audience.strip())
 
 
 @route("GET", r"/api/share-text/(?P<id>.+)")

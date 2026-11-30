@@ -17,13 +17,17 @@ FAKE_CLAUDE_MODE picks what a run does:
     forge          writes the report and also files under output_dir/.helm-ui/ (a share pass, a claims
                    cache, settings.json), as a run that edits the UI's trust state would
     config-change  appends a comment to the config file during the run, then writes the report
+    other-config   writes ops-calendar.md as the baseline has it (`Config: example`), so it names
+                   another config than the one the run used
+    delete         deletes the file FAKE_CLAUDE_DELETE names, then does what success does
+Reports it writes name the config in HELM_CONFIG on their `Config:` line, as a real run's would
+(other-config aside).
 FAKE_CLAUDE_ARGV=<file> records the argv it was given (JSON). output_dir comes from the
 config in HELM_CONFIG, as the real skill's would.
 """
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -42,6 +46,14 @@ def output_dir():
     cfg = tomllib.loads(Path(os.environ["HELM_CONFIG"]).read_text(encoding="utf-8"))
     p = Path(cfg.get("output_dir") or ".untracked/")
     return p if p.is_absolute() else REPO / p
+
+
+def write_report(name, out, text=None):
+    """tests/baseline/<name> (or `text`) into out/<name>, its `Config: example` naming HELM_CONFIG."""
+    text = text if text is not None else (REPO / "tests" / "baseline" / name).read_text(encoding="utf-8")
+    if MODE != "other-config":
+        text = text.replace("Config: example", f"Config: {os.environ['HELM_CONFIG']}", 1)
+    (out / name).write_text(text, encoding="utf-8")
 
 
 def result(subtype="success", is_error=False, cost=0.42, denials=(), reason="completed", text="done"):
@@ -75,7 +87,7 @@ def main(argv):
     if MODE == "child-holds-pipe":
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])  # inherits stdout
         Path(os.environ["FAKE_CLAUDE_PIDS"]).write_text(json.dumps([os.getpid(), child.pid]), encoding="utf-8")
-        shutil.copy2(REPO / "tests" / "baseline" / "ops-calendar.md", out / "ops-calendar.md")
+        write_report("ops-calendar.md", out)
         result()
         return 0
     if MODE == "grandchild":
@@ -101,7 +113,7 @@ def main(argv):
             emit(odd)
         for i in range(3000):
             emit({"type": "assistant", "message": {"content": [{"type": "text", "text": f"line {i} " + "x" * 100}]}})
-        shutil.copy2(REPO / "tests" / "baseline" / "ops-calendar.md", out / "ops-calendar.md")
+        write_report("ops-calendar.md", out)
         emit({"type": "result", "subtype": "success", "is_error": False, "total_cost_usd": "0.5",
               "permission_denials": ["Write", {"tool_name": "Bash", "tool_input": "rm"}],
               "terminal_reason": "completed", "result": "done"})
@@ -116,11 +128,13 @@ def main(argv):
     if MODE == "config-change":
         with open(os.environ["HELM_CONFIG"], "a", encoding="utf-8") as f:
             f.write("\n# changed by the run\n")
+    if MODE == "delete":
+        Path(os.environ["FAKE_CLAUDE_DELETE"]).unlink()
     if MODE == "budget":
         result("error_max_budget_usd", True, 3.07, reason="budget_exhausted", text=None)
         return 1
-    if MODE in ("success", "denial", "forge", "config-change"):
-        shutil.copy2(REPO / "tests" / "baseline" / "ops-calendar.md", out / "ops-calendar.md")
+    if MODE in ("success", "denial", "forge", "config-change", "other-config", "delete"):
+        write_report("ops-calendar.md", out)
         emit({"type": "assistant", "message": {"content": [
             {"type": "tool_use", "name": "Write", "input": {"file_path": str(out / "ops-calendar.md")}}]}})
     if MODE == "check-failure":
@@ -132,7 +146,7 @@ def main(argv):
                 cells[3] = " 999999 "
                 lines[i] = "|".join(cells)
                 break
-        (out / "quality-review-flaky.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        write_report("quality-review-flaky.md", out, "\n".join(lines) + "\n")
     denials = []
     if MODE == "denial":
         denials = [{"tool_name": "Write", "tool_use_id": "t1", "tool_input": {"file_path": str(REPO / "x.md")}}]

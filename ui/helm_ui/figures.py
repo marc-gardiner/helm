@@ -493,6 +493,29 @@ def explore_target(check, fact_id):
     return {"script": Path(argv[1]).stem, "args": args}
 
 
+def live_values(ctx, fact_id):
+    """[{script, args, value, ran_at, stale, tier}] for every figure-script run in the explorer's cache
+    whose facts hold `fact_id`, from the cache only (nothing runs, so real data is safe). Only entries
+    the cache would still serve for the config and script as they are now; stale: older than the TTL."""
+    folder = ctx.state_dir / "cache" / "figures"
+    out = []
+    for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        hit = ctx.read_state(f"cache/figures/{f.name}")
+        if not isinstance(hit, dict) or not isinstance(hit.get("facts"), dict) or fact_id not in hit["facts"]:
+            continue
+        script, args = hit.get("script"), hit.get("args")
+        if not isinstance(script, str) or not NAME.fullmatch(script) or not isinstance(args, list):
+            continue
+        try:
+            if _cache_rel(ctx, "json", script, args) != f"cache/figures/{f.name}":
+                continue  # written for an older config or script: not what the explorer would show now
+        except OSError:
+            continue
+        out.append({"script": script, "args": args, "value": hit["facts"][fact_id], "ran_at": hit.get("ran_at"),
+                    "stale": time.time() - (hit.get("ran_ts") or 0) >= TTL, "tier": hit.get("tier")})
+    return out
+
+
 def reports_citing(ctx, fact_id):
     """[{report, title, as_of, tier}] for every report whose Figures table has `fact_id`."""
     return [{"report": ctx.rel(p), "title": parsed.get("title"), "as_of": parsed.get("as_of"),
@@ -543,4 +566,5 @@ def get_fact(ctx, req):
     fact_id = req.params["id"]
     if "\x00" in fact_id:
         raise HttpError(404, "no such fact")
-    return {"fact_id": fact_id, "history": fact_history(ctx, fact_id), "citing": reports_citing(ctx, fact_id)}
+    return {"fact_id": fact_id, "history": fact_history(ctx, fact_id), "citing": reports_citing(ctx, fact_id),
+            "live": live_values(ctx, fact_id)}

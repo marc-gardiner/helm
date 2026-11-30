@@ -137,11 +137,17 @@ class Browser:
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port_file = Path(self.profile) / "DevToolsActivePort"
         end = time.time() + 30
-        while not port_file.exists() or not port_file.read_text().strip():
-            if time.time() > end:
-                raise RuntimeError("the browser did not open its DevTools port")
-            time.sleep(0.1)
-        port = int(port_file.read_text().splitlines()[0])
+        text = ""
+        while not text.strip():
+            try:
+                text = port_file.read_text() if port_file.exists() else ""
+            except PermissionError:  # Windows: the browser still has it open for writing
+                text = ""
+            if not text.strip():
+                if time.time() > end:
+                    raise RuntimeError("the browser did not open its DevTools port")
+                time.sleep(0.1)
+        port = int(text.splitlines()[0])
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=30) as r:
             pages = [t for t in json.load(r) if t.get("type") == "page"]
         self.ws = WebSocket(pages[0]["webSocketDebuggerUrl"])

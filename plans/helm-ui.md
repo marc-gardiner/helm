@@ -1,6 +1,6 @@
 # Plan: a local Helm UI
 
-Status: Phase 1 and Phase 2 built 2026-11-30 (see "As built") · Phase 2 command verified against Claude Code 2.1.332 (task 2.0) · Written 2026-11-30
+Status: Phase 1 and Phase 2 built 2026-11-30 (see "As built"), low findings settled the same day · Phase 2 command verified against Claude Code 2.1.332 (task 2.0) · Written 2026-11-30
 
 ## Intent
 
@@ -531,7 +531,24 @@ Four testing agents (security, numbers, runs, usability) found 71 problems; the 
 | Figure explorer | Ran every script on open | Scripts whose usage needs an argument don't run bare; `--fact` in the args box is refused (use the fact filter) |
 | Layout | Desktop only | Fits 390 px: tables scroll in their own box, the config badge truncates, the top bar isn't sticky on narrow screens; dark mode uses dark text on light fills (every text-on-fill pair at least 4.5:1, tested) |
 
-Left for later: the low findings the fixes didn't already cover, in `.untracked/ui-test/` (not committed; about 30). The open question, whether `Bash(python scripts/*)` lets a run reach `python scripts/../x.py`, was settled the same day by three real Haiku runs: it did, so the command now lists one rule per script ("The command", "Verified at build time").
+The 41 low findings were settled the same day (32 fixed, 8 already fixed, 1 left; see "After the low findings"). The open question, whether `Bash(python scripts/*)` lets a run reach `python scripts/../x.py`, was settled the same day by three real Haiku runs: it did, so the command now lists one rule per script ("The command", "Verified at build time").
+
+## After the low findings (2026-11-30)
+
+Each of the 41 low rows was reproduced on `main` first (triage in `.untracked/ui-test/lows-triage.md`, not committed). What changed in the design:
+
+| Area | Before | Now |
+|---|---|---|
+| Report folder | Every `.md` under `output_dir`, links followed | A file whose real path is outside `output_dir` (through a junction or symlink) is skipped by the list, drift and `drift-check.py` |
+| Markdown | Backtracking emphasis, recursive quotes | Emphasis in linear time; quote depth capped at 32; `/\` and `\/` hosts refused |
+| API input | Python types trusted | Text fields must be strings, budgets finite numbers in $0.01–$50, `from` a whole number; otherwise 400 |
+| Run result | Changed reports only; claims checked whatever the config | Lists deleted reports; a report naming another config is "not re-checked"; an unclear `--share` request is a warning |
+| Router | Unknown route → Home; 404 → bare error | "No such screen"; a view may export `navUnder` (the nav item it sits under) and `notFound` (`{noun, where, back}`) for a named not-found screen |
+| Report checks | Polled only while a check ran | Also every 4 s while a share pass allows Copy, redrawn only when the answer changes |
+| Mermaid | HTML labels | SVG text labels (`htmlLabels: false`): no HTML from a label reaches the page |
+| Fact page | Report history only | Adds the value cached by the Figure explorer for each script that gives the fact (cache only; nothing runs) |
+
+Not changed: an unwritable `output_dir` isn't refused at plan time (proving it means writing outside `.helm-ui/`), and spend figures carry no currency (the facts have no unit).
 
 ## Decisions (Marc, 2026-11-30)
 

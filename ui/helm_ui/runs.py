@@ -38,6 +38,7 @@ import sys
 import threading
 import time
 import tomllib
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -57,7 +58,13 @@ SKILL_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-\[\]]*$")
 # An argument hint's placeholder left in the arguments: <slug|id>, [team|all], [start end]
 PLACEHOLDER = re.compile(r"<[^<>]*>|\[[^\[\]]*\]")
+MIN_BUDGET, MAX_BUDGET = 0.01, 50.0
+# Characters an argument line may not hold: controls (Cc, which has DEL and U+0085), line and
+# paragraph separators (Zl, Zp: U+2028, U+2029) and invisible formatting (Cf: bidi overrides,
+# zero-width characters), so the approval card shows the one line that runs.
+NOT_IN_ARGS = ("Cc", "Zl", "Zp", "Cf")
 PLAN_TTL = 15 * 60
+RUN_ID = re.compile(r"[0-9A-Za-z-]{1,64}")
 READER_GRACE = 10  # seconds to wait for the output readers once every process of the run is gone
 WIN = os.name == "nt"
 
@@ -83,7 +90,7 @@ def _valid(key, value):
     """The setting's value if it is usable, else None."""
     if key == "budget_usd":
         v = _num(value)
-        return v if v is not None and 0 < v <= 50 else None
+        return v if v is not None and MIN_BUDGET <= v <= MAX_BUDGET else None
     if key == "timeout_minutes":
         v = _num(value)
         return (int(v) if v == int(v) else v) if v is not None and v > 0 else None
@@ -299,25 +306,38 @@ def build_command(ctx, skill, args, model, budget, session_id, keys, sources=Non
     return cmd
 
 
+def _text(value, name):
+    """A request field that must be text: "" when missing, else HttpError 400 for anything but a string."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise HttpError(400, f"{name} must be text")
+    return value
+
+
 def plan(ctx, skill, args="", model=None, budget=None):
     """An approval card for one run, or {"refused": True, "reasons": [...]}. Nothing runs yet."""
     s = settings(ctx)
     reasons = []
-    skill = (skill or "").strip()
-    args = (args or "").strip()
+    skill = _text(skill, "skill").strip()
+    args = _text(args, "arguments").strip()
     if not SKILL_NAME.match(skill) or not (cc.SKILLS_DIR / skill / "SKILL.md").is_file():
         raise HttpError(404, f"no skill {skill!r}")
-    if len(args) > 500 or any(ord(ch) < 32 for ch in args):
-        raise HttpError(400, "arguments must be one line of at most 500 characters")
-    model = (model or s["model"]).strip()
+    if len(args) > 500 or any(unicodedata.category(ch) in NOT_IN_ARGS for ch in args):
+        raise HttpError(400, "arguments must be one line of at most 500 characters, with no line breaks, "
+                             "control or invisible formatting characters")
+    model = (_text(model, "model") or s["model"]).strip()
     if not MODEL_NAME.match(model):
         raise HttpError(400, f"bad model name {model!r}")
+    budget = budget if budget not in (None, "") else s["budget_usd"]
+    if isinstance(budget, bool) or not isinstance(budget, (int, float, str)):
+        raise HttpError(400, "budget must be a number of dollars")
     try:
-        budget = float(budget if budget not in (None, "") else s["budget_usd"])
-    except (TypeError, ValueError):
+        budget = float(budget)
+    except ValueError:
         raise HttpError(400, "budget must be a number of dollars") from None
-    if not 0 < budget <= 50:
-        raise HttpError(400, "budget must be more than $0 and at most $50")
+    if not math.isfinite(budget) or not MIN_BUDGET <= budget <= MAX_BUDGET:
+        raise HttpError(400, f"budget must be at least ${MIN_BUDGET:g} and at most ${MAX_BUDGET:g}")
     if PLACEHOLDER.search(args):
         reasons.append("the arguments still hold placeholder syntax from the skill's hint (<…> or […]): "
                        "put real values in their place")
@@ -830,7 +850,15 @@ class Run:
         if res.get("result") and isinstance(res.get("result"), str):
             rec["last_text"] = res["result"][:2000]
         rec["stderr_tail"] = "\n".join(self.stderr[-15:])
-        rec["files"] = changed(self.before, snapshot(self.ctx))
+        after = snapshot(self.ctx)
+        rec["files"] = changed(self.before, after)
+        rec["deleted"] = sorted(k for k in self.before if k not in after)
+        if rec["deleted"]:
+            self.warn("the run deleted Markdown files that were in output_dir before it started: "
+                      + ", ".join(rec["deleted"]))
+        _audience, why = share_request(rec["args"])
+        if why and rec["files"]:
+            self.warn(why)
         checks = {}
         for f in rec["files"]:
             try:
@@ -838,6 +866,9 @@ class Run:
             except Exception as e:  # noqa: BLE001
                 bad = {"ok": False, "exit": None, "output": f"the check could not run: {e}"}
                 checks[f] = {"claims": bad, "drift": dict(bad)}
+            if checks[f]["claims"].get("other_config"):
+                self.warn(f"{f} names another config ({checks[f]['claims'].get('config') or 'none'}), not the "
+                          "one this run used: its Checks were not re-run (as on the report's own page)")
         rec["checks"] = checks
         rec["status"] = status_of(rec, res, self.stopped)
 
@@ -892,28 +923,70 @@ def denials(items):
     return out
 
 
-def share_audience(args):
+AUDIENCES = ("leads", "manager")
+
+
+def share_request(args):
+    """(audience, why) for a run's arguments: the --share audience share-check will check, and why it
+    won't be checked when the arguments ask for it but can't be followed (no audience, one share-check
+    doesn't know, quotes that don't close). (None, None) when there is no --share."""
     try:
         parts = shlex.split(args)
     except ValueError:
-        parts = args.split()
+        if "--share" in args:
+            return None, "--share was given but the arguments can't be split (a quote isn't closed), so share-check was not run"
+        return None, None
     for i, a in enumerate(parts):
-        if a == "--share" and i + 1 < len(parts):
-            return parts[i + 1]
-        if a.startswith("--share="):
-            return a.split("=", 1)[1]
-    return None
+        if a == "--share":
+            if i + 1 >= len(parts):
+                return None, "--share was given with no audience, so share-check was not run"
+            audience = parts[i + 1]
+        elif a.startswith("--share="):
+            audience = a.split("=", 1)[1]
+        else:
+            continue
+        if audience in AUDIENCES:
+            return audience, None
+        return None, (f"--share {audience}: share-check knows only {' and '.join(AUDIENCES)}, "
+                      "so it was not run; the report is not checked as shareable")
+    return None, None
+
+
+def share_audience(args):
+    return share_request(args)[0]
+
+
+def _report_config(ctx, path):
+    """(the header's Config value, whether it is the config in force) for a report, or None for a
+    file with no report header or one that can't be read (claims-check then says what is wrong)."""
+    import report_parts as rp  # scripts/ is on sys.path (core puts it there)
+    try:
+        parsed = rp.read_report(path)
+    except rp.ReportError:
+        return None
+    if not (parsed.get("config") or parsed.get("tier")):
+        return None
+    return parsed.get("config"), bool(parsed.get("config")) and rp.config_matches(parsed["config"], str(ctx.config_path))
 
 
 def check_report(ctx, rel, args):
-    """claims-check and drift-check on one written report (share-check when the run had --share)."""
+    """claims-check and drift-check on one written report (share-check when the run had --share).
+    A report whose `Config:` is not the config in force gets no claims re-check, as on its own page
+    (report_parts.config_matches): its claims result says other_config instead."""
     path = ctx.output_dir / rel
     out = {}
+    header = _report_config(ctx, path)
+    if header is not None and not header[1]:
+        out["claims"] = {"ok": None, "other_config": True, "config": header[0], "exit": None,
+                         "output": f"built with config '{header[0] or '(none)'}', not the one in force: "
+                                   "its Checks are not re-run with this one"}
     for name, extra in (("claims", []), ("drift", [])):
+        if name in out:
+            continue
         r = ctx.run_python([f"scripts/{name}-check.py", path, *extra], timeout=900)
         out[name] = {"ok": r.returncode == 0, "exit": r.returncode, "output": (r.stdout + r.stderr)[-3000:]}
     audience = share_audience(args)
-    if audience in ("leads", "manager"):
+    if audience in AUDIENCES:
         r = ctx.run_python(["scripts/share-check.py", path, "--share", audience], timeout=300)
         out["share"] = {"ok": r.returncode == 0, "exit": r.returncode, "audience": audience,
                         "output": (r.stdout + r.stderr)[-3000:]}
@@ -933,7 +1006,7 @@ def status_of(rec, res, stopped):
     if not rec["files"]:
         return "no report"
     checks = rec["checks"].values()
-    if any(not c["claims"]["ok"] or not c["drift"]["ok"] for c in checks):
+    if any((not c["claims"]["ok"] and not c["claims"].get("other_config")) or not c["drift"]["ok"] for c in checks):
         return "report has check failures"
     if any("share" in c and not c["share"]["ok"] for c in checks):
         return "not shareable"
@@ -1024,6 +1097,8 @@ def records(ctx):
                 out.append({"id": f.stem, "status": "broken", "skill": None, "args": "",
                             "broken": "the record can't be read as a JSON object"})
                 continue
+            if not isinstance(rec.get("id"), str) or not RUN_ID.fullmatch(rec["id"]):
+                rec["id"] = f.stem  # an older or damaged record: its file name is its id (links and GET use it)
             if rec.get("status") == "running" and rec.get("id") not in live:
                 if same_process(rec.get("pid"), rec.get("pid_created")):
                     rec["orphaned"] = True
@@ -1043,7 +1118,7 @@ def records(ctx):
 
 
 def record(ctx, run_id):
-    if not re.fullmatch(r"[0-9A-Za-z-]{1,64}", run_id or ""):
+    if not RUN_ID.fullmatch(run_id or ""):
         raise HttpError(404, "no such run")
     for rec in records(ctx):
         if rec.get("id") == run_id:
@@ -1135,13 +1210,17 @@ def api_events(ctx, req):
     """SSE: the run's progress lines from index `from`, then `done` with the record."""
     rid = req.params["id"]
     live = _active.get(rid)
-    start_at = int(req.arg("from", "0") or 0)
+    raw = req.arg("from", "0") or "0"
+    if not raw.isascii() or not raw.isdigit():
+        raise HttpError(400, "from must be a whole number of lines, 0 or more")
+    start_at = int(raw)
+    rec = None if live else record(ctx, rid)  # an unknown run is a 404 here, before the stream's 200
 
     def gen():
         if not live:
             for item in event_log(ctx, rid)[start_at:]:
                 yield "line", item
-            yield "done", record(ctx, rid)
+            yield "done", rec
             return
         i = start_at
         while True:

@@ -1,5 +1,5 @@
 // Home: what needs attention. Lists, not scores: every line links to the report or script it came from.
-import { api, clear, el, href, post, statusBadge, tierBadge, when } from "../lib.js";
+import { api, clear, codeText, el, href, post, statusBadge, tierBadge, when } from "../lib.js";
 
 export const nav = { title: "Home", order: 0 };
 
@@ -69,11 +69,20 @@ function none(text) { return el("p.muted", text); }
 
 function reportLink(id, text) { return el("a", { href: href("report", ...id.split("/")) }, text || id); }
 
+const DECISIONS_SHOWN = 5;
+
+// The first few decisions, the rest behind "Show N more", so the short status panels next to it
+// stay above the fold (U16).
 function decisions(list) {
   if (!list.length) return none("No report asks for a decision.");
-  return el("ul", list.map(d => el("li",
+  const item = d => el("li",
     el("strong", d.skill), " ", el("span.muted", d.as_of ? `(as of ${d.as_of}) ` : ""),
-    d.text, " — ", reportLink(d.id, "report"))));
+    codeText(d.text), " — ", reportLink(d.id, "report"));
+  const first = el("ul", list.slice(0, DECISIONS_SHOWN).map(item));
+  if (list.length <= DECISIONS_SHOWN) return first;
+  const rest = list.slice(DECISIONS_SHOWN);
+  return el("div", first, el("details.more-decisions",
+    el("summary", `Show ${rest.length} more`), el("ul", rest.map(item))));
 }
 
 function runAgain(script, args, main, app) {
@@ -110,7 +119,7 @@ function risks(r) {
   if (!r) return none("No risk-scan report yet.");
   return el("div",
     el("p", reportLink(r.id, r.title), r.as_of ? el("span.muted", ` · as of ${r.as_of}`) : null),
-    r.summary && r.summary.length ? el("ul", r.summary.map(s => el("li", el("strong", s.label), " ", s.text))) : null);
+    r.summary && r.summary.length ? el("ul", r.summary.map(s => el("li", el("strong", s.label), " ", codeText(s.text)))) : null);
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -172,14 +181,17 @@ function pinned(p, real, main, app) {
   if (p.refused || p.error) box.append(el("p.error", p.error || "refused"));
   box.append(el("table", el("tbody", p.facts.map(f => el("tr",
     el("td", el("a", { href: href("fact", f.id) }, el("code", f.id))),
-    el("td", p.not_run ? el("span.muted", "not run") : f.known ? fmt(f.value) : el("span.muted", "unknown")))))));
+    el("td.num", p.not_run ? el("span.muted", "not run") : f.known ? el("span", { title: String(f.value) }, fmt(f.value)) : el("span.muted", "unknown")))))));
   box.append(provenance(p, main, app, real));
   return box;
 }
 
-function fmt(v) {
+// A fact's value as the script gave it. A whole number of 10,000 or more gets thousands
+// separators for reading (248000 -> 248,000): display only, the value is unchanged (U17).
+export function fmt(v) {
   if (v === null || v === undefined) return "none";
   if (Array.isArray(v)) return v.length ? v.join(", ") : "none";
   if (typeof v === "object") return JSON.stringify(v);
+  if (typeof v === "number" && Number.isInteger(v) && Math.abs(v) >= 10000) return v.toLocaleString("en-US");
   return String(v);
 }

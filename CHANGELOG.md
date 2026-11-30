@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+### UI low findings, 2026-11-30
+
+The 41 low findings from the UI test pass are settled: 32 fixed, 8 already fixed by earlier work, and 1 left as is with the reason written down. The fixes make the UI say what happened in more places: a dropped connection, a report built with another config, a report a run deleted, a link to something that doesn't exist, a copy that didn't reach the clipboard. Hostile Markdown can no longer slow or crash the report view, and a folder link inside the report folder can no longer show files from outside it.
+
+#### Fixed
+
+- **Markdown** (`ui/helm_ui/markdown.py`): a long run of unclosed `*` or `_` renders in linear time (it was quadratic: 30 000 openers took 25–40 s); quotes nested deeper than 32 render the rest as text (1 200 levels was a 500); `/\host` and `\/host` links are refused like `//host`.
+- **Folder links** (`reports.py`, `checks.py`, `scripts/drift-check.py`): a junction or symlink in `output_dir` that points outside it is skipped by the report list and by drift, in the UI and on the command line.
+- **Run input** (`runs.py`, `checks.py`): a skill, arguments, model or share audience that isn't text, an events `from` that isn't a whole number, Unicode line breaks or control characters in the arguments, and a budget that is a boolean, not finite, or outside $0.01–$50 each give a 400 that says why (they were 500s or were accepted). Events for an unknown run are a 404 before the stream starts. A run record with no valid id uses its file name.
+- **Run results** (`runs.py`, `views/run.js`): reports a run deleted are listed; a report whose header names another config says "other config, not re-checked" (it said "claims ok"); `--share board`, a missing audience or bad quoting is reported, not skipped silently.
+- **Run form** (`views/run.js`): editing any input takes the approval card away, Enter asks for one, a link to an unknown skill says so instead of drawing a form, the config path shows once, and a lost connection says so with a Reload button.
+- **Screens and routes** (`app.js`): an unknown address says "No such screen"; a missing report, skill or run names what was asked for and links back; report and fact pages light up Reports in the nav, run pages Runs.
+- **Skills** (`views/skills.js`): "Run this skill…" is one link styled as a button (it was a button inside a link); the trigger phrases written for the model are behind "When Claude uses it"; script chips link to the Figure explorer and look like links.
+- **Home** (`views/home.js`): code spans render as code; Decisions shows five with the rest behind "Show N more"; whole numbers of 10 000 or more get thousands separators (display only).
+- **Report view** (`views/report.js`): the claims line reads "All 18 figures match" (it said "ok 18 ok"); code spans in the Source column render; Copy says "Copied" only when the clipboard took it; the share result follows the file, so Copy turns off once the file changes; Mermaid draws labels as SVG text, so a label can't add HTML to the page.
+- **Fact page** (`views/fact.js`, `figures.py`): a fact no report cites shows its value from the Figure explorer's cache, with a link to the script (nothing runs).
+
+#### Not changed
+
+- **An unwritable `output_dir` isn't refused at plan time** (runs #12): proving the folder is writable means writing in it, and the UI writes only under `.helm-ui/`. The run fails at its first write, under its budget cap.
+- **Spend figures carry no currency** (U17): the script's facts have no unit, and the UI adds no data of its own.
+
+#### Added
+
+- **`tests/ui/test_lows_reports.py`**, **`tests/ui/test_lows_runs.py`** and **`tests/e2e/test_lows_journey.py`**: a regression test per finding, each checked to fail on `main` before the fix (two guard tests, that emphasis and in-folder junctions still work, pass on both).
+
 ### UI runs: one allow rule per script, 2026-11-30
 
 A skill run from the UI can no longer run a Python file outside `scripts/`. The old rule, `Bash(python scripts/*)`, let `python scripts/../x.py` through in a real Claude Code run; the run command now allows each script in `scripts/` by name, and every escape tried is denied.

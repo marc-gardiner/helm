@@ -1,7 +1,10 @@
 // One run: #/run/new/<skill> is the run form and approval card; #/run/<id> is its progress and result.
-import { api, clear, el, errorBox, href, openStream, post, statusBadge, tierBadge, when } from "../lib.js";
+import { api, clear, configLabel, el, errorBox, href, openStream, post, skillDescription, statusBadge, tierBadge, when }
+  from "../lib.js";
 
 export const nav = null;
+export const navUnder = "runs";
+export const notFound = { noun: "run", back: ["runs", "See all runs"] };
 
 export async function render(main, args, app) {
   if (args[0] === "new") return form(main, args[1] || "", app);
@@ -10,7 +13,14 @@ export async function render(main, args, app) {
 
 async function form(main, skill, app) {
   const [status, skills] = await Promise.all([api("/api/runs/status"), api("/api/skills").catch(() => null)]);
-  const info = skills && (skills.skills || skills).find?.(s => s.name === skill);
+  const list = skills && (skills.skills || skills);
+  const info = Array.isArray(list) ? list.find(s => s.name === skill) : null;
+  if (Array.isArray(list) && !info) {  // a bad deep link: say so up front, no form to fill in
+    clear(main, el("h1", "No such skill"),
+      el("p", skill ? ["There is no skill named ", el("code", skill), " to run."] : "No skill named in the link."),
+      el("p", el("a", { href: href("skills") }, "Pick one on Skills")));
+    return;
+  }
   const modes = (info && info.modes) || [];
   const argsBox = el("input", { type: "text", size: 60, placeholder: "arguments, e.g. all --share leads", "aria-label": "Arguments" });
   const model = el("input", { type: "text", size: 10, value: status.settings.model, "aria-label": "Model" });
@@ -23,7 +33,7 @@ async function form(main, skill, app) {
 
   clear(main,
     el("h1", `Run /${skill}`),
-    el("p.muted", info ? info.description : ""),
+    el("p.muted", info ? skillDescription(info.description)[0] : ""),
     !claude.available ? el("div.error", claude.reason || "Claude Code is not available") : null,
     status.running ? el("div.error", "Another run is going: ", el("a", { href: href("run", status.running.id) }, "see it")) : null,
     modes.length ? el("div.toolbar", el("span.muted", "Modes:"),
@@ -34,12 +44,24 @@ async function form(main, skill, app) {
     card,
   );
 
+  // The approval card is for the inputs it was made from: any edit takes it away (U9), and Enter
+  // in any box asks for a new one (U10).
+  for (const box of [argsBox, model, budget]) {
+    box.addEventListener("input", () => {
+      if (card.firstChild) clear(card, el("p.muted.card-gone", "The inputs changed: press Check and show approval again."));
+    });
+    box.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing && !planBtn.disabled) { e.preventDefault(); doPlan(); }
+    });
+  }
+
   // A mode is an argument hint ("draft <slug|id>", "hours [start end]", "[team|all]"): fill in only its
   // literal leading words and show the whole hint as the box's placeholder, so no syntax gets approved.
   function useMode(m) {
     argsBox.value = modeLiteral(m);
     argsBox.placeholder = m;
     argsBox.focus();
+    argsBox.dispatchEvent(new Event("input"));
   }
 
   async function doPlan() {
@@ -75,7 +97,7 @@ function settingsNotes(settings) {
 function approval(p) {
   const kv = el("div.kv",
     el("span.muted", "Skill"), el("code", `/${p.skill} ${p.args}`.trim()),
-    el("span.muted", "Config"), el("span", `${p.config} (${p.config_path})`),
+    el("span.muted", "Config"), el("span", configLabel(p.config, p.config_path)),
     el("span.muted", "May read"), el("span", p.tier ? tierBadge(p.tier) : "no source data", " ", el("span.muted", p.keys.join(", "))),
     el("span.muted", "Model"), el("span", p.model),
     el("span.muted", "Budget cap"), el("span", `$${p.budget_usd}`),
@@ -148,7 +170,12 @@ async function progress(main, id) {
   const es = openStream(`/api/runs/${encodeURIComponent(id)}/events?from=${data.events.length}`);
   es.addEventListener("line", e => line(JSON.parse(e.data)));
   es.addEventListener("done", e => { es.close(); show(JSON.parse(e.data)); });
-  es.onerror = () => es.close();
+  es.onerror = () => {
+    es.close();
+    if (!head.isConnected) return;
+    head.append(el("div.error.connection-lost", "Lost the connection to the server, so this page stopped updating. ",
+      "The run may still be going. ", el("button", { type: "button", onclick: () => location.reload() }, "Reload")));
+  };
 }
 
 function outcome(rec) {
@@ -169,6 +196,9 @@ function outcome(rec) {
     if (why) box.append(el("p", why));
     if (rec.status !== "done") box.append(el("p.muted", "Resume it in a terminal: ", el("code", rec.resume)));
   }
+  if (rec.deleted && rec.deleted.length) {
+    box.append(el("h3", "Reports deleted by the run"), el("ul", rec.deleted.map(f => el("li", el("code", f)))));
+  }
   if (rec.denials && rec.denials.length) {
     box.append(el("h3", "Denied"), el("ul", rec.denials.map(d => el("li", el("code", d.tool), " ", d.input))));
   }
@@ -177,7 +207,9 @@ function outcome(rec) {
     box.append(el("ul", rec.files.map(f => {
       const c = (rec.checks || {})[f] || {};
       return el("li", el("a", { href: href("report", ...f.split("/")) }, f), " ",
-        c.claims ? el("span", " claims ", statusBadge(c.claims.ok ? "ok" : "fail")) : null,
+        c.claims && c.claims.other_config
+          ? el("span", " claims ", el("span.badge.other-config-badge", { title: c.claims.output }, "other config, not re-checked"))
+          : c.claims ? el("span", " claims ", statusBadge(c.claims.ok ? "ok" : "fail")) : null,
         c.drift ? el("span", " drift ", statusBadge(c.drift.ok ? "ok" : "fail")) : null,
         c.share ? el("span", ` share (${c.share.audience}) `, statusBadge(c.share.ok ? "pass" : "fail")) : null,
         el("details", el("summary", "check output"),

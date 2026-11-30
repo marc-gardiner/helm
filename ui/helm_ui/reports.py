@@ -220,15 +220,17 @@ def _walk(ctx):
     if not out.is_dir():
         return []
     files = []
+    real_out = out.resolve()
     for p in out.rglob("*.md"):
         try:
             rel = p.relative_to(out)
-        except ValueError:
+            if not p.is_file() or real_out not in p.resolve().parents:
+                continue  # a link or junction to a folder outside output_dir: never listed (security #8)
+        except (ValueError, OSError):
             continue
         if rel.parts and rel.parts[0] == ".helm-ui":
             continue
-        if p.is_file():
-            files.append((p, rel.as_posix()))
+        files.append((p, rel.as_posix()))
     return sorted(files, key=lambda f: f[1])
 
 

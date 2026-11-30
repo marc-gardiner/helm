@@ -510,7 +510,7 @@ What came out differently from the spec above once it was built:
 | 3 | Run button in the Skills catalogue | A "Run…" link on every skill card and a "Run this skill…" button on the one-skill view, which says up front when the skill reads an MCP source (it will be refused) |
 | 4 | Not signed in: Run button disabled with the reason | As specified: the form shows the reason and the plan button is disabled, so no plan is made. The plan endpoint still refuses on its own if called |
 | 5 | Task 2.5: one real run | `ops-calendar` with the example config on Opus: 2 minutes, **$0.79** against the $3 cap, status `done`, wrote `ops-calendar-2026-09-01.md` and `shout-outs-2026-09-01.md`, both green on claims-check and drift-check, no denials |
-| 6 | Manual check per phase | Browser journeys in `tests/e2e/` instead, run by `tests/run-tests.py`; they found two bugs the API tests missed (Home's failing-checks panel, and a slow screen drawing over a newer one) |
+| 6 | Manual check per phase | Browser journeys in `tests/e2e/` instead, run by `tests/run-tests.py`; the run journey caught a slow screen drawing over the run form (fixed in Phase 1; see its row 12) |
 
 ## Decisions (Marc, 2026-11-30)
 

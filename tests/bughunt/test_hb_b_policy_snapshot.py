@@ -58,7 +58,6 @@ def escalations_with(folder, change):
 
 
 class TestHB216(unittest.TestCase):
-    @bughunt
     def test_an_escalation_opened_after_midnight_has_no_negative_pickup(self):  # HB-216: open escalation created on `today` after 00:00Z -> pickup -3.0 h, no breach
         def add(d):
             e = dict(d["escalations"][-1])
@@ -80,7 +79,6 @@ class TestHB216(unittest.TestCase):
 
 
 class TestHB217(unittest.TestCase):
-    @bughunt
     def test_an_update_after_resolution_is_not_an_open_gap(self):  # HB-217: a note added after resolved -> 185.67 h "update gap" on a P1 closed in 1.5 h
         def late_note(d):
             esc = next(e for e in d["escalations"] if e["key"] == "ESC-104")  # P1, resolved 2026-08-12 15:40

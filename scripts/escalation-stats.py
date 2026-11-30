@@ -34,7 +34,10 @@ Rules (the same ones mock-data/README.md "Planted for tests" states):
   pickup breach   first_response - created > pickup_sla_hours[priority]; with no
                   first_response, resolved (or today 00:00Z for an open one) - created
   update gap      longest gap between first response, updates and resolved (or
-                  today 00:00Z for an open one) > update_interval_hours[priority]
+                  today 00:00Z for an open one) > update_interval_hours[priority];
+                  an update after the end (posted once resolved) doesn't count
+  as-of           an escalation created after today 00:00Z is listed but not
+                  measured (no pickup, gap or breach; a note names it)
   no channel      priority in channel_required and no `channel`
   trigger miss    pickup later than the severity trigger's within_minutes
   action status   ticket done -> done; not done and not updated for 30+ days ->
@@ -141,23 +144,32 @@ def escalation_rows(escs, policy, now):
         # "pickup = first human response"), so a closed escalation's pickup stops there; an open one
         # still counts to today (HB-205).
         pickup = hours(created, first if first else end)
-        points = ([first] if first else [created]) + sorted(utc(u) for u in e.get("updates") or []) + [end]
+        # Only updates while the escalation was open count: a note added after it was resolved (an
+        # RCA link) is not an open gap (policies.incident: "while the escalation is open"; HB-217).
+        updates = sorted(u for u in (utc(x) for x in e.get("updates") or []) if u <= end)
+        points = ([first] if first else [created]) + updates + [end]
         gap = max((hours(a, b) for a, b in zip(points, points[1:])), default=0.0)
+        # Created after the as-of moment (today 00:00Z): it did not exist yet as of the report's date,
+        # so its pickup and update gap are unknown, not negative. Listed, never measured (HB-216).
+        after = created > now
+        if after:
+            pickup = gap = None
         prio, sev = e.get("priority"), e.get("severity")
         trig = triggers.get(sev)
         row = {
             "key": e["key"], "team": e.get("team"), "type": e.get("type"), "priority": prio,
             "severity": sev, "product": e.get("product"), "status": e.get("status"),
             "open": not e.get("resolved"),
+            "created_after_as_of": after,
             "pickup_hours": r2(pickup), "pickup_sla_hours": pickup_sla.get(prio),
-            "pickup_breach": prio in pickup_sla and pickup > pickup_sla[prio],
+            "pickup_breach": not after and prio in pickup_sla and pickup > pickup_sla[prio],
             "longest_update_gap_hours": r2(gap), "update_interval_hours": update_int.get(prio),
-            "update_gap_breach": prio in update_int and gap > update_int[prio],
+            "update_gap_breach": not after and prio in update_int and gap > update_int[prio],
             "channel": e.get("channel"),
             "no_channel": prio in channel_req and not e.get("channel"),
             "resolve_hours": r2(hours(created, utc(e["resolved"]))) if e.get("resolved") else None,
             "trigger_within_minutes": trig.get("within_minutes") if trig else None,
-            "trigger_miss": bool(trig) and pickup * 60 > trig["within_minutes"],
+            "trigger_miss": not after and bool(trig) and pickup * 60 > trig["within_minutes"],
             "source": e.get("source", e["key"]),
             "_pickup": pickup,
             "_resolve": hours(created, utc(e["resolved"])) if e.get("resolved") else None,
@@ -393,6 +405,10 @@ def compute(cfg):
                 facts[f"{base}.median-resolve-hours"] = g["median_resolve_hours"]
                 facts[f"{base}.breaches"] = g["breaches"]
         for r in rows:
+            if r["created_after_as_of"]:
+                res["no_data"].append(f"{r['key']} was created after the as-of time ({now:%Y-%m-%dT%H:%MZ}): "
+                                      "listed, pickup and update gap not measured")
+                continue
             facts[f"escalations.{r['key']}.pickup-hours"] = r["pickup_hours"]
             facts[f"escalations.{r['key']}.longest-update-gap-hours"] = r["longest_update_gap_hours"]
         for b in res["severity_paths"]["policy"]:

@@ -94,7 +94,8 @@ otherwise a weak write-up ranks below no write-up at all.
 | Check | Rule |
 |---|---|
 | Pickup breach | first response − created > `pickup_sla_hours[priority]` (no first response: resolved, or today for an open one) |
-| Update gap | longest gap between first response, each update, and resolved (or today for an open one) > `update_interval_hours[priority]` |
+| Update gap | longest gap between first response, each update, and resolved (or today for an open one) > `update_interval_hours[priority]`; an update posted after resolution doesn't count |
+| Created after the as-of time | an escalation created after today 00:00Z is listed but not measured (no pickup, gap or breach); the script's note names it |
 | No channel | priority is in `channel_required` and the escalation has no channel |
 | Trigger miss | pickup later than the severity trigger's `within_minutes` |
 | Action status | ticket done → **done**; not done and not updated for 30+ days → **stale**; other not-done → **open**; no ticket → **never tracked** |

@@ -743,6 +743,21 @@ are named per bug; none is a duplicate.
 - **Ruling needed:** yes, ordinary — "all" means every team (the skill says so; release-readiness does the same). **Owner decision:** no.
 - **Greps:** `--team` (hit: this lane's batch-3 lead, the typo — now proven, with "all" as the reachable case); git log `backlog-health`.
 
+### Fix status (batch 4)
+
+| Id | Status | Ruling and note |
+|---|---|---|
+| HB-330 | fixed | `return 0` after the no-data text in `release-readiness` `main`. |
+| HB-335 | fixed | One rule in `fact_tool.today` (datetime -> its day, date as is, string by its first 10 characters, none -> real date); `decision-status`, `release-readiness` and `risk-signals` `today_of` call it. Same ruling as HB-305 / HB-200. |
+| HB-336 | fixed | `principles-gate.read_draft` turns a non-UTF-8 or unreadable draft into one message naming the file; both scripts print it and exit **2** (not 1: exit 1 means the draft failed the gate). Docstrings say so. |
+| HB-337 | fixed | `find_initiative` returns None when `initiatives` has no data (`none` or a `docs` placeholder); `charter.*` facts print "no data for initiatives" (exit 0); a charter is checked without milestone coverage and the output says so. "no initiative <id>" stays for real data without the id. |
+| HB-334 | fixed | With `org` missing: `misplaced.*`, `cross-team-waits.*` and any `<team>.<metric>.<state>` id read "no data for org"; the human output says so; a move raises "no data for org". |
+| HB-338 | fixed | An explicit `--previous` that isn't a file is exit 1 naming it, before anything is built or written, in both scripts. The default (latest in `output_dir`, or none) is unchanged. |
+| HB-339 | fixed | Ruling: `--team all` = every team (SKILL.md:75, as release-readiness treats `--release all`); a team no ticket has is a ValueError naming the team and the known teams (exit 1). |
+| HB-331 | fixed | SKILL.md phase 5 now gives the sample's scheme: `org-move.<unit-slug>.<to-team>[+<people>].<team>.<metric>.<before|after>`; a `before` row leaves out the receiving team and people. The sample report already used it, so it didn't change. |
+| HB-332 | fixed | Id-scheme ruling: scope goes in the **report's** Fact id, not the script's: a team report uses `backlog.<team>.<fact>` with Check `--team <team> --fact backlog.<fact>`; only the all-teams report uses the bare `backlog.<fact>`. Template and SKILL.md phase 5 say so; the all-teams sample is unchanged. |
+| HB-333 | parked | Owner decision (what counts as a bus-factor risk), with lane B's HB-222; repro stays gated; options and pick in `debrief.md`. |
+
 ### Areas swept, nothing found
 
 - **Sample reports:** every lane C sample in `tests/baseline/` with a Figures table passes `claims-check.py` on the example config (world-model 9, org-design 15, repo-standards 8, quality-review 12, finops-review-ci 11, architecture-decision-reconcile 9, release-readiness 16, project-charter 8, risk-scan 9, security-posture 6, backlog-health 15, ramp-tracker 11, exec-brief-manager 17, okr-review 25, vendor-renewals 14, support-triage 10).

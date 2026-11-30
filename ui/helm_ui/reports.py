@@ -16,6 +16,7 @@ Read-only. The UI computes no numbers. Standard library only.
 """
 
 import datetime as dt
+import functools
 import hashlib
 import re
 import threading
@@ -34,6 +35,7 @@ SKILL_ROW = re.compile(r"^\|\s*\*\*([a-z0-9-]+)\*\*\s*\|")
 
 _lock = threading.Lock()
 _files = {}  # absolute path -> (mtime_ns, size, entry without per-config fields)
+_parsed = {}  # absolute path -> ((mtime_ns, size), report_parts.parse_report() of it, or read_report's error text)
 _maps = {"key": None, "value": None}
 _pillars = {"key": None, "value": {}}
 
@@ -152,17 +154,24 @@ def _parse_file(path, rel, stat):
     """The config-independent part of an index entry (cached by mtime + size)."""
     entry = {"id": rel, "name": path.name, "folder": str(Path(rel).parent.as_posix()) if "/" in rel else "",
              "modified": _iso(stat.st_mtime), "mtime_ns": stat.st_mtime_ns, "size": stat.st_size, "error": None}
+    unreadable = None  # what report_parts.read_report would raise for this file
     try:
         raw = path.read_bytes()
     except OSError as e:
         raw, entry["error"] = b"", f"can't read: {e.strerror or e}"
+        unreadable = f"can't read {path}: {e.strerror or e}"
     entry["sha256"] = hashlib.sha256(raw).hexdigest()
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as e:
-        text = ""
+        # still list it by its header (read with the bad bytes replaced), with the error: the
+        # checks can't read it (claims and drift fail), so it must not hide under "no header"
+        text = raw.decode("utf-8-sig", errors="replace")
         entry["error"] = entry["error"] or f"not UTF-8 text ({e.reason} at byte {e.start}); save it as UTF-8"
+        unreadable = unreadable or f"can't read {path}: not UTF-8 text ({e.reason} at byte {e.start}); save it as UTF-8"
     parsed = rp.parse_report(text)
+    with _lock:
+        _parsed[str(path)] = ((stat.st_mtime_ns, stat.st_size), unreadable or parsed)
     summary = summary_block(text)
     skill, how = skill_for(path.name)
     entry.update({
@@ -179,9 +188,28 @@ def _parse_file(path, rel, stat):
     return entry
 
 
+@functools.lru_cache(maxsize=512)
+def _config_matches(value, config_path):
+    """report_parts.config_matches, remembered per (header value, config): it resolves both paths,
+    which costs a file-system call each, and a folder of reports names the same config again and again."""
+    return rp.config_matches(value, config_path)
+
+
+def short_config(value):
+    """A short label for a header's `Config:` value: example / local as written, else the file
+    name of the path (the full value goes in a tooltip). None when there is no value."""
+    v = (value or "").strip().strip("`'\"").strip()
+    if not v:
+        return None
+    if v.lower() in ("example", "local"):
+        return v.lower()
+    return re.split(r"[\\/]", v.rstrip("\\/"))[-1] or v
+
+
 def _with_context(ctx, entry):
     e = dict(entry)
-    e["config_matches"] = bool(e["config"]) and rp.config_matches(e["config"], ctx.config_path)
+    e["config_matches"] = bool(e["config"]) and _config_matches(e["config"], str(ctx.config_path))
+    e["config_short"] = short_config(e["config"])
     e["pillar"] = pillars().get(e["skill"])
     e["share_offered"] = e["is_report"] and e["tier"] != "private" and not e["error"]
     return e
@@ -232,7 +260,17 @@ def index(ctx):
         root = str(ctx.output_dir)
         for k in [k for k in _files if k.startswith(root) and k not in seen]:
             _files.pop(k, None)
+            _parsed.pop(k, None)
     return entries
+
+
+def parsed_for(path, sig):
+    """The index's own parse of the file at `path` while it still has `sig` ((mtime_ns, size)):
+    report_parts.parse_report()'s dict, or the text read_report would raise for it. None when
+    the index hasn't read that version (drift then reads the file itself)."""
+    with _lock:
+        hit = _parsed.get(str(path))
+    return hit[1] if hit and hit[0] == sig else None
 
 
 def report_path(ctx, rid):
@@ -297,8 +335,8 @@ def get(ctx, rid):
     e = entry(ctx, rid)
     path = report_path(ctx, rid)
     try:
-        text = path.read_bytes().decode("utf-8-sig")
-    except (OSError, UnicodeDecodeError):
+        text = path.read_bytes().decode("utf-8-sig", errors="replace")  # e["error"] says when it isn't UTF-8
+    except OSError:
         text = ""
     parsed = rp.parse_report(text)
     body, figures_md = split_body(text, e["is_report"])
@@ -327,6 +365,7 @@ def list_reports(ctx, req):
     for f in files:
         f.update(status.get(f["id"], {}))
     return {"output_dir": str(ctx.output_dir), "files": files, "auto_checks": ctx.auto_checks,
+            "real_data": ctx.real_data,
             "skills": sorted({f["skill"] for f in files}),
             "tiers": [t for t in ("private", "internal", "shareable") if any(f["tier"] == t for f in files)],
             "pillars": sorted({f["pillar"] for f in files if f.get("pillar")})}

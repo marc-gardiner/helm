@@ -3,24 +3,64 @@ import { api, clear, el, href, post, statusBadge, tierBadge, when } from "../lib
 
 export const nav = { title: "Home", order: 0 };
 
+const FIRST_RUN = "No reports yet — run a skill from Skills (Run…) to get your first one.";
+let timer = null;
+
+// The top bar is drawn once per page load. When the server says the config now reads real data
+// (or no longer does), load the page again so the REAL DATA banner is right.
+export function configMoved(app, realData) {
+  const was = (app && app.meta && app.meta.config && app.meta.config.real_data) || [];
+  if (JSON.stringify(was) === JSON.stringify(realData || [])) return false;
+  location.reload();
+  return true;
+}
+
 export async function render(main, _args, app) {
+  if (timer) { clearTimeout(timer); timer = null; }
   const h = await api("/api/home");
+  if (configMoved(app, h.config.real_data)) return;
   const real = !h.config.auto_checks;
+  const empty = !h.reports;
+  const failingBox = el("div");
   clear(main,
     el("h1", "What needs attention"),
+    empty ? el("p.first-run", FIRST_RUN, " ", el("a", { href: href("skills") }, "Open Skills")) : null,
     real ? el("p.muted", "Real data: script panels show the last cached run. Use Re-check to run them now.") : null,
     el("div.grid",
-      panel("Decisions asked for", decisions(h.decisions)),
+      panel("Decisions asked for", empty ? none("No reports yet.") : decisions(h.decisions)),
       panel(`Coming up (next ${h.settings.horizon_days} days)`, comingUp(h.coming_up, real, main, app)),
       panel("Risks", risks(h.risks)),
-      panel("Checks failing", failing(h.failing)),
-      panel(`Stale reports (over ${h.settings.stale_days} days, or a source changed)`, stale(h.stale)),
+      panel("Checks failing", failingBox),
+      panel(`Stale reports (over ${h.settings.stale_days} days, or a source changed)`, empty ? none(FIRST_RUN) : stale(h.stale)),
       panel("Config health", health(h.config_health)),
     ),
     el("h2", "Pinned figures"),
     el("p.muted", "From ui/home.toml (yours: .helm-ui/settings.json). Each value is a script's fact; click a fact for its history."),
     el("div.grid", h.pinned.map(p => panel(p.title, pinned(p, real, main, app)))),
   );
+  watchFailing(failingBox, h.failing);
+}
+
+// Draw the Checks failing panel, then ask again every few seconds while the checks worker is
+// busy, and draw it once more when it is idle (GET /api/checks-summary never starts a check).
+function watchFailing(box, f) {
+  if (timer) { clearTimeout(timer); timer = null; }
+  const draw = data => clear(box, failing(data, () => watchFailingSoon(box)));
+  draw(f);
+  if (f.checking) watchFailingSoon(box, 2000);
+}
+
+function watchFailingSoon(box, wait = 500) {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(async () => {
+    timer = null;
+    if (!box.isConnected) return;
+    let f;
+    try { f = await api("/api/checks-summary"); } catch (e) { watchFailingSoon(box, 5000); return; }
+    if (!box.isConnected) return;
+    clear(box, failing(f, () => watchFailingSoon(box)));
+    if (f.checking) watchFailingSoon(box, 2000);
+  }, wait);
 }
 
 function panel(title, body) { return el("section.panel", el("h2", title), body); }
@@ -73,16 +113,45 @@ function risks(r) {
     r.summary && r.summary.length ? el("ul", r.summary.map(s => el("li", el("strong", s.label), " ", s.text))) : null);
 }
 
-function failing(f) {
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function failing(f, onRecheck) {
   const rows = f.failing || [];
-  const box = el("div");
-  if (!rows.length) box.append(none(f.checking ? "Checking…" : "No failing checks in the cache."));
-  else box.append(el("ul", rows.map(r => el("li", reportLink(r.id, r.title), " ",
-    r.claims && r.claims.result === "failing" ? el("span", " claims ", statusBadge("wrong")) : null,
-    r.drift && r.drift.contradictions ? el("span", " drift ", statusBadge("CONTRADICTION")) : null,
-    r.drift && !r.drift.contradictions && r.drift.changes ? el("span", " drift ", statusBadge("CHANGED")) : null))));
+  const notChecked = f.not_checked || [], staleOnes = f.stale || [];
+  const box = el("div.failing-panel");
+  if (f.checking) {
+    box.append(el("p.checking-line", el("span.badge.status-checking", "checking…"),
+      ` Checking ${plural(f.checking, "report")}…`));
+  }
+  if (rows.length) {
+    box.append(el("ul", rows.map(r => el("li", reportLink(r.id, r.title), " ",
+      r.error ? el("span", " ", statusBadge("error"), " ", el("span.muted.small", r.error))
+        : r.claims && r.claims.result === "failing" ? el("span", " claims ", statusBadge("wrong")) : null,
+      r.claims && r.claims.stale && !r.error
+        ? el("span.badge.status-stale", { title: "From a check of an earlier version of the file or config" }, "stale") : null,
+      r.drift && r.drift.contradictions ? el("span", " drift ", statusBadge("CONTRADICTION")) : null,
+      r.drift && !r.drift.contradictions && r.drift.result === "failing" && !r.error ? el("span", " drift ", statusBadge("failing")) : null))));
+  }
+  if (staleOnes.length) box.append(briefList(`${plural(staleOnes.length, "report")} changed since the last check (stale)`, staleOnes));
+  if (notChecked.length) box.append(briefList(`${plural(notChecked.length, "report")} not checked`, notChecked));
+  if ((staleOnes.length || notChecked.length) && !f.checking) {
+    const btn = el("button", { type: "button" }, "Re-check all now");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try { await post("/api/recheck"); onRecheck(); } catch (e) { btn.after(el("span.error", e.message)); }
+    });
+    box.append(btn);
+  }
+  if (!rows.length && !f.checking && !staleOnes.length && !notChecked.length) {
+    box.append(none(f.reports ? "No failing checks." : "No reports yet."));
+  }
   if (!f.auto_checks) box.append(el("p.muted.small", "Real data: only reports you re-checked are known."));
   return box;
+}
+
+function briefList(title, list) {
+  return el("details.brief-list", el("summary", title),
+    el("ul", list.map(r => el("li", reportLink(r.id, r.title)))));
 }
 
 function stale(list) {

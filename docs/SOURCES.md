@@ -475,6 +475,7 @@ The recurring meeting rhythm, with what each meeting costs and which decisions i
 Fields skills rely on:
 - `meetings[]`: `id`, `name`, `cadence`, `duration_min`, `attendees`, `purpose`
 - `meetings[].decisions_owned[]`: decisions that meeting is the place for
+- `meetings[].cadence`: free text naming how often it meets: daily, weekly, fortnightly (or biweekly), monthly or quarterly; a lead's `one_on_one_cadence` does the same and gives the length (`30 min`, `1 hour`)
 - `meetings[].marc_attends`: whether the director attends
 - `meetings[].note`: optional
 - `observations[]`: gaps already noticed, such as a decision no meeting owns

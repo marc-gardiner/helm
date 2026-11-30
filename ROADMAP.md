@@ -50,7 +50,6 @@ Open questions from the 2026-11 smoke test. `scripts/check-fixtures.py` passes; 
 
 Each has a gated failing repro in `tests/bughunt/` (run with `HELM_BUGHUNT=1`) and fix instructions in `tests/bughunt/REMEDIATION.md`. Fixing one = make its repro pass, drop the gate.
 
-- [ ] HB-019 — `check-fixtures.py`: `check_meetings` mishandles quarterly cadence, a 1:1 in hours, and a monthly 1:1
 - [ ] HB-020 — W1 misses SQL `DROP`/`INSERT`/`TRUNCATE`, `curl -d/-F/-T`, `gh api -f`, `gh issue comment`, `gh secret set`
 
 ## Extensions to existing skills

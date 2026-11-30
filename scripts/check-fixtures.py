@@ -535,11 +535,32 @@ def check_hiring(c):
                 ask["requested"], int(m.group(1)) + int(m.group(2)))
 
 
+# Meetings per week for each cadence word (cadence is free text, docs/SOURCES.md).
+PER_WEEK = {"daily": 5, "weekly": 1, "fortnightly": 0.5, "biweekly": 0.5, "bi-weekly": 0.5,
+            "monthly": 1 / WEEKS_PER_MONTH, "quarterly": 1 / (3 * WEEKS_PER_MONTH)}
+CADENCE_WORD = re.compile(r"\b(" + "|".join(sorted(PER_WEEK, key=len, reverse=True)) + r")\b", re.I)
+
+
+def per_week_of(text, who):
+    """Meetings per week for a free-text cadence ("weekly, Mondays 30 min", "quarterly")."""
+    m = CADENCE_WORD.search(text)
+    if not m:
+        raise ValueError(f"{who}: cannot read a cadence from {text!r}")
+    return PER_WEEK[m.group(1).lower()]
+
+
+def minutes_of(text, who):
+    """A meeting length written in a cadence ("30 min", "1 hour", "1.5 h")."""
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(min|minutes?|hours?|hrs?|h)\b", text, re.I)
+    if not m:
+        raise ValueError(f"{who}: cannot read a meeting length from {text!r}")
+    return float(m.group(1)) * (1 if m.group(2).lower().startswith("m") else 60)
+
+
 def check_meetings(c):
     """Marc's recurring hours/week, rebuilt from meeting cadences and the
     lead profiles' 1:1 cadence, against the number quoted in observations."""
     mt = c.json("meetings.json")
-    per_week = {"daily": 5, "weekly": 1, "fortnightly": 0.5, "monthly": 1 / WEEKS_PER_MONTH}
     minutes = 0.0
     for m in mt["meetings"]:
         if not m["marc_attends"]:
@@ -547,11 +568,10 @@ def check_meetings(c):
         if m["id"] == "weekly-1-1s":
             for lid in lead_ids(c):
                 cad = c.frontmatter(f"leads/{lid}.md")["one_on_one_cadence"]
-                freq = per_week["fortnightly"] if cad.startswith("fortnightly") else per_week["weekly"]
-                minutes += freq * int(re.search(r"(\d+)\s*min", cad).group(1))
+                who = f"leads/{lid}.md one_on_one_cadence"
+                minutes += per_week_of(cad, who) * minutes_of(cad, who)
             continue
-        cadence = m["cadence"].split()[0]
-        minutes += per_week[cadence] * m["duration_min"]
+        minutes += per_week_of(m["cadence"], f"meetings.json {m['id']}") * m["duration_min"]
     hours = minutes / 60
     for obs in mt["observations"]:
         m = re.search(r"recurring scheduled load is ~(\d+(?:\.\d+)?) hours/week", obs)

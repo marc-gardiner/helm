@@ -131,7 +131,7 @@ def for_meeting(name, config):
               for t in todo or [] if pat.search(t.get("title", ""))]
     cal = ls.load("calendar.events", config)
     nxt = None
-    if cal.get("none"):
+    if cal.get("none") or is_placeholder(cal):  # HB-227: a docs/mcp calendar is no data, not "none found"
         none.append("calendar.events")
     else:
         t = ls.load_config(config).get("today")
@@ -155,7 +155,9 @@ def show(res):
     if "meeting" in res:
         n = res["next"]
         print(f"Meeting: {res['meeting']}. Next: " + (f"{n['start']} ({n['attendee_count']} attendees, "
-                                                     f"organizer {n['organizer_id']}, {n['source']})" if n else "none found"))
+                                                     f"organizer {n['organizer_id']}, {n['source']})" if n else
+                                                     "unknown (no calendar data)" if "calendar.events" in res["no_data"]
+                                                     else "none found"))
     else:
         if res["found"] is False:
             print(f"no 1:1 file for {res['person_id']}")

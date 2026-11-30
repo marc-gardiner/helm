@@ -69,7 +69,6 @@ class TestHB226(unittest.TestCase):
 
 
 class TestHB227(unittest.TestCase):
-    @bughunt
     def test_docs_calendar_is_no_data_not_no_meeting(self):  # HB-227: a docs/mcp calendar reads as "Next: none found"
         for entry in ('{ kind = "docs", path = "mock-data/calendar/events.json", notes = "calendar export" }',
                       '{ kind = "mcp", server = "outlook", notes = "read the calendar" }'):

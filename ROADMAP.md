@@ -2,67 +2,44 @@
 
 Forward-looking only. Completed work is in `CHANGELOG.md`.
 
-As of v2.2, 22 skills exist and read named sources through a config; the example
-config points them all at the mock data. What's left is wiring real sources, a few
-extensions, and the product decision.
+30 skills read named sources through a config; the example config points them all
+at the mock data. Every open item below was decided with Marc on 2026-11-30: what
+to build (in order), what waits for real data, and what is tracked elsewhere.
 
-## Real sources (one local config entry per source)
+## To build, in order
 
-Skills no longer need changing to read real data. For each source below, write an
-entry in a git-ignored `helm.config.local.toml` (`file`, `docs`, a read-only
-`command`, or an `mcp` server) that can supply the fields `docs/SOURCES.md` lists
-for its key, then run `python scripts/check-config.py`. The expensive part is
-still access: each needs the real system and real credentials. See
-`docs/ARCHITECTURE.md`.
+1. [ ] **Mock-data fixes** — settle the eight smoke-test judgement calls in the fixtures, and teach `scripts/check-fixtures.py` to check each one:
+   - Lead readiness: a dimension is "short" when it scores 1. State this in `career/lead-levels.json`, and mark Dana's "not yet" as a deliberate override with its reason (no delivery progress in two quarters).
+   - Add Kai to the retention watch list at medium (no scope change since the 2023-09 promotion; the stretch conversation is overdue). This clears the last check-fixtures warning.
+   - Datawatch pricing: a $65k platform fee plus $460 a seat (250 seats = $180k), so cutting 130 seats saves $59.8k and every "about $60k" stays true.
+   - The cloud bill's `observability_passthrough` line *is* Datawatch, billed through the cloud marketplace. Say so in both files, and have `finops-review` and `vendor-renewals` count it once.
+   - Savings Plan: state the saving against August's run-rate (only the extra coverage counts), and correct the `waste.json` note that waste plus commitments get back to budget. Update the finops and board sample reports.
+   - Say **three** platform-shaped capabilities sit in stream teams (`org.json`, service-map notes); `org-move.py` already counts three.
+   - Debt paydown candidates (ci-overhaul, ledger-reliability, warehouse-migration: 19 sprints) draw on the debt reservation, not on demand. Feature demand becomes 62 vs 67, and the reservation is over by 2. Restate the `roadmap-candidates.json` note, `mock-data/README.md` #12 and the headcount-ask rationale.
+   - Add `squad_split` to each multi-squad roadmap candidate (summing to its size), so `capacity-plan` names Platform as the binding constraint from data instead of an even split.
+2. [ ] **Freeze window in `calendar.business-events`** — add the freeze as a dated event there. `release-readiness`, `capacity-plan` and `incident-review` read it from that source instead of from private `people.leave`; `--freeze` stays as an override.
+3. [ ] **A pull-request source key** — define it in `docs/SOURCES.md` (repo, author, opened, merged, released, reverted) with a fictional fixture. Wire it into `architecture-decision` (PR links), `flow-audit` (merge-to-release time, revert rate) and `ramp-tracker` (time to first PR).
+4. [ ] **Customer-impact loop** (after 3) — a `support-triage` mode that lines up releases against ticket and CSAT trends per product, labelled as correlation, not cause.
+5. [ ] **Flaky-test source key** — a fixture; `quality-review` reports the flake rate and worst tests, and `tech-debt` prices them as interest.
+6. [ ] **`growth-plan` evidence pack** — a private-tier mode that gathers sourced evidence per ladder dimension and the gaps in it, for a performance review. No rating and no written verdict: Marc writes the review.
+7. [ ] **`vendor-renewals portfolio`** — the whole tool estate: cost per engineer per category, overlapping tools and utilisation, from a script with a Figures table.
+8. [ ] **`leads-note` all-hands mode** — themes, the numbers worth saying and likely questions, at the shareable tier only.
+9. [ ] **Manager README template** — sections and prompts, with a fictional example from the mock department. (Marc's real one is written on the work side.)
+10. [ ] **Local Helm UI** — replaces the static dashboard page. Runs only on Marc's machine and is never hosted, because much of the data is private. Write the spec now; build it after items 1–3, so it isn't built on fixtures and keys that are about to change.
+    - **Phase 1, read-only:** browse the reports in `output_dir`, their figures and the sources and tiers behind them, plus live figures from the scripts' `--json` (flow, OKR scorecard, spend, risk signals), served by a small local server. It adds no new numbers, so every figure still traces to a fact id.
+    - **Phase 2, run skills:** a button runs a skill through background Claude Code (`claude -p "/<skill> ..."`) and shows the report it writes to `output_dir`. Sources stay read-only, and `--share` still goes through the share check.
+11. [ ] **Employer-name scrub** — rename `plans/riva-todo-features.md` and make the employer mentions in docs, tests and bug-hunt write-ups generic. This is a no-regret step, so the repo is ready whatever the product decision is.
 
-- [ ] Trello / Jira — `flow-audit`, `capacity-plan` read real board state, WIP, cycle time
-- [ ] Cloud billing (AWS CUR / GCP billing export) — `finops-review`, `tech-debt`
-- [ ] Google Calendar — `ops-calendar` reads real events (writing renewal deadlines and prep blocks back is a separate, write-capable feature; sources are read-only)
-- [ ] Vulnerability scanner + compliance tracker — `security-posture`
-- [ ] Support tool (Zendesk / Intercom) — `support-triage`
-- [ ] HRIS / comp data — `attrition-watch`, `growth-plan`, `hiring-kit`, `org-design` (team types, spans, reporting lines)
-- [ ] Service catalog / Backstage / IaC — `architecture.service-map` (service ownership and dependency edges) for `org-design`
-- [ ] Gmail — stakeholder-comms context for `exec-brief`
+## Waiting for real data
 
-## Riva TODO plan (`plans/riva-todo-features.md`) — what's left
-
-Built and tested on mock data (see `CHANGELOG.md`). Still open:
-
-- [ ] **F1 Riva source map** — write the local config from the Riva workspace (it holds the real paths); `check-config.py` must pass with every key resolved or `none`. Reports go to a folder outside this repo (E9 enforces it)
-- [ ] **Phase 0 pilots on real data** — `retro` timeline mode on a real rollout (E1) and `knowledge-map` on the bus-factor data (E7), run from the Riva workspace
-- [ ] **Reuse the Riva claims, leak and TODO checks** — point `checks.claims` / `checks.leak` at them as `command` sources (plan open question 2)
-- [ ] **A source key for pull-request activity** — `architecture-decision` reconcile reports PR links as "no data"; `flow-audit` has no merge-to-release time or revert rate
-- [ ] **Per-field tiers** — fields like an escalation's `customer` are private-only, but tiers are per key today; only whole-field drops exist
-- [ ] **Product's quality key results** (E14) — a source key once their real format is known
-- [ ] **`world-model` workstream diagram** — the optional visual map
-- [ ] **`exec-brief --audience manager` branded deck** — runs through the Riva brand skill in the Riva workspace
-- [ ] **Re-run the item script** against the real TODO and backlog and map any new items (plan definition of done)
-- [ ] **Plan open questions for Marc** — where real reports go, reuse vs port the Riva checks, team-level workload only (built that way), `project-charter` timing (a first version is built), Phase 1 scope
-- [ ] **Tier choice to confirm** — the freeze window is an argument to `release-readiness` because only `people.leave` (private) holds it. (Settled 2026-11-29: `career.engineers` stays private, so the full `flow-audit` and `operating-rhythm` reports are private; `flow-stats.py --no-private` gives the internal version for leads.)
-
-## Mock test data
-
-Open questions from the 2026-11 smoke test. `scripts/check-fixtures.py` passes; Kai's missing watch-list entry is its one remaining warning.
-
-- [ ] Judgement calls to settle: lead-score scale vs readiness labels, Kai missing from the watch list, the Datawatch saving ($60k vs $93.6k linear), the Savings Plan saving baseline, whether the observability passthrough is Datawatch, three (not two) platform capabilities in stream teams, debt-paydown candidates counted in demand, and per-squad sizes for roadmap candidates
-
-## Extensions to existing skills
-
-- [ ] `growth-plan` — full performance-review drafting (not just the development plan)
-- [ ] `quality-review` / `tech-debt` — wire mutation testing and a flaky-test tracker in CI
-- [ ] `okr-review draft` — multi-level cascade (squad → engineer), not just one level
-- [ ] `exec-brief` — a dedicated `board-pack` skill if the board `--audience` mode proves too thin for a real quarterly pack
-- [ ] `vendor-renewals` — a full tool-estate / per-engineer tooling-cost portfolio view
-- [ ] `org-design` — model explicit team APIs and interaction modes once real team topologies are documented; add team-stability / reorg-history tracking so churn shows up as a cost
-- [ ] HTML dashboard rendering for metrics, OKRs, spend, and the risk register
-
-## Deeper capabilities
-
-- [ ] **Customer-impact loop** — pair `support-triage` with an outbound view: which shipped changes moved which support/CSAT signal. Closes the build → feel loop.
-- [ ] **Comms cascade, the rest** — `leads-note` covers the weekly note to the leads; still open: all-hands prep and the leads → engineers step.
-- [ ] **Manager README** — Marc's explicit operating principles as a one-time artifact leads calibrate against.
-- [ ] **Time-to-first-PR in `ramp-tracker`** — needs a source key for pull-request activity (see below).
+- [ ] **Per-field tiers** — fields like an escalation's `customer` are private-only, but tiers are per key today. `leak-check` already blocks customer names in shared reports, so the cost is a coarser report, not a leak. Revisit once real sources show how many fields need it.
+- [ ] **Product's quality key results** (E14) — a source key once their real format is known.
+- [ ] **`org-design`** — explicit team APIs and interaction modes once real team topologies are documented; team-stability / reorg-history tracking once there is real roster history.
 
 ## Platform
 
-- [ ] Decide whether Helm ships as a shareable product (building-in-public) — package the skills + a fixture generator so another eng leader can adopt it with their own data
+- [ ] **Shareable product?** Decide after the Phase 0 pilots on real data show whether the skills hold up. If yes: a fixture generator, a public README, and example `fields` maps for common tools (Jira, AWS CUR, Google Calendar, Zendesk, an HRIS).
+
+## Tracked on the work side
+
+The work that needs the employer's real systems is tracked in that workspace on the work account, not here: the source map (F1, including every real source connection), the Phase 0 pilots, reusing the claims/leak/TODO checks, the branded manager deck, re-running the item script on the real TODO, and the plan's open questions on where real reports go, reuse vs port of the checks, and Phase 1 scope.

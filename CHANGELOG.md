@@ -121,6 +121,18 @@ The four items parked for an owner decision, settled 2026-11-30:
 - `check-config.py` E7 now also fails when `helm.config.local.toml` is git-ignored but already tracked by git (the ignore rule alone doesn't stop it being committed). (HB-001)
 - `check-config.py` W1 now finds write words inside names (`create_issue`, `updateCard`), knows more of them (`post`, `merge`, `rm`, `commit`, `apply`, `close`, ...), and checks `mcp` sources' `server` and `notes`, not just `command` sources. (HB-002, HB-003, HB-004)
 
+### Removed
+
+Roadmap items dropped in the 2026-11-30 review with Marc:
+
+- **Mutation testing in CI** (`quality-review` / `tech-debt`): few teams run it and it is costly in CI. The flaky-test tracker stays on the roadmap.
+- **Engineer-level OKR cascade** (`okr-review draft`): the cascade stops at squad. Engineer goals belong in `growth-plan`, not OKRs.
+- **A separate `board-pack` skill**: nothing in this repo can show that the board audience mode is too thin. Reopen it if a real pack shows a gap.
+- **The `world-model` workstream diagram**: the Conflicts table carries the substance.
+- **A leads-to-engineers comms step**: that message is each lead's to write. The all-hands mode stays on the roadmap.
+- **The plan's open questions on team-level workload and `project-charter` timing**: both are settled by what was built (team-level figures only; a first version of `project-charter`).
+- **The "Real sources" list**: folded into the source map, tracked on the work side. Skills don't change for real data; each source is a local config entry.
+
 ## [v2.2.0] — 2026-11-29
 
 Skills now read **named sources** through a config file instead of hard-coded

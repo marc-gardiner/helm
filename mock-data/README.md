@@ -190,6 +190,9 @@ Expected results a test should find in the fixtures. "Today" is 2026-09-01; open
 | `release.checklists` | No rollback step | `has_rollback` false | the **platform release** checklist (so both flags fire on auth-v2-cutover) |
 | `release.checklists` | No post-release monitoring | `has_post_release_monitoring` false | the **mobile release** checklist (mobile-4.2.0 shipped without it) |
 | `release.checklists` | Skipped on purpose | step with `skipped_reason` | ledger-2026.08.2 and growth-2026.08.3 each skip "tester entry" |
+| `release.checklists` | Release inside the freeze | release `date` in 2026-09-14 to 2026-09-27 | exactly 1: **checkout-2026.09.22** (Ledger checklist, four teams, go/no-go owner set). Its `work.tickets` fix version holds LED-123, LED-126, MOB-416, MOB-418; only **MOB-418** is risky (not started), so freeze readiness proposes holding it |
+| `work.tickets` | Rollout of auth-v2-cutover | tickets with fix version `auth-v2-cutover` | PLT-205, PLT-212, PLT-215: 0 of 3 done, 0 of 2 test steps evidenced, 9 days to the 2026-09-10 target |
+| `release.checklists` | Shipped without rollback evidence | required step with neither evidence nor a skip reason on a shipped release | growth-2026.08.3: 4 (handoff, PO sign-off, rollback plan, monitoring); mobile-4.2.0: 1 (rollback plan) |
 | `security.findings` | No ticket | no `ticket` | exactly 1: **SF-03** |
 | `security.findings` | No owner team | no `owner_team` | exactly 1: **SF-02** |
 | `code.activity` | Hot spots vs support pain | hot = churn_90d >= 40 and defects_90d >= 5; pain = mapped support cluster count >= 20 (map: `CODE_SUPPORT_MAP` in `scripts/check-fixtures.py`) | hot 5, pain 5, **match 3** (payments-api/src/webhooks/, web-checkout/src/decline/, mobile-app/sdk/analytics/); hot without pain 2 (ci-pipeline/runners/, experimentation/src/assignment/); pain without a hot spot 2 (auth-service/src/refresh/, growth-web/src/activity-feed/) |

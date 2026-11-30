@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Team-level risk signals for risk-scan: escalation hot spots and bus factor. No names.
+
+    python scripts/risk-signals.py [--config PATH] [--days N] [--json | --fact ID]
+
+Reads `incidents.escalations` and `knowledge.ownership` through the config.
+Every figure is per team, per product or per system; the script never prints a
+person id or name, or a customer field, so the leads version of risk-scan can
+cite it. Freeze readiness comes from `scripts/release-readiness.py --freeze`.
+
+  - escalations created in the last N days (default 90) up to today (the
+    config's `today`, else the real date): per team, per product, P1 count,
+    still open, and the top team and product (ties broken by name);
+  - systems at raw bus factor 1 (`bus_factor` 1), with their squad and
+    criticality, and how many of those are critical or high.
+
+Facts (`--fact`):
+    risk.escalations.total, risk.escalations.p1, risk.escalations.open
+    risk.escalations.team.<team>, risk.escalations.top-team, risk.escalations.top-team-count
+    risk.escalations.top-product, risk.escalations.top-product-count
+    risk.bus-factor-1, risk.bus-factor-1-ids, risk.bus-factor-1-critical-or-high
+
+Read-only. Standard library only.
+"""
+
+import argparse
+import importlib.util
+import json
+import sys
+from collections import Counter
+from datetime import date, timedelta
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location("load_source", REPO / "scripts" / "load-source.py")
+ls = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ls)
+
+DAYS = 90
+
+
+def today_of(cfg):
+    t = cfg.get("today")
+    return date.fromisoformat(str(t)) if t else date.today()
+
+
+def top(counter):
+    if not counter:
+        return "none", 0
+    name, n = sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+    return name, n
+
+
+def signals(escalations, systems, today, days=DAYS):
+    since = today - timedelta(days=days)
+    recent = [e for e in escalations if since <= date.fromisoformat(e["created"][:10]) <= today]
+    by_team = Counter(e["team"] for e in recent)
+    by_product = Counter(e.get("product") or "unknown" for e in recent)
+    bf1 = [{"id": s["id"], "squad": s.get("squad"), "criticality": s.get("criticality")}
+           for s in systems if s.get("bus_factor") == 1]
+    t_name, t_n = top(by_team)
+    p_name, p_n = top(by_product)
+    facts = {
+        "risk.escalations.total": len(recent),
+        "risk.escalations.p1": sum(1 for e in recent if e.get("priority") == "P1"),
+        "risk.escalations.open": sum(1 for e in recent if not e.get("resolved")),
+        "risk.escalations.top-team": t_name, "risk.escalations.top-team-count": t_n,
+        "risk.escalations.top-product": p_name, "risk.escalations.top-product-count": p_n,
+        "risk.bus-factor-1": len(bf1),
+        "risk.bus-factor-1-ids": ", ".join(s["id"] for s in bf1) or "none",
+        "risk.bus-factor-1-critical-or-high": sum(1 for s in bf1 if s["criticality"] in ("critical", "high")),
+    }
+    for team, n in sorted(by_team.items()):
+        facts[f"risk.escalations.team.{team}"] = n
+    return {"window": [since.isoformat(), today.isoformat()], "by_team": dict(sorted(by_team.items())),
+            "by_product": dict(sorted(by_product.items())), "bus_factor_1": bf1, "facts": facts}
+
+
+def run(config=None, days=DAYS):
+    cfg = ls.load_config(config)
+    esc = ls.load("incidents.escalations", cfg)
+    own = ls.load("knowledge.ownership", cfg)
+    escalations = [] if esc.get("none") else esc.get("escalations") or []
+    systems = [] if own.get("none") else own.get("systems") or []
+    out = signals(escalations, systems, today_of(cfg), days)
+    out["no_data"] = [k for k, d in (("incidents.escalations", esc), ("knowledge.ownership", own)) if d.get("none")]
+    return out
+
+
+def table(result):
+    out = [f"Risk signals, {result['window'][0]} to {result['window'][1]} (team level, no names)", ""]
+    for k in result["no_data"]:
+        out.append(f"no data for {k}")
+    out.append("Escalations by team:    " + ", ".join(f"{t} {n}" for t, n in result["by_team"].items()))
+    out.append("Escalations by product: " + ", ".join(f"{p} {n}" for p, n in result["by_product"].items()))
+    out.append("Bus factor 1:           " + ", ".join(f"{s['id']} ({s['squad']}, {s['criticality']})"
+                                                       for s in result["bus_factor_1"]))
+    return "\n".join(out)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--config", help="config file (default: HELM_CONFIG, then local, then example)")
+    ap.add_argument("--days", type=int, default=DAYS, help="escalation window in days (default 90)")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--json", action="store_true", help="print every result as JSON")
+    g.add_argument("--fact", metavar="ID", help="print one fact's value")
+    args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    try:
+        result = run(args.config, args.days)
+    except ls.SourceError as e:
+        print(f"risk-signals: {e}", file=sys.stderr)
+        return 1
+    if args.fact:
+        if args.fact not in result["facts"]:
+            print(f"risk-signals: no fact {args.fact}", file=sys.stderr)
+            return 1
+        print(result["facts"][args.fact])
+    elif args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        print(table(result))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

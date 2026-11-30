@@ -193,3 +193,16 @@ tr.row-stale td { color: var(--grey); }
 .status-broken, .status-interrupted { background: var(--grey-soft); color: var(--grey); }
 .runlog li.ev-warning { color: var(--warn); }
 .runlog li.ev-raw { color: var(--muted); }
+/* lows: links that act as buttons or chips, not-found screens, the run page */
+a.button { display: inline-block; font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--text); text-decoration: none; }
+a.button:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+a.button.primary:hover { color: var(--on-accent); border-color: var(--text); }
+a.chip.chip-link { color: var(--accent); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; }
+a.chip.chip-link:hover { border-color: var(--accent); text-decoration-color: var(--accent); }
+.not-found h1 { margin-bottom: 4px; }
+.connection-lost { margin-top: 8px; }
+.card-gone { font-style: italic; }
+details.more-decisions summary, details.triggers summary { cursor: pointer; color: var(--accent); }
+td.num { font-variant-numeric: tabular-nums; }

@@ -170,6 +170,26 @@ export function when(iso) {
   return isNaN(d) ? iso : d.toLocaleString();
 }
 
+// Text that may hold Markdown code spans (`like.this`), as nodes: each span becomes <code>, the
+// rest stays plain text. Used for summary and Figures text the API gives as written in a report.
+export function codeText(text) {
+  const parts = String(text ?? "").split(/(`+[^`]+`+)/);
+  return parts.filter(p => p !== "").map(p => /^`+[^`]+`+$/.test(p) ? el("code", p.replace(/^`+|`+$/g, "")) : p);
+}
+
+// A SKILL.md description up to its "Activate on …" / "Activate when …" trigger phrases, which are
+// written for the model, not for a person choosing a skill. [short, the trigger part or ""].
+export function skillDescription(text) {
+  const t = String(text || "").trim();
+  const m = t.match(/\s*\bActivate (?:on|when|whenever)\b/);
+  return m ? [t.slice(0, m.index).trim(), t.slice(m.index).trim()] : [t, ""];
+}
+
+// A config label and its path, once when they are the same text ("example (path)" otherwise).
+export function configLabel(label, path) {
+  return !path || label === path ? String(label || path || "") : `${label} (${path})`;
+}
+
 export function href(view, ...parts) {
   return "#/" + [view, ...parts.map(p => encodeURIComponent(p))].join("/");
 }

@@ -1,9 +1,10 @@
 // Skills: one card per .claude/skills/*/SKILL.md, grouped by pillar (docs/FEATURES.md), with its modes,
 // the keys it reads and the strictest tier among them, and the scripts it names. #/skills/<name> shows one
 // skill. The figure scripts (scripts whose --help offers --json) are listed at the bottom.
-import { api, clear, el, href, table, tierBadge } from "../lib.js";
+import { api, clear, el, href, skillDescription, table, tierBadge } from "../lib.js";
 
 export const nav = { title: "Skills", order: 30 };
+export const notFound = { noun: "skill", where: "in .claude/skills/", back: ["skills", "All skills"] };
 
 export async function render(main, args) {
   if (args[0]) return renderOne(main, args[0]);
@@ -34,7 +35,7 @@ export async function render(main, args) {
     scriptsBox,
   );
   show();
-  scriptsList(scriptsBox);
+  scriptsList(scriptsBox).then(() => show());  // redraw the cards with their script chips linked
 }
 
 function searchText(s) {
@@ -52,10 +53,18 @@ function tierBadges(s) {
   ];
 }
 
+// A chip is a link (styled as one) when link(item) gives an address, else plain text.
 function chips(items, cls, link) {
   if (!items.length) return el("span.muted", "none");
-  return el("div.chips", items.map(i => link ? el(`a.chip${cls}`, { href: link(i) }, i) : el(`span.chip${cls}`, i)));
+  return el("div.chips", items.map(i => {
+    const to = link ? link(i) : null;
+    return to ? el(`a.chip.chip-link${cls}`, { href: to }, i) : el(`span.chip${cls}`, i);
+  }));
 }
+
+// Figure scripts (those the Figure explorer can open), filled in from /api/scripts.
+const figureScripts = new Set();
+const scriptLink = n => figureScripts.has(n) ? href("figures", n) : null;
 
 function card(s) {
   return el(`div.panel.skill-card${s.may_read_private ? ".card-private" : ""}`,
@@ -64,7 +73,7 @@ function card(s) {
     el("div.kv",
       el("span.muted", "Modes"), chips(s.modes, ".mode"),
       el("span.muted", "Keys"), chips(s.refs, "", k => href("sources", k.replace(/\.\*$/, "."))),
-      el("span.muted", "Scripts"), chips(s.scripts, ""),
+      el("span.muted", "Scripts"), chips(s.scripts, ".script", scriptLink),
       el("span.muted", "Latest"), latest(s.reports),
     ),
     el("div.toolbar", el("a", { href: href("run", "new", s.name) }, "Run…")),
@@ -85,25 +94,28 @@ function firstSentence(text) {
 }
 
 async function renderOne(main, name) {
-  const s = await api(`/api/skills/${encodeURIComponent(name)}`);
+  const [s, sc] = await Promise.all([api(`/api/skills/${encodeURIComponent(name)}`), api("/api/scripts").catch(() => null)]);
+  for (const x of (sc && sc.scripts) || []) figureScripts.add(x.name);
   clear(main,
     el("p", el("a", { href: href("skills") }, "← All skills")),
     el("h1", s.name),
     el("div.toolbar", ...tierBadges(s),
       s.pillar ? el("span.muted", `Pillar ${s.pillar.number} — ${s.pillar.title}`) : null),
     s.uses_mcp ? el("p.notice", `Reads an mcp source (${s.mcp_keys.join(", ")}). Runs from the UI will refuse it; run it in a terminal session.`) : null,
-    el("p", s.description),
+    el("p", skillDescription(s.description)[0]),
+    skillDescription(s.description)[1]
+      ? el("details.triggers", el("summary", "When Claude uses it"), el("p.muted", skillDescription(s.description)[1])) : null,
     el("div.kv",
       el("span.muted", "Arguments"), s.argument_hint ? el("code", s.argument_hint) : el("span.muted", "none"),
       el("span.muted", "Modes"), chips(s.modes, ".mode"),
-      el("span.muted", "Scripts it names"), chips(s.scripts, ""),
+      el("span.muted", "Scripts it names"), chips(s.scripts, ".script", scriptLink),
       el("span.muted", "File"), el("code", s.path),
       el("span.muted", "Reports"), s.reports && s.reports.length
         ? el("span", s.reports.map(r => el("div", el("a", { href: href("report", ...r.id.split("/")) }, r.title || r.id),
             r.as_of ? el("span.muted", ` · as of ${r.as_of}`) : null)))
         : el("span.muted", "none yet"),
     ),
-    el("div.toolbar", el("a", { href: href("run", "new", s.name) }, el("button.primary", "Run this skill…")),
+    el("div.toolbar", el("a.button.primary", { href: href("run", "new", s.name) }, "Run this skill…"),
       s.uses_mcp ? el("span.muted", "(will be refused: it reads an MCP source)") : null),
     el("h2", "Data it reads"),
     s.unknown_refs.length ? el("p.error", `Not defined in docs/SOURCES.md: ${s.unknown_refs.join(", ")}`) : null,
@@ -127,11 +139,12 @@ async function scriptsList(box) {
   let data;
   try { data = await api("/api/scripts"); }
   catch (e) { clear(box, el("p.error", `Figure scripts: ${e.message}`)); return; }
+  for (const x of data.scripts) figureScripts.add(x.name);
   clear(box,
     el("h2", `Figure scripts (${data.scripts.length})`),
     el("p.muted", "Scripts in scripts/ whose --help offers --json."),
     table(["Script", "What it gives", "Flags", "Named by"], data.scripts.map(sc => [
-      el("code", sc.name),
+      el("a", { href: href("figures", sc.name) }, el("code", sc.name)),
       sc.description || el("span.muted", "—"),
       el("div.chips", sc.flags.map(f => el("span.chip", { title: f.help }, f.arg ? `${f.flag} ${f.arg}` : f.flag))),
       chips(sc.skills, "", n => href("skills", n)),

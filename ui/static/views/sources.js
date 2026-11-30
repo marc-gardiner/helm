@@ -1,7 +1,7 @@
 // Sources: every key in docs/SOURCES.md, how the config resolves it, its tier, the files it matches,
 // the skills that read it, and what check-config says about it. Metadata only, never a source's content.
 // #/sources/<text> opens with the filter box set to <text>.
-import { api, clear, el, href, statusBadge, table, tierBadge, when } from "../lib.js";
+import { api, clear, configLabel, el, href, statusBadge, table, tierBadge, when } from "../lib.js";
 
 export const nav = { title: "Sources", order: 40 };
 
@@ -35,7 +35,7 @@ async function draw(main, filterText, refresh) {
 
   clear(main,
     el("h1", "Sources"),
-    el("p.muted", `Keys from ${data.sources_doc}, resolved through config ${data.config.label} (${data.config.path}). `
+    el("p.muted", `Keys from ${data.sources_doc}, resolved through config ${configLabel(data.config.label, data.config.path)}. `
       + "Only where each source lives and how it is shared, never what is in it."),
     healthBlock(health, recheck),
     el("div.toolbar", filter, count),

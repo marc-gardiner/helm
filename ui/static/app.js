@@ -71,18 +71,42 @@ function scrollTables(root) {
 async function route() {
   const hash = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
   const [name, ...rest] = hash.split("/");
-  const view = app.views[name] ? name : (app.views.home ? "home" : Object.keys(app.views)[0]);
-  for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("active", a.dataset.view === view);
+  const fallback = app.views.home ? "home" : Object.keys(app.views)[0];
+  const unknown = name !== "" && !app.views[name];
+  const view = app.views[name] ? name : fallback;
+  // A screen that isn't in the nav names the nav item it belongs under (`export const navUnder`):
+  // a report and a fact sit under Reports, a run under Runs.
+  const mod = app.views[view];
+  const active = unknown ? null : (mod && !mod.nav && mod.navUnder) || view;
+  for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("active", a.dataset.view === active);
   // Each navigation draws into its own box. A slower screen that finishes after the user
   // has moved on draws into a box that is no longer on the page, so it can't cover the new one.
   const box = el("div.screen", el("p.muted", "Loading…"));
   clear(document.getElementById("view"), box);
   if (!view) { clear(box, el("p", "No screens installed.")); return; }
+  if (unknown) {
+    clear(box, el("h1", "No such screen"),
+      el("p", "Nothing here is called ", el("code", `#/${hash}`), ". ",
+        el("a", { href: `#/${fallback}` }, "Go to Home"), " or pick a screen above."));
+    return;
+  }
   try {
     await app.views[view].render(box, view === name ? rest : [], app);
   } catch (e) {
-    if (box.isConnected) clear(box, errorBox(e));
+    if (box.isConnected) clear(box, e && e.status === 404 ? notFound(mod, rest, e) : errorBox(e));
   }
+}
+
+// A 404 on a screen that names what it shows (`export const notFound = { noun, back: [view, text] }`):
+// say what was asked for and link back, instead of a bare "no such report".
+function notFound(mod, rest, e) {
+  const nf = mod && mod.notFound;
+  if (!nf) return errorBox(e);
+  const asked = rest.join("/");
+  return el("div.not-found",
+    el("h1", `No such ${nf.noun}`),
+    el("p", asked ? ["There is no ", nf.noun, " named ", el("code", asked), nf.where ? ` ${nf.where}` : "", "."] : e.message),
+    el("p", el("a", { href: `#/${nf.back[0]}` }, nf.back[1])));
 }
 
 start();

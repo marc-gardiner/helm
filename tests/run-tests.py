@@ -12,6 +12,10 @@
    config change
 5. tests/bughunt/ regression tests, and tests/features/ (one file per feature
    of plans/todo-list-features.md: the loader, sharing, the trust layer, ...)
+6. tests/ui/: the local UI (security, inventory, reports, checks, figures, Home,
+   and `python ui/server.py --smoke`)
+7. tests/e2e/: browser journeys: the real UI server and a headless Chrome or Edge,
+   driven over the DevTools protocol (stdlib only); skipped, and named so, with no browser
 
 The skill-run tests (baseline vs after, `none`, `docs`, output_dir) need a model
 to run the skills; see tests/README.md. Exit code 0 only if everything passes.
@@ -111,6 +115,20 @@ def main():
     if list((REPO / "tests" / "features").glob("test_*.py")):
         code, out = run(["-m", "unittest", "discover", "-s", "tests/features", "-p", "test_*.py"])
         results.append(("tests/features/ feature tests", code == 0, out))
+
+    # The local UI (ui/server.py): security, inventory, reports, checks, figures, runs, and its --smoke mode.
+    if list((REPO / "tests" / "ui").glob("test_*.py")):
+        code, out = run(["-m", "unittest", "discover", "-s", "tests/ui", "-p", "test_*.py"])
+        results.append(("tests/ui/ UI tests (with --smoke)", code == 0, out))
+
+    # End to end: the real server process and a headless Chrome/Edge clicking through the journeys.
+    # With no browser installed the step still passes, but its name says it was skipped.
+    if list((REPO / "tests" / "e2e").glob("test_*.py")):
+        code, out = run(["-m", "unittest", "discover", "-s", "tests/e2e", "-p", "test_*.py"])
+        name = "tests/e2e/ browser journeys"
+        if "skipped=" in out and code == 0:
+            name += " (SKIPPED: no Chrome or Edge; set HELM_E2E_BROWSER)"
+        results.append((name, code == 0, out))
 
     width = max(len(n) for n, _, _ in results)
     for name, ok, out in results:

@@ -1,0 +1,2 @@
+# Vendored files stay byte-for-byte as downloaded (their sha256 is pinned)
+ui/static/vendor/** -text

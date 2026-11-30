@@ -41,6 +41,28 @@ Start a session here and ask, or invoke a skill directly. A few of the 30:
 Full list with triggers, inputs, and outputs: **`docs/FEATURES.md`**.
 Reports are written to the config's `output_dir` (`.untracked/` by default).
 
+### The local UI
+
+```
+python ui/server.py            # opens the browser; Ctrl+C stops it
+python ui/server.py --no-browser --port 8765
+python ui/server.py --smoke    # start, call every endpoint, exit
+```
+
+A web page over what already exists: what needs you this week (Home), every report
+with its tier and live claims/drift status, the sources and their tiers, the skills,
+the figure scripts' live output, and one fact's history across reports. It reads the
+same config as the skills (`--config`, else `HELM_CONFIG`, else the local config,
+else the example) and keeps it until restart.
+
+Safety rules: it binds `127.0.0.1` only and is never hosted; the browser opens a
+one-time token link and every request needs that session's cookie; it makes no
+outbound connection (Mermaid is vendored in `ui/static/vendor/`); it computes no
+numbers (every figure is a script's fact or a report's Figures row); it writes only
+under `<output_dir>/.helm-ui/` and never a `.md`; with a config that reads real data
+nothing runs on page load (re-checks run on click); and a copy for the leads or your
+manager is offered only after `share-check.py` passes. Spec: `plans/helm-ui.md`.
+
 ## Layout
 
 ```
@@ -54,7 +76,8 @@ mock-data/             the fictional test department — see mock-data/README.md
 templates/             report skeletons the skills fill in
 scripts/               check-config.py, check-fixtures.py, load-source.py (the loader),
                        claims/drift/share/leak checks, and one script per skill that computes numbers
-tests/                 baseline reports, test configs, run-tests.py
+tests/                 baseline reports, test configs, run-tests.py, ui/ (the UI's tests)
+ui/                    the local UI: server.py, helm_ui/ (the JSON API), static/ (the screens), home.toml
 .claude/skills/        30 skills
 .untracked/            generated reports (git-ignored)
 ROADMAP.md             what's next

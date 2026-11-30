@@ -1,0 +1,37 @@
+# Helm UI — committed defaults (decision 9). No data in this file.
+# Marc's own settings go in <output_dir>/.helm-ui/settings.json and win over these.
+
+[home]
+horizon_days = 14   # "Coming up": ops-dates.py --horizon <this>
+stale_days = 14     # a skill's latest report older than today minus this is stale
+
+# Pinned figures: a script, its arguments, and the fact ids to show. An unknown
+# script or fact shows "unknown" and never breaks the page.
+[[home.pinned]]
+title = "Flow"
+script = "flow-stats"
+args = []
+facts = ["flow.baseline.platform.deploys-per-week", "flow.baseline.platform.cfr-pct", "flow.baseline.platform.mttr-hours", "flow.pr.unreleased-reverts", "flow.escalation-tickets"]
+
+[[home.pinned]]
+title = "OKRs"
+script = "okr-scorecard"
+args = []
+facts = ["okr.krs", "okr.breached", "okr.owner-on-track", "okr.owner-at-risk-or-behind"]
+
+[[home.pinned]]
+title = "Risk signals"
+script = "risk-signals"
+args = []
+facts = ["risk.bus-factor-1", "risk.bus-factor-1-critical-or-high", "risk.no-owner", "risk.escalations.open", "risk.escalations.p1"]
+
+[[home.pinned]]
+title = "Spend"
+script = "finops-spend"
+args = []
+facts = ["finops.actual", "finops.budget", "finops.variance", "finops.variance-pct", "finops.run-rate.annual"]
+
+[runs]
+budget_usd = 3.0       # --max-budget-usd per run (decision 6)
+model = "opus"         # pinned (decision 7); the approval card allows a per-run override
+timeout_minutes = 20

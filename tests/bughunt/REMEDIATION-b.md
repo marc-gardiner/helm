@@ -357,3 +357,162 @@ Duplicate check re-run for each bug before fixing (the greps in its section, all
 - **HB-219 — fixed `aab6066`.** `team_data.find_snapshot` takes only files directly in `<output_dir>` named `world-model-<YYYY-MM-DD>.json` (the writer's name), newest date first, and the first one `check-snapshot.py`'s `check()` passes; a file it can't read or that fails the check is passed over and named in the notes (`snapshot <path> not used: fails check-snapshot (...)`) of bus-factor, paydown-check and escalation-stats. Chosen over refusing (lane C's org-move refuses a bad snapshot it was pointed at) because these readers pick the snapshot themselves and fall back to the claims anyway. Added `test_the_newest_valid_snapshot_is_used`. The incident-review SKILL and the bus-factor / paydown-check docstrings name the file the way the script picks it. This also settles the batch-2 lead on `find_snapshot` taking the last name in sort order and not running check-snapshot.
 - **HB-212 — fixed `811963b`. Ruling (ordinary): the latest *finished* sprint, and the per-sprint table marks (not drops) one under way.** A sprint is finished when its end is before the config's `today` — the same line lane C drew for `manager-insights` (HB-303, `end < today`), so the two scripts agree on which sprint is "the last one". `commit_done` gives each row `end` and `finished`; `baseline_metrics` takes `latest` from finished rows only, so the saved baseline never holds a sprint with no result yet. The unfinished sprint stays in the table and its `flow.commit-done.<team>.<sprint>.*` facts (the report may still show progress), labelled "(under way)" in the human output. No fixture figure changes: the fixtures have no unfinished sprint. Docstring updated.
 - **HB-214 — parked** (owner decision: the fix changes `mock-data/README.md:144`'s organizer counts). Repro left gated; options and pick in the lane's `debrief.md`: (a) count meetings only and update the README, the sample report and the e16 test (picked), or (b) keep counting events and rename every label to "events booked".
+
+---
+
+## Batch 3 — `capacity-hours`, `bus-factor`, `paydown-check`, `goal-check`, `team_data`; the batch-1/2 leads; lane B contracts
+
+Test files: `tests/bughunt/test_hb_b_people_capacity.py` (HB-221 to HB-225) and
+`tests/bughunt/test_hb_b_meetings_flow.py` (HB-226 to HB-230). Every test builds its config from
+`helm.config.example.toml` in a temporary folder, with one source or one fixture record changed and
+`output_dir` set to an empty temporary folder. Nothing is written in the repo.
+
+Line numbers are for commit `5da49de`.
+
+Known sources checked for every bug: `CHANGELOG.md`, `ROADMAP.md`, `tests/RESULTS.md`,
+`tests/bughunt/REMEDIATION.md`, this file, lane A's `REMEDIATION-a.md`, lane C's `REMEDIATION-c.md`,
+`D:/helm/.untracked/bug-loop/backlog.md`, all three lanes' `ledger.md` and `backlog.md`, and
+`git log fix/bug-loop-a fix/bug-loop-b fix/bug-loop-c --oneline -i --grep=<kw>`. The PR #9 description was
+not readable offline (`gh` is off limits). Keywords per bug are listed in each section. Git-log greps run
+for every bug: `capacity-hours`, `bus-factor`, `paydown`, `goal-check`, `agenda`, `transcript`,
+`flow-stats`, `baseline`, `leave`, `learner`, `duty`. The hits are only the feature commits and the
+batch-1/2 fixes named in the sections; no fix touches these code paths.
+
+Leads this batch was asked to settle: agenda-items `--meeting ""` — **proven** (HB-228); transcript fact refs
+past the last line and a line-number restart — **proven** (HB-229); the escalation-stats `cover_rows`
+datetime lead — **proven** (HB-226); flow-stats `--against` a missing file — **proven** (HB-230). Cleared:
+the `bus-factor --compare` fact id, the meeting-digest template gap, `--list` with no 1:1 data, and
+`find_snapshot`'s sort order (see "Areas swept").
+
+### Fix groups and order
+
+| Order | Group | Bugs | Model | Why this order |
+|---|---|---|---|---|
+| 1 | A message, not a traceback | HB-225, HB-226, HB-230 | sonnet | Catch `UnicodeDecodeError` / `JSONDecodeError`, cut a datetime to its date, check a path exists: small and local |
+| 2 | Arguments that name nothing | HB-221, HB-228 | sonnet | Check an id or name against what the data holds; exit non-zero naming it |
+| 3 | No data, not "none found" | HB-227 | sonnet | Apply the script's own `is_placeholder` to `calendar.events` |
+| 4 | Paydown seniority guess | HB-224 | sonnet | One branch in `run()` |
+| 5 | Teaching pairs | HB-223 | sonnet | Keep a source learner only when the house rules allow it |
+| 6 | Transcript line numbers | HB-229 | opus | A small ruling: refuse or keep a repeated number |
+| 7 | Bus factor 0 | HB-222 | opus | Touches the tier rule: park unless the owner has ruled (see its section) |
+
+---
+
+### HB-221 · capacity-hours silently ignores a duty move or a `--scenario` that names nothing
+
+- **Anchor:** `scripts/capacity-hours.py:126` (`duty_to` is built from the moves with no check), `:128-130` (only person moves are checked), `:181-182` (`--scenario` filters down to an empty list).
+- **Failure scenario:** Marc asks "what if Mobile takes PKG-09?" and the skill runs `--move duty:PKG-99=mobile` (a typo), or `--move duty:oncall:2026-09-14=mobile` (the rota week starts on 2026-09-15). No package, dedicated item, rota week or team has that id, so `duty_to.get(...)` never matches and the move does nothing. The "custom" scenario still prints `move duty PKG-99 -> mobile` above a table identical to as-booked, exit 0. The report then says "moving PKG-99 doesn't help Platform", which is a false finding. A person move with an unknown id is refused (`:129-130`), so the two kinds of move behave differently. The same happens with `--scenario borow-mobile`: no scenario matches, the script prints only the window and assumptions, exit 0. Expected: exit non-zero, naming the id that matched nothing. Tests: `TestHB221.test_duty_move_that_names_nothing_is_refused`, `.test_scenario_id_that_names_nothing_is_refused`.
+- **Rule broken:** plan E4 (`plans/riva-todo-features.md:117`: "move person X / responsibility Y shows headroom or shortfall per team"); capacity-plan SKILL phase 0 (`.claude/skills/capacity-plan/SKILL.md:96-102`: a duty is "a package id, a dedicated id, `oncall:<week_of>`, or `escalations:<team>`"); each scenario lists its moves "in words" (`:52`), so the report states a move that was never made.
+- **Kind:** functional (wrong scenario figures) + non-functional (exit 0 on an argument that matches nothing).
+- **Fix:** in `compute()` (or once in `run()`), build the set of known duties: every `hv["packages"][].id`, every `hv["dedicated"][].id`, `f"oncall:{w['week_of']}"` for each rota week, and `f"escalations:{t}"` for each team in `g["teams"]` and the escalation history. For a duty not in that set, `raise SystemExit(f"capacity-hours: scenario {id}: no package, dedicated item, rota week or team called {duty!r}")`. That also covers a booked scenario in `hours_view` with a stale duty id. In `run()`, after `if only:`, refuse any id in `only` that no scenario has (`"capacity-hours: no scenario {id!r} (have: as-is, borrow-mobile)"`). Optionally also refuse a move `to` a team that isn't in `g["teams"]` (`person:deni-ok=platfrom` today adds a "platfrom" row). Why it works: a move either changes the numbers it claims to change, or the run stops before a report is built on it.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `duty`, `parse_move`, `scenario`, `unknown move`, `names nothing`. Hits: CHANGELOG feature lines only. Not a duplicate.
+
+### HB-222 · A system nobody owns (raw bus factor 0) is called "one departure away", ranked below the bus-factor-1 systems, with no teaching pair or "gap"
+
+- **Anchor:** `scripts/bus-factor.py:93` (`tier = "hard" if raw == 1 else ("one-away" if eff < 2 else "ok")`), `:95` (`if tier != "ok" and primary:` gives no pair at all when there is no primary), `:119-121` (so no teacher/learner facts), `:126` (`knowledge.hard-bf1` counts `raw == 1` only).
+- **Failure scenario:** a real bus-factor export lists a system whose only owner has left: `"primary": [], "secondary": [], "bus_factor": 0`, criticality critical. The script gives raw 0, effective −0.5, tier **"one-away"**: "one departure away", when no departure is needed, because nobody can change it today. It ranks after every bus-factor-1 system (the sort key is `order[tier]`), it is not in `knowledge.hard-bf1` (3, not 4), and its Teacher and Learner cells are blank, not "gap", with no `knowledge.teacher/learner.<id>` fact. The most urgent system in the department is the least visible one in the report. Test: `TestHB222.test_system_with_no_owner_is_not_one_departure_away` (the orphan's tier is not one-away or ok, it ranks above the one-away systems, and its pair shows "gap").
+- **Rule broken:** knowledge-map SKILL Definition of done (`.claude/skills/knowledge-map/SKILL.md:31`: the table includes any system at raw bus factor 1 "whatever its criticality"; `:33`: "for every at-risk system ... a pair ... A system with no possible learner shows 'gap'"); phase 2 (`:59`: hard bus-factor-1 on a critical system first). "One departure away" contradicts the data (zero owners).
+- **Kind:** functional.
+- **Fix:** either treat raw ≤ 1 as the top tier (`tier = "hard" if raw <= 1 else ...`), or add a tier `"none"` ranked before `"hard"` (`order = {"none": -1, ...}`) with its own count fact. In both cases, when `tier != "ok"` and `primary` is empty, publish `knowledge.teacher.<id> = "gap"` and `knowledge.learner.<id>` = the usual pool pick or `"gap"` (the pool rule already works without a teacher). Update the docstring and the SKILL's tier wording.
+- **Needs a ruling:** yes: which of the two tiers. **Needs an owner decision:** **yes** for the tier label and for whether `knowledge.hard-bf1` counts a 0. That is the knowledge-map tier rule (runbook: "change a skill's scoring rule ... threshold"). My pick: a separate `"none"` tier ranked first plus a new `knowledge.no-owner` count, so `knowledge.hard-bf1` keeps its meaning (bus factor exactly 1) and no sample report's figures change. The "gap" pair alone would be an ordinary fix, but the repro checks both, so park the whole bug if the owner hasn't ruled.
+- **Greps run:** `bus factor 0`, `raw 0`, `no primary`, `orphan`, `one-away`, `hard-bf1`. Hits: `tests/baseline/key-numbers.md:17` (the lead-discount "soft" note, a different point). Not a duplicate. The same `bus_factor == 1` test is in lane C's `risk-signals.py:60` (a 0 isn't counted in `risk.bus-factor-1`); recorded as a lead for lane C in this lane's backlog (writing to lane C's worktree was blocked); the integrator should pass it on.
+
+### HB-223 · A teaching pair from the source is kept even when its learner is high flight risk, or is the teacher
+
+- **Anchor:** `scripts/bus-factor.py:97-98` (`if s.get("learner"): learner = s["learner"]`, with no check).
+- **Failure scenario:** a bus-factor export that already pairs systems (`systems[].learner`). With `data-warehouse-and-pipelines` paired to `bella-cruz` (high flight risk in `career.retention-signals`), the script prints learner `bella-cruz`. With `experimentation-platform` paired to `bella-cruz`, who is that system's teacher (its high-flight-risk primary), it prints the pair `bella-cruz → bella-cruz`. Both go into the transfer plan and the Figures table (`knowledge.learner.<id>`). The pool pick just below (`:103-105`) leaves out high-risk people and the primaries; the source pair skips both checks. Tests: `TestHB223.test_source_learner_who_is_high_flight_risk_is_not_kept`, `.test_source_learner_who_is_the_teacher_is_not_kept`.
+- **Rule broken:** knowledge-map SKILL house rules (`.claude/skills/knowledge-map/SKILL.md:84`: "A teaching pair is two names and a vehicle. A pair whose learner is high flight risk is not a pair"; `:81`: "A flight-risk secondary does not count as coverage"). Contract: `systems[].learner` is read by the script but appears in no `docs/SOURCES.md` entry for `knowledge.ownership` (`docs/SOURCES.md:442-449`) and in no fixture.
+- **Kind:** functional.
+- **Fix:** keep `s["learner"]` only if `risk_of(learner) != "high"` and `learner != teacher` (and, sensibly, `learner not in primary`). Otherwise fall through to the existing `cover` / pool pick and add an adjustment note (`"source learner <id> not kept: high flight risk"` or `"... is the teacher"`) so the report can say why the pair changed. Add `systems[].learner` (optional) to `docs/SOURCES.md` under `knowledge.ownership`. Why it works: every pair, wherever it comes from, passes the same two house rules.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `learner`, `high flight risk`, `flight-risk learner`, `teaching pair`. Hits: CHANGELOG's E7 feature line only. Not a duplicate.
+
+### HB-224 · paydown-check says "lead most senior: no" for a lead who is on no roster, so the cover rule can't fire
+
+- **Anchor:** `scripts/paydown-check.py:63-71` (`senior = "yes" if lead in seniors else "no"`), `:80-81` (the "lead is on another team" flag skips a lead with no roster entry: `people.get(lead, {}).get("team") not in (None, team)`).
+- **Failure scenario:** the paydown plan names `lead_id: "owen-blak"` (a typo), or a person who has since left. The roster has no such id, so the script can't know their level, yet it prints `paydown.PD-03.most-senior = no`, `cover_needed` false, and no flag. If that person is in fact the team's most senior engineer, the report misses exactly the finding the check exists for ("most senior leads it and nobody covers their escalations"), and "no" reads as a checked fact. Expected: `unknown` (the value the script already uses when it can't compare) and a flag saying the lead is on no roster. Test: `TestHB224.test_lead_not_on_the_roster_is_unknown_not_no`.
+- **Rule broken:** tech-debt SKILL house rule (`.claude/skills/tech-debt/SKILL.md:75`: "write 'gap', never a guess"); E21 Done when (`plans/riva-todo-features.md:132`: "Each package shows lead, reviewer, cover, or 'gap'").
+- **Kind:** functional.
+- **Fix:** before the `seniors` comparison: `if lead and lead not in people: senior = "unknown"` and `flags.append(f"lead {lead} is not on the roster (career.engineers or org)")`. Optionally flag a reviewer or cover id that is on no roster the same way. Why it works: the seniority answer is given only when the lead's level is known.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `paydown`, `lead_id`, `most senior`, `not on the roster`, `off the roster`. Hits: CHANGELOG feature lines only. Not a duplicate.
+
+### HB-225 · A non-UTF-8 file crashes goal-check (the ladder) and `bus-factor --compare` (the hand-run report) with a traceback
+
+- **Anchor:** `scripts/goal-check.py:43` (`read_text(encoding="utf-8-sig")` on each ladder file; `main` catches only `SourceError`, `:163`) and `:96` (the report, same); `scripts/bus-factor.py:147` (`compare()` reads the report; `main` catches `SourceError, OSError` at `:171`, and `UnicodeDecodeError` is neither).
+- **Failure scenario:** a local config points `career.lead-ladder` at the department's career framework saved as ANSI (cp1252, the default of PowerShell 5.1's `Set-Content` and several Windows editors). goal-check dies with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0x97` and a traceback, exit 1, so growth-plan's "goal-check passes" step can't run at all. The knowledge-map pilot's hand-run report, exported from a spreadsheet or Word as UTF-16 or cp1252, crashes `bus-factor.py --compare` the same way. Expected: a one-line message naming the file and saying it isn't UTF-8, exit 1, as HB-202, HB-220 and lane A's HB-105 did for the transcript, the chat export and reports. Tests: `TestHB225.test_cp1252_ladder_gives_a_message_not_a_traceback`, `.test_utf16_hand_run_report_gives_a_message_not_a_traceback`.
+- **Rule broken:** plan rule 4 (`plans/riva-todo-features.md:166-167`: files are read as UTF-8 with an optional BOM, so a file that isn't must be named, not crashed on); runbook significance bar (resilience: a non-UTF-8 file; operability: a traceback instead of a message).
+- **Kind:** non-functional.
+- **Fix:** goal-check: in `ladder_dimensions`, `except UnicodeDecodeError as e:` and turn it into a problem (`f"{path} is not UTF-8 text ({e.reason}): save it as UTF-8"`), e.g. return `(None, why)` and have `check()` append it; in `main`, also catch `UnicodeDecodeError` around `check()` for the report itself. bus-factor: in `compare()`, catch `UnicodeDecodeError` and raise `td.ls.SourceError(f"{report} is not UTF-8 text ({e.reason})")`, which `main` already prints as `bus-factor: ...`.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `UnicodeDecodeError`, `non-UTF-8`, `cp1252`, `UTF-16`, `--compare`, `goal-check`, `ladder`. Hits: HB-006/HB-009 (check-config), HB-202 (transcript-digest), HB-220 (timeline-check), lane A's HB-105 (report_parts): the same class in other files. Not a duplicate.
+
+### HB-226 · A leave record with an ISO datetime (`2026-09-09T00:00:00`) crashes every escalation-stats run
+
+- **Anchor:** `scripts/escalation-stats.py:336` (`dt.date.fromisoformat(l["start"])`, `dt.date.fromisoformat(l["end"])`).
+- **Failure scenario:** an HR leave export writes `"start": "2026-09-09T00:00:00", "end": "2026-09-11T23:59:59"`, which is ISO 8601 as plan rule 4 asks. `date.fromisoformat` takes a date only, so `cover_rows` raises `ValueError: Invalid isoformat string` and the whole run fails with a traceback: not just the on-call cover check but every escalation, review-action and alert-routing figure that incident-review and retro use. `capacity-hours` reads the same file fine (`team_data.d` cuts to the first 10 characters), so one source works in one skill and breaks another. Expected: the dates are read as days, and `oncall.leave-clashes` is 1, as with date-only leave. Test: `TestHB226.test_leave_with_datetimes_is_read`.
+- **Rule broken:** plan rule 4 (`plans/riva-todo-features.md:166`: "Dates are ISO 8601"); `docs/SOURCES.md:604` (`start`, `end`, both inclusive; no narrower format); runbook "crash on valid input".
+- **Kind:** non-functional.
+- **Fix:** `dt.date.fromisoformat(str(l["start"])[:10])` and the same for `end` (what `team_data.d` does), or import `team_data.d`. Why it works: leave is whole days; the time part carries nothing the check uses.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `cover_rows`, `leave.*datetime`, `T00:00`, `Invalid isoformat`, `people.leave`. Hits: this lane's batch-1 lead (the one this proves) and HB-206 (an offset-less *escalation* timestamp: a different field and error). Not a duplicate.
+
+### HB-227 · agenda-items reads a `docs` or `mcp` calendar as "Next: none found" instead of "no data for calendar.events"
+
+- **Anchor:** `scripts/agenda-items.py:131-135` (`if cal.get("none"):`; the script's own `is_placeholder`, `:50-57`, is applied to the 1:1 files and the TODO list but not here).
+- **Failure scenario:** `calendar.events = { kind = "docs", ... }` or `{ kind = "mcp", server = "outlook", ... }` (the plan's real calendar is Outlook). The loader returns a placeholder; `cal.get("events")` is `None`, so no event matches and meeting prep prints `Meeting: Platform sync. Next: none found`, with `no_data` empty in `--json`. The one-on-one-kit meeting prep then tells Marc there is no upcoming Platform sync, when the script just couldn't read the calendar. Expected: `calendar.events` in `no_data`, and "no data for calendar.events" printed. Test: `TestHB227.test_docs_calendar_is_no_data_not_no_meeting` (docs and mcp).
+- **Rule broken:** `CLAUDE.md` resolution rule 4 ("write 'no data for <key>' ... Never fill the gap"); the script's own docstring (`agenda-items.py:18-20`: a key it can't read as JSON "is reported as 'no data for <key>'"). This script has its own loader code, so the shared-helper fix didn't reach this key.
+- **Kind:** functional.
+- **Fix:** `if cal.get("none") or is_placeholder(cal): none.append("calendar.events")`. Why it works: it is the same test HB-203 added for the other two keys.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `calendar.events`, `none found`, `is_placeholder`, `agenda-items`. Hits: HB-203 (the other two keys in this script, fixed) and HB-213 (rhythm-stats' calendar, fixed). Not a duplicate.
+
+### HB-228 · `agenda-items --meeting ""` matches 17 open TODO items and publishes `agenda.meeting..items`
+
+- **Anchor:** `scripts/agenda-items.py:128` (`(?<!\w)` + `re.escape(name)` + `(?!\w)`), `:176` (no check on the value).
+- **Failure scenario:** the skill passes an empty meeting name (`--meeting` with a blank `$ARGUMENTS` field), or only spaces. An empty pattern between the two lookarounds matches at any spot between two non-word characters, so 17 of the open TODO items "mention the meeting". The script prints them as the meeting's agenda, picks a calendar event that happens to match (`EVT-011`), and prints `agenda.meeting..items = 17`, exit 0. Three spaces match no title but still exit 0, with `Meeting:    .` Expected: refuse a blank name (an argparse error, exit 2). Test: `TestHB228.test_empty_meeting_name_is_refused`.
+- **Rule broken:** runbook operability (wrong exit code on a bad argument); the fact id rule (`templates/_header.md:24-25`: a stable dotted id; `agenda.meeting..items` has an empty part).
+- **Kind:** non-functional (+ a wrong count).
+- **Fix:** in `main`, `if args.meeting is not None and not args.meeting.strip(): ap.error("--meeting needs a meeting name")`. Why it works: the match only runs on a name that has a word in it.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `--meeting`, `agenda.meeting`, `empty name`, `slug`. Hits: this lane's batch-1 lead and HB-200 (`--meeting` with a TOML-date today). Not a duplicate.
+
+### HB-229 · transcript-digest doesn't check its line numbers: a repeated number drops a decision, and a fact can cite a line that isn't there
+
+- **Anchor:** `scripts/transcript-digest.py:99-103` (`body[int(n)] = {...}`: a dict keyed by the number), `:91-94` (header facts are kept whatever their `ref`).
+- **Failure scenario:** a two-part recording, where the tool restarts its numbering after a break: lines `001`–`003`, then `001`–`002` again. The second `002` overwrites the first, which held `Decision: we ship the launch on 2026-09-22`. The run reports `digest.<stem>.lines = 3` (there are 5) and `decisions = 0`, exit 0, and says nothing about it. A header `fact: 99 | ... needed by 2026-09-20` in that 5-line transcript is counted (`facts = 1`), its deadline goes into the disagreement check citing "line 99", and nothing says line 99 doesn't exist. The digest's core promise is that every claim rests on a line. Expected: a repeated number is never silently dropped (refuse with a message naming it, or keep both), and a fact citing a missing line is named on stderr. Tests: `TestHB229.test_repeated_line_number_does_not_drop_a_decision`, `.test_fact_citing_a_line_past_the_end_is_reported`.
+- **Rule broken:** meeting-digest SKILL Definition of done (`.claude/skills/meeting-digest/SKILL.md:30-31`: facts each cite "the transcript line (NNN) it rests on. No line, no fact"; "Decisions: every line the script marks as a decision"); plan N1 Done when (`plans/riva-todo-features.md:143`: "every extracted fact cites a line"); `docs/SOURCES.md:493` (`NNN` is the number facts, decisions and actions cite).
+- **Kind:** functional.
+- **Fix:** in `parse()`, when `n in body` already, raise `ls.SourceError(f"{name}: line {n:03d} appears twice (a restarted recording?): number the lines once")`; `main` prints it and exits 1. After the body is read, for each header fact whose `ref` isn't in `body`, print `transcript-digest: fact cites line {ref}, which the transcript doesn't have` to stderr, and leave that fact out of `facts` and the deadline list.
+- **Needs a ruling:** yes (ordinary): refuse or renumber a repeated number. My pick: refuse. The numbers are what every citation points at, so renumbering would make the transcript's own citations wrong. **Needs an owner decision:** no.
+- **Greps run:** `line number`, `restart`, `two-part`, `past the last`, `transcript-digest`, `body`. Hits: this lane's batch-1 lead (the one this proves) and HB-201/HB-202 (picking and decoding the file). Not a duplicate.
+
+### HB-230 · One unreadable earlier baseline stops every flow-stats run; a missing `--against` file says "No earlier baseline"
+
+- **Anchor:** `scripts/flow-stats.py:309-311` (`earlier = Path(against) if against else find_earlier(...)`, then `if earlier and earlier.is_file():` and `json.loads(earlier.read_text(...))` with no guard), `:235-245` (`find_earlier` takes the newest dated file whatever its state). `main` catches `JSONDecodeError` (`:399`) but turns it into exit 1 for the whole run, and doesn't catch `UnicodeDecodeError`.
+- **Failure scenario:** (1) `<output_dir>/flow-baseline-2026-08-15.json` is truncated (an interrupted write, a bad hand edit) or was re-saved as UTF-16. Every flow-stats run now fails, including `--fact flow.baseline.ledger.cfr-pct`, which doesn't use the earlier file: exit 1 with `Expecting property name ...`, or a traceback for UTF-16. So every flow-audit Figures Check fails, and `--write-baseline` can't write the next baseline either: one bad file blocks the feature until someone finds and deletes it. `team_data.find_snapshot` passes over a bad snapshot in the same situation (HB-219). (2) `--against flow-baseline-2026-08-01.json` with a mistyped path: `is_file()` is false, so the output says "No earlier baseline to compare with.", exit 0, and the report writes "First baseline", which is false. Expected: (1) the bad file is passed over with a note (the next older readable baseline is used, or none) and the figures are printed; (2) exit non-zero, naming the missing file. Tests: `TestHB230.test_unreadable_earlier_baseline_does_not_stop_the_run`, `.test_missing_against_file_is_an_error`.
+- **Rule broken:** flow-audit SKILL (`.claude/skills/flow-audit/SKILL.md:41`: a change table "against the latest earlier baseline, or 'no earlier baseline'", which is false when a file was asked for; `:123`: "First baseline: no earlier one" only when there is none); runbook resilience and operability.
+- **Kind:** non-functional (+ a false "no earlier baseline").
+- **Fix:** in `compute()`: if `against` is given and the file doesn't exist or can't be read or parsed, raise `ls.SourceError(f"--against {against}: ...")` (an explicit request, so an error). Otherwise have `find_earlier` return every dated earlier file, newest first, and in `compute()` use the first one that reads and parses (`except (OSError, UnicodeDecodeError, json.JSONDecodeError)`), adding a note `"earlier baseline <path> not used: <why>"` for each one passed over.
+- **Needs a ruling:** no. **Needs an owner decision:** no.
+- **Greps run:** `--against`, `earlier baseline`, `find_earlier`, `JSONDecodeError`, `flow-baseline`. Hits: this lane's batch-2 lead (the `--against` half, which this proves) and HB-212 (which sprint goes in a baseline). Not a duplicate.
+
+---
+
+### Batch 3 — areas swept, nothing found
+
+- **capacity-hours numbers.** As booked and borrow-mobile match `mock-data/README.md:223` (Platform −48.5, FTE gap 0.6; 31.5 after the move; uncovered 25 h). Rota weeks run Tuesday to Monday and the overlap with the window is counted per weekday (Platform's week of 09-08 charges one day, Growth's week of 09-22 four). Leave is clipped to the window and to weekdays; a lead's leave isn't charged (leads aren't in gross). The escalation rate (count × window days ÷ lookback × hours each) gives Ledger 9.3. A `none` or `docs` key is counted as 0 **with a note**, which is the SKILL's stated rule (`capacity-plan/SKILL.md:105-107`), not a bug. Workload stays team-level: `--json` holds no per-person hours.
+- **team_data.** `load` treats `none` and every placeholder as no data (HB-210); `today` handles a TOML date; `roster` gets `career.engineers` through the loader, so `performance` is dropped; `Ownership` from the claims gives `agreed` / `conflict` / `no-owner` / `unclaimed` as documented. The snapshot path was swept in batch 2.
+- **bus-factor rules on the fixture** match `tests/baseline/key-numbers.md:12` and both sample reports (3 hard, 4 one-away, the conflict on experimentation-platform). With retention signals `none`, the flight-risk adjustment is skipped and the output says so, as the SKILL asks.
+- **paydown-check and goal-check on the fixtures** match `tech-debt-paydown.md` and `growth-plan-goal.md`. goal-check catches an out-of-order, out-of-window or undated milestone, a made-up competency and an empty done signal.
+- **Contracts.** `claims-check.py` passes every Figures row of the 13 lane-B sample reports (capacity-plan-hours, growth-plan-goal, hiring-kit-case, knowledge-map-teaching-pairs, tech-debt-paydown, incident-review-escalations, flow-audit-baseline, leads-note, meeting-digest-2026-08-31, one-on-one-kit-meeting-prep, operating-rhythm-marc, ops-calendar, retro-timeline). Every `python scripts/...` command the 13 lane-B SKILLs name uses flags the script has.
+- **Leads cleared.** The `bus-factor --compare` fact id (lane A's lead): the pilot compares one hand-run report per department; two runs against different files answer two different questions, and a drift flag on them is a real difference to explain, not a false contradiction. No reachable harm. The meeting-digest template gap: the template has no "Dates that disagree" section, but the SKILL's Definition of done and the sample report both have it, and the plan's Format B (`plans/riva-todo-features.md:208`) lists five sections. A wording gap, no wrong output. `agenda-items --list` with no 1:1 data now prints "no data for people.one-on-ones" (HB-203). `find_snapshot`'s sort order: settled by HB-219.
+
+### Batch 3 — leads (not proven, or not significant)
+
+- (goal-check) a `none` ladder is a PROBLEM ("no data for career.lead-ladder: competencies not checked") and exits 1, so a goal can't pass without a ladder. The message reads like a skip, and lane C's HB-302 treated exit 1 on a `none` key as a bug. Ruling: fail, or pass with a note.
+- (paydown-check) a squad lead (TL level) as a package lead gets "most senior: no" and no cover is required, although the escalation policy (`incidents.oncall-rota`: "primary -> secondary -> squad lead") sends escalations to them. The docstring says leads aren't compared; changing that is the tech-debt rule (owner).
+- (capacity-hours) an assigned rota week with no secondary charges only the primary's hours; the missing secondary's hours are neither charged nor "uncovered". The SKILL defines uncovered as an unassigned week only. Judgement call.
+- (capacity-hours) an escalation with `team: null` crashes the table (`sorted` on None and str), and an engineer with `squad: null` raises `KeyError`. Both fields are required, so only bad input reaches this.
+- (bus-factor) a primary who is both a lead and high flight risk counts 0.5, not less; the rules don't say whether the two discounts add up. Judgement call.
